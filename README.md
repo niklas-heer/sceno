@@ -87,6 +87,23 @@ brew install niklas-heer/tap/sceno
 
 The fully qualified formula name lets Homebrew trust only Sceno instead of the complete third-party tap. Upgrade later with `brew upgrade niklas-heer/tap/sceno`.
 
+### Arch Linux / Omarchy
+
+Set up the signed [`[nheer]` pacman repository](https://github.com/niklas-heer/arch-repo) once:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/niklas-heer/arch-repo/main/scripts/install-repo.sh | bash
+```
+
+Then install sceno:
+
+```bash
+omarchy pkg add sceno    # Omarchy
+sudo pacman -S sceno     # Arch Linux
+```
+
+The packages (`x86_64`) and the repository database are GPG-signed. See [`niklas-heer/arch-repo`](https://github.com/niklas-heer/arch-repo) for manual setup and to verify the key fingerprint.
+
 ### Nix flake (Linux & Apple Silicon macOS)
 
 ```bash
