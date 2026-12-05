@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
 
+## [0.5.1](https://github.com/niklas-heer/sceno/releases/tag/v0.5.1) (2026-12-05)
+
+This patch release protects your diagram sources during export and closes a markup injection hole in color values. It also fixes two PDF export bugs and a preview shutdown hang.
+
+### Upgrade notes
+
+- Color and theme properties now accept only color values: hex, `rgb()` or `hsl()` functions, CSS color names, `none` and `transparent`. Files with any other value in these properties now report an `invalid color` error.
+- `sceno render` now refuses output paths ending in `.kdl`, and any output that points at the input file.
+
+### Features
+* **nix**: add a Nix flake that builds Sceno from source ([86d625b](https://github.com/niklas-heer/sceno/commit/86d625b9a89e3b88777d10a70158937bde6a6ad8))
+
+### Bug Fixes
+* **export**: never overwrite diagram sources, and write exports atomically so a failed PDF export leaves no empty file behind ([9531e6c](https://github.com/niklas-heer/sceno/commit/9531e6cf58d96658776732cb049bd2f6190567f5))
+* **security**: reject non-color values and escape exported markup, so a crafted `.kdl` file can no longer inject scripts into SVG, HTML or slide exports ([caf8e94](https://github.com/niklas-heer/sceno/commit/caf8e948aac0c1c22d024fe0d59d01a915331dac))
+* **pdf**: export diagrams containing emoji instead of crashing. PDF output shows a placeholder box for characters such as emoji ([724fe2e](https://github.com/niklas-heer/sceno/commit/724fe2e1269a9dd7b09755e74159b0816c900546))
+* **pdf**: stop striking through code, lane and frame titles ([9c4221c](https://github.com/niklas-heer/sceno/commit/9c4221c7fbe5ee1edf7de36599426ee3bec281da))
+* **preview**: stop on Ctrl+C or SIGTERM while the browser launcher is still running ([3fe7dc9](https://github.com/niklas-heer/sceno/commit/3fe7dc9df73a0ff3cf0e8ee7c0e42bfa8a9c657e))
+* **deps**: update the OpenTelemetry SDK and trace modules in the CI pipeline to v1.47.0 for a security advisory. The `sceno` binary does not include this pipeline module ([9ff6e05](https://github.com/niklas-heer/sceno/commit/9ff6e05874a171ec0ce87ad81b661ea5556f512f))
+* **deps**: update `x/net`, gRPC and OpenTelemetry, and upgrade Dagger to v0.21.11 ([56b8fe6](https://github.com/niklas-heer/sceno/commit/56b8fe6086235780051efe8d1664d229f19e4347))
+
+### Documentation
+* **install**: Arch Linux and Omarchy users can install `sceno` from the signed `[nheer]` pacman repository, as described in the README ([2dbe39e](https://github.com/niklas-heer/sceno/commit/2dbe39e421082549fbb4510347dcb1d7a5bdbc01))
+
+
 ## [0.5.0](https://github.com/niklas-heer/sceno/releases/tag/v0.5.0) (2026-09-05)
 
 Sceno now includes a local browser preview for editing KDL, inspecting exact bounds and spacing, and reviewing verified repairs before applying them. Four starter templates help you get to a useful diagram quickly.
