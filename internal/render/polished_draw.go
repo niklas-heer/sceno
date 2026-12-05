@@ -79,12 +79,12 @@ func DrawPolishedPDF(pdf *gofpdf.Fpdf, d model.Diagram, minX, minY float64) {
 	if d.Title != "" {
 		setPDFFont(pdf, "B", theme.TitleSize)
 		setPDFTextColor(pdf, paint.FgPrimary)
-		pdf.Text(theme.CanvasTextInset, theme.HeaderTitleBaseline, d.Title)
+		pdf.Text(theme.CanvasTextInset, theme.HeaderTitleBaseline, pdfText(d.Title))
 	}
 	if d.Subtitle != "" {
 		setPDFFont(pdf, "", theme.SubtitleSize)
 		setPDFTextColor(pdf, paint.FgMuted)
-		pdf.Text(theme.CanvasTextInset, theme.HeaderSubtitleBaseline, d.Subtitle)
+		pdf.Text(theme.CanvasTextInset, theme.HeaderSubtitleBaseline, pdfText(d.Subtitle))
 	}
 
 	for _, n := range nodesBeforeEdges(&d) {
@@ -487,7 +487,7 @@ func drawPolishedNodePDF(pdf *gofpdf.Fpdf, n model.Node, minX, minY float64) {
 		if n.Label != "" {
 			setPDFFont(pdf, "SB", theme.LaneLabelSize)
 			setPDFTextColor(pdf, paint.FgMuted)
-			pdf.Text(x+14, y+14, n.Label)
+			pdf.Text(x+14, y+14, pdfText(n.Label))
 		}
 		return
 	}
@@ -534,7 +534,7 @@ func drawPolishedLabelPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64) {
 	}
 	setPDFFont(pdf, "M", fs)
 	setPDFTextColor(pdf, paint.FgPrimary)
-	lines := strings.Split(n.Label, "\n")
+	lines := strings.Split(pdfText(n.Label), "\n")
 	lineH := cl.TitleLineH
 	for i, line := range lines {
 		tw := pdf.GetStringWidth(line)
@@ -551,12 +551,13 @@ func drawPolishedLabelPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64) {
 		}
 		setPDFFont(pdf, "", subSize)
 		setPDFTextColor(pdf, paint.FgMuted)
-		tw := pdf.GetStringWidth(n.Subtitle)
+		subtitle := pdfText(n.Subtitle)
+		tw := pdf.GetStringWidth(subtitle)
 		tx := x + cl.WritableX + (cl.WritableW-tw)/2
 		if cl.InlineIcon {
 			tx = x + cl.TitleX
 		}
-		pdf.Text(tx, y+cl.SubtitleY, n.Subtitle)
+		pdf.Text(tx, y+cl.SubtitleY, subtitle)
 	}
 }
 
@@ -585,12 +586,12 @@ func drawCodeBlockPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64) {
 	if n.Label != "" && n.Label != body {
 		setPDFFont(pdf, "SB", codeFontSize)
 		setPDFTextColor(pdf, paint.FgMuted)
-		pdf.Text(x+codePadX, y+14, n.Label)
+		pdf.Text(x+codePadX, y+14, pdfText(n.Label))
 		lineY += 18
 	}
 	setPDFFont(pdf, "", codeFontSize)
 	for _, line := range strings.Split(body, "\n") {
-		line = expandCodeTabs(line)
+		line = expandCodeTabs(pdfText(line))
 		lineX := x + codePadX
 		for _, span := range highlight.Tokenize(lang, line) {
 			setPDFTextColor(pdf, codeColor(span.Kind))
@@ -696,6 +697,7 @@ func drawEdgeLabelPDF(pdf *gofpdf.Fpdf, pts [][]float64, e model.Edge, lctx *geo
 	setPDFFont(pdf, "M", theme.SubSize)
 	setPDFTextColor(pdf, paint.FgMuted)
 	for i, line := range layout.Lines {
+		line = pdfText(line)
 		tw := pdf.GetStringWidth(line)
 		pdf.Text(layout.CenterX-minX-tw/2, layout.TextBaselineY(i)-minY, line)
 	}
