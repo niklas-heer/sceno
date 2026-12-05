@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/niklas-heer/sceno/internal/diag"
@@ -8,6 +9,7 @@ import (
 	"github.com/niklas-heer/sceno/internal/pipeline"
 	"github.com/niklas-heer/sceno/internal/scene"
 	"github.com/niklas-heer/sceno/internal/spec"
+	"github.com/niklas-heer/sceno/internal/theme"
 )
 
 // LoadAndEvaluate is the single entry point: parse → spec check → build → scene evaluate.
@@ -27,10 +29,15 @@ func evaluateLoaded(s model.Spec, err error, input string, opt Options) (pipelin
 	report := diag.Report{Input: input, OK: true}
 	if err != nil {
 		report.OK = false
+		fix := "Fix KDL syntax: braces, quotes, shape/edge lines. Run `sceno docs guide --json` for examples."
+		var invalidColor *spec.ColorError
+		if errors.As(err, &invalidColor) {
+			fix = "Replace the value with a color literal such as \"#7c3aed\"; accepted: " + theme.ColorSyntax + "."
+		}
 		report.Errors = append(report.Errors, diag.Issue{
 			Code:    diag.CodeParse,
 			Message: err.Error(),
-			Fix:     "Fix KDL syntax: braces, quotes, shape/edge lines. Run `sceno docs guide --json` for examples.",
+			Fix:     fix,
 			Example: `diagram title="Test" layout=auto gap=32 {
   shape box a "A" at=0,0
 }`,

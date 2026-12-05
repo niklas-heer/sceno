@@ -60,6 +60,7 @@ func nodeSketch(n model.Node, _, _ float64) string {
 	if stroke == "" {
 		stroke = "#1e1e1e"
 	}
+	fill, stroke = xmlEsc(fill), xmlEsc(stroke)
 	var shape string
 	switch n.Kind {
 	case model.ShapeEllipse:
@@ -142,7 +143,7 @@ func pathSketch(pts [][]float64, e model.Edge) string {
 		dash = ` stroke-dasharray="8 6"`
 	}
 	e.Color = stroke
-	return fmt.Sprintf(`<path d="%s" fill="none" stroke="%s" stroke-width="2"%s/>%s`, d, stroke, dash, ArrowHeadSVG(geom.PathToSlices(gpts), e))
+	return fmt.Sprintf(`<path d="%s" fill="none" stroke="%s" stroke-width="2"%s/>%s`, d, xmlEsc(stroke), dash, ArrowHeadSVG(geom.PathToSlices(gpts), e))
 }
 
 // Rough.js-lite wobble via seeded sin noise.

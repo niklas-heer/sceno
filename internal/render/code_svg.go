@@ -34,7 +34,7 @@ func codeBlockSVG(n model.Node) string {
 	}
 	r := n.Rect
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1" rx="8"/>`, r.X, r.Y, r.W, r.H, fill, stroke))
+	b.WriteString(fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1" rx="8"/>`, r.X, r.Y, r.W, r.H, xmlEsc(fill), xmlEsc(stroke)))
 	b.WriteString(`<g xml:space="preserve">`)
 	if n.Label != "" && n.Label != body {
 		b.WriteString(textEl(n.Label, r.X+codePadX, r.Y+14, 11, paint.FgMuted, "600"))

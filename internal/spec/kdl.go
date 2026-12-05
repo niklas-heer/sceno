@@ -16,6 +16,9 @@ func LoadKDL(data []byte) (model.Spec, error) {
 		return model.Spec{}, err
 	}
 	defaults(&s)
+	if err := checkColors(s); err != nil {
+		return model.Spec{}, err
+	}
 	return s, nil
 }
 

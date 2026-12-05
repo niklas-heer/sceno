@@ -20,6 +20,8 @@ func shapeSVG(n model.Node, dropShadow bool) string {
 	if stroke == "" {
 		stroke = paint.Border
 	}
+	fill, stroke = xmlEsc(fill), xmlEsc(stroke)
+	lane := xmlEsc(paint.BgLane)
 	k := model.NormalizeShape(n.Kind)
 	r := n.Rect
 
@@ -65,12 +67,12 @@ func shapeSVG(n model.Node, dropShadow bool) string {
 			accent = paint.AccentBrand
 		}
 		s := fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1" rx="10"/>`, r.X, r.Y, r.W, r.H, fill, stroke)
-		s += fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="4" height="%.1f" fill="%s" rx="2"/>`, r.X, r.Y, r.H, accent)
+		s += fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="4" height="%.1f" fill="%s" rx="2"/>`, r.X, r.Y, r.H, xmlEsc(accent))
 		return s
 	case model.ShapeLane, model.ShapeContainer:
-		return fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1" stroke-dasharray="6 4" rx="12" opacity="0.95"/>`, r.X, r.Y, r.W, r.H, paint.BgLane, stroke)
+		return fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1" stroke-dasharray="6 4" rx="12" opacity="0.95"/>`, r.X, r.Y, r.W, r.H, lane, stroke)
 	case model.ShapeFrame, model.ShapeGroup:
-		return fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1.5" rx="14" opacity="0.92"/>`, r.X, r.Y, r.W, r.H, paint.BgLane, stroke)
+		return fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="1.5" rx="14" opacity="0.92"/>`, r.X, r.Y, r.W, r.H, lane, stroke)
 	default:
 		filter := ""
 		if dropShadow {
@@ -189,7 +191,7 @@ func documentSVG(r model.Rect, fill, stroke string) string {
 	body := fmt.Sprintf(`<path d="M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" fill="%s" stroke="%s" stroke-width="1.5"/>`,
 		r.X, r.Y, r.Right()-fold, r.Y, r.Right(), r.Y+fold, r.Right(), r.Bottom(), r.X, r.Bottom(), fill, stroke)
 	corner := fmt.Sprintf(`<path d="M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" fill="%s" stroke="%s" stroke-width="1.5"/>`,
-		r.Right()-fold, r.Y, r.Right(), r.Y+fold, r.Right()-fold, r.Y+fold, paint.BgTextbox, stroke)
+		r.Right()-fold, r.Y, r.Right(), r.Y+fold, r.Right()-fold, r.Y+fold, xmlEsc(paint.BgTextbox), stroke)
 	return body + corner
 }
 
@@ -203,6 +205,7 @@ func actorIconBackdropSVG(n model.Node, dropShadow bool) string {
 	if stroke == "" {
 		stroke = paint.Border
 	}
+	fill, stroke = xmlEsc(fill), xmlEsc(stroke)
 	filter := ""
 	if dropShadow {
 		filter = ` filter="url(#shadow)"`

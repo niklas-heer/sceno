@@ -7,6 +7,7 @@ import (
 
 	"github.com/niklas-heer/sceno/internal/diag"
 	"github.com/niklas-heer/sceno/internal/scene"
+	"github.com/niklas-heer/sceno/internal/theme"
 )
 
 // RenderSpecMarkdown generates the KDL spec from code (single source of truth).
@@ -71,6 +72,7 @@ func RenderSpecMarkdown() string {
 
 	b.WriteString("## Slides & theme\n\n")
 	b.WriteString("Set `slide=16x9`, `theme=dark`, `background=transparent` on the diagram line.\n\n")
+	b.WriteString("Color and theme values must be color literals: " + theme.ColorSyntax + ". Anything else is a parse error.\n\n")
 	b.WriteString("Code languages: " + strings.Join(CodeLanguages(), ", ") + "\n\n")
 
 	b.WriteString("## Validation codes\n\n| Code | Severity |\n|------|----------|\n")

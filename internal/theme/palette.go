@@ -119,6 +119,10 @@ func (p *Palette) applyVar(key, value string) {
 	if value == "transparent" {
 		value = "none"
 	}
+	// Palette values reach CSS, where XML escaping cannot protect them.
+	if key != "transparent" && !ValidColor(value) {
+		return
+	}
 	switch key {
 	case "background", "bg", "canvas":
 		p.BgCanvas = value

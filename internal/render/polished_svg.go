@@ -50,7 +50,7 @@ func PolishedSVGSlide(d model.Diagram) string {
 	if paint.Transparent {
 		bg = "none"
 	}
-	fmt.Fprintf(&b, `<rect width="%.0f" height="%.0f" fill="%s" rx="%d"/>`, frame.Width, frame.Height, bg, theme.RadiusSlide)
+	fmt.Fprintf(&b, `<rect width="%.0f" height="%.0f" fill="%s" rx="%d"/>`, frame.Width, frame.Height, xmlEsc(bg), theme.RadiusSlide)
 	fmt.Fprintf(&b, `<g transform="translate(%.2f %.2f) scale(%.4f)">`, frame.OffsetX, frame.OffsetY, frame.Scale)
 	vp := frame.Content
 	b.WriteString(polishedSVGContent(d, vp, opt))
@@ -63,7 +63,7 @@ func polishedSVGDefs(d model.Diagram, opt SVGOptions) string {
 	b.WriteString(`<defs>`)
 	b.WriteString(SVGFontDefs())
 	if opt.DropShadow {
-		b.WriteString(`<filter id="shadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="` + paint.Shadow + `" flood-opacity="0.06"/></filter>`)
+		b.WriteString(`<filter id="shadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="` + xmlEsc(paint.Shadow) + `" flood-opacity="0.06"/></filter>`)
 	}
 	b.WriteString(SVGArrowMarkers(d))
 	b.WriteString(`</defs>`)
@@ -76,7 +76,7 @@ func polishedSVGCanvas(vp Viewport) string {
 		bg = "none"
 	}
 	return fmt.Sprintf(`<rect width="%.1f" height="%.1f" x="%.1f" y="%.1f" fill="%s" rx="%d"/>`,
-		vp.Width, vp.Height, vp.MinX, vp.MinY, bg, theme.RadiusSlide)
+		vp.Width, vp.Height, vp.MinX, vp.MinY, xmlEsc(bg), theme.RadiusSlide)
 }
 
 func polishedSVGContent(d model.Diagram, vp Viewport, opt SVGOptions) string {

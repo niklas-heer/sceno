@@ -52,8 +52,9 @@ func TestBuildStateRecoversInvalidLayout(t *testing.T) {
 }
 
 func TestBuildStateRejectsUndisplayableSVG(t *testing.T) {
-	source := []byte("diagram {\n shape box a \"A\" fill=\"red\\\"\" at=0,0\n}\n")
-	state, _ := buildState(source, "bad-paint.kdl")
+	// A backspace escape survives parsing but is not representable in XML.
+	source := []byte("diagram {\n shape box a \"A\\b\" at=0,0\n}\n")
+	state, _ := buildState(source, "bad-label.kdl")
 	if state.Valid || state.RenderReady || !strings.Contains(state.Summary, "safely") {
 		t.Fatalf("undisplayable SVG marked ready: %+v", state)
 	}
@@ -61,6 +62,14 @@ func TestBuildStateRejectsUndisplayableSVG(t *testing.T) {
 		if slide.SVG != "" {
 			t.Fatal("partial unsafe render retained")
 		}
+	}
+}
+
+func TestBuildStateReportsInvalidColor(t *testing.T) {
+	source := []byte("diagram {\n shape box a \"A\" fill=\"red\\\"\" at=0,0\n}\n")
+	state, _ := buildState(source, "bad-paint.kdl")
+	if state.Valid || state.RenderReady || len(state.Issues) == 0 || !strings.Contains(state.Issues[0].Message, "invalid color") {
+		t.Fatalf("invalid color not reported: %+v", state)
 	}
 }
 

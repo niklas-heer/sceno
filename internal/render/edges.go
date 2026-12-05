@@ -32,7 +32,7 @@ func SVGArrowMarkers(d model.Diagram) string {
 func svgArrowMarker(color string) string {
 	id := arrowMarkerID(color)
 	return fmt.Sprintf(`<marker id="%s" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="%.1f" markerHeight="%.1f" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 1.5 L 9 5 L 0 8.5 Z" fill="%s"/></marker>`,
-		id, theme.ArrowMarkerSize, theme.ArrowMarkerSize, color)
+		id, theme.ArrowMarkerSize, theme.ArrowMarkerSize, xmlEsc(color))
 }
 
 func arrowMarkerID(color string) string {
@@ -114,7 +114,7 @@ func polishedStrokeSegment(pts []geom.Point, e model.Edge) string {
 		dash = ` stroke-dasharray="5 4"`
 	}
 	return fmt.Sprintf(`<path d="%s" fill="none" stroke="%s" stroke-width="%.2f" stroke-opacity="%s" stroke-linejoin="round" stroke-linecap="round"%s/>`,
-		pathD, stroke, theme.EdgeWidth, paint.EdgeOpacity, dash)
+		xmlEsc(pathD), xmlEsc(stroke), theme.EdgeWidth, xmlEsc(paint.EdgeOpacity), dash)
 }
 
 // ArrowHeadSVG draws a filled arrowhead with tip on the target border (paint after nodes).
@@ -130,7 +130,7 @@ func ArrowHeadSVG(pts [][]float64, e model.Edge) string {
 	}
 	t1, t2, t3 := geom.ArrowHeadPoints(ag.Prev, ag.Tip, theme.ArrowMarkerSize)
 	return fmt.Sprintf(`<polygon points="%.2f,%.2f %.2f,%.2f %.2f,%.2f" fill="%s"/>`,
-		t1.X, t1.Y, t2.X, t2.Y, t3.X, t3.Y, stroke)
+		t1.X, t1.Y, t2.X, t2.Y, t3.X, t3.Y, xmlEsc(stroke))
 }
 
 // EdgeLabelSVG renders a readable label on the longest edge segment.
@@ -146,7 +146,7 @@ func EdgeLabelSVG(pts [][]float64, e model.Edge, ctx *geom.EdgeLabelContext) str
 	x, y, boxW, boxH := layout.LabelRect()
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4" fill="%s" stroke="%s" stroke-width="1"/>`,
-		x, y, boxW, boxH, paint.BgCard, paint.Border))
+		x, y, boxW, boxH, xmlEsc(paint.BgCard), xmlEsc(paint.Border)))
 	for i, line := range layout.Lines {
 		lineW := measure.TextWidth(line, layout.FontSize, fonts.WeightMedium)
 		b.WriteString(textEl(line, layout.CenterX-lineW/2, layout.TextBaselineY(i), layout.FontSize, paint.FgMuted, "500"))
