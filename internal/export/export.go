@@ -88,6 +88,8 @@ func (f Format) Extension() string {
 type Options struct {
 	Style RenderStyle
 	Scale float64 // PNG raster scale
+	// Source is the input spec path. Exports never replace that file.
+	Source string
 }
 
 type RenderStyle string
@@ -111,11 +113,11 @@ func Write(d model.Diagram, path string, format Format, opt Options) error {
 	switch format {
 	case FormatSVG:
 		if d.SlideAspect != "" {
-			return os.WriteFile(path, []byte(render.PolishedSVGSlide(d)), 0o644)
+			return writeOutput(path, opt.Source, []byte(render.PolishedSVGSlide(d)))
 		}
-		return os.WriteFile(path, []byte(svgContent(d, opt.Style)), 0o644)
+		return writeOutput(path, opt.Source, []byte(svgContent(d, opt.Style)))
 	case FormatHTML:
-		return os.WriteFile(path, []byte(render.HTML(d)), 0o644)
+		return writeOutput(path, opt.Source, []byte(render.HTML(d)))
 	case FormatPNG:
 		if d.SlideAspect != "" {
 			return WriteSlidePNG(d, path, opt)
@@ -124,7 +126,7 @@ func Write(d model.Diagram, path string, format Format, opt Options) error {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(path, pngData, 0o644)
+		return writeOutput(path, opt.Source, pngData)
 	case FormatPDF:
 		return WritePDF(d, path, opt)
 	default:
@@ -149,7 +151,7 @@ func WriteDeck(deck model.Deck, path string, format Format, opt Options) error {
 		if ext == "" {
 			path += ".html"
 		}
-		return os.WriteFile(path, []byte(render.SlidesHTML(deck)), 0o644)
+		return writeOutput(path, opt.Source, []byte(render.SlidesHTML(deck)))
 	case FormatPNG:
 		if len(deck.Slides) == 1 {
 			return Write(deck.Slides[0], path, FormatPNG, opt)
@@ -169,7 +171,7 @@ func WriteDeck(deck model.Deck, path string, format Format, opt Options) error {
 		base := strings.TrimSuffix(path, filepath.Ext(path))
 		for i, d := range deck.Slides {
 			p := fmt.Sprintf("%s-%d.svg", base, i+1)
-			if err := os.WriteFile(p, []byte(render.PolishedSVGSlide(d)), 0o644); err != nil {
+			if err := writeOutput(p, opt.Source, []byte(render.PolishedSVGSlide(d))); err != nil {
 				return err
 			}
 		}

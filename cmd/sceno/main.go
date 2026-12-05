@@ -125,6 +125,12 @@ func cmdRender(args []string) {
 		fmt.Fprintln(os.Stderr, "render: -i required (.kdl)")
 		os.Exit(2)
 	}
+	if *out != "" {
+		if err := export.CheckOutputPath(*out, *in); err != nil {
+			fmt.Fprintln(os.Stderr, "render:", err)
+			os.Exit(2)
+		}
+	}
 
 	result, report, err := validate.LoadAndEvaluate(*in, validate.Options{FixCollisions: !*noFix})
 	if !report.OK {
@@ -145,7 +151,7 @@ func cmdRender(args []string) {
 		os.Exit(2)
 	}
 
-	opt := export.Options{Style: export.RenderStyle(*style), Scale: 2}
+	opt := export.Options{Style: export.RenderStyle(*style), Scale: 2, Source: *in}
 	f := strings.ToLower(strings.TrimSpace(*format))
 	if *all || f == "all" {
 		base := *out

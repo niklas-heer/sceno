@@ -25,5 +25,5 @@ func WriteSlidePNG(d model.Diagram, path string, opt Options) error {
 			return err
 		}
 	}
-	return os.WriteFile(path, pngData, 0o644)
+	return writeOutput(path, opt.Source, pngData)
 }
