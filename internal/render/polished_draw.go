@@ -20,6 +20,10 @@ import (
 
 const polishedIconSize = measure.IconSize
 
+// pdfSemiBold keys the semibold face. fpdf reads the letters S and U in a style
+// string as strikeout and underline, so "SB" struck through every such label.
+const pdfSemiBold = "D"
+
 // DrawPolishedGG renders the polished scene (fallback when SVG raster fails).
 func DrawPolishedGG(dc *gg.Context, d model.Diagram, ox, oy, scale float64, vp Viewport) {
 	useDiagramPalette(d)
@@ -485,7 +489,7 @@ func drawPolishedNodePDF(pdf *gofpdf.Fpdf, n model.Node, minX, minY float64) {
 
 	if model.IsContainer(n.Kind) {
 		if n.Label != "" {
-			setPDFFont(pdf, "SB", theme.LaneLabelSize)
+			setPDFFont(pdf, pdfSemiBold, theme.LaneLabelSize)
 			setPDFTextColor(pdf, paint.FgMuted)
 			pdf.Text(x+14, y+14, pdfText(n.Label))
 		}
@@ -584,7 +588,7 @@ func drawCodeBlockPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64) {
 	}
 	lineY := y + codePadY + codeFontSize
 	if n.Label != "" && n.Label != body {
-		setPDFFont(pdf, "SB", codeFontSize)
+		setPDFFont(pdf, pdfSemiBold, codeFontSize)
 		setPDFTextColor(pdf, paint.FgMuted)
 		pdf.Text(x+codePadX, y+14, pdfText(n.Label))
 		lineY += 18
@@ -729,7 +733,7 @@ func registerPDFFonts(pdf *gofpdf.Fpdf) {
 	}{
 		{"", fonts.RegularBytes()},
 		{"M", fonts.MediumBytes()},
-		{"SB", fonts.SemiBoldBytes()},
+		{pdfSemiBold, fonts.SemiBoldBytes()},
 		{"B", fonts.BoldBytes()},
 	} {
 		pdf.AddUTF8FontFromBytes(family, pair.style, pair.data)
