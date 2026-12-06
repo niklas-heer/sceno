@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
 
+## [0.5.2](https://github.com/niklas-heer/sceno/releases/tag/v0.5.2) (2026-12-06)
+
+This patch release updates the image library for security fixes and makes `sceno render` refuse a protected output path before it renders anything.
+
+### Bug Fixes
+* **deps**: update `golang.org/x/image` to v0.48.0 for security advisories GO-2026-4961, GO-2026-5061, GO-2026-5062, GO-2026-5066 and GO-2026-6222, which cover panics and unbounded memory use when decoding WebP and TIFF images ([0dec7c4](https://github.com/niklas-heer/sceno/commit/0dec7c43deeda0e1f3acf652b880a9fef687c4f0))
+* **export**: check the output path before rendering, so `sceno render` refuses an output that would replace the diagram source right away instead of after rendering the full PNG or PDF ([0dec7c4](https://github.com/niklas-heer/sceno/commit/0dec7c43deeda0e1f3acf652b880a9fef687c4f0))
+
+
 ## [0.5.1](https://github.com/niklas-heer/sceno/releases/tag/v0.5.1) (2026-12-05)
 
 This patch release protects your diagram sources during export and closes a markup injection hole in color values. It also fixes two PDF export bugs and a preview shutdown hang.
