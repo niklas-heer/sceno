@@ -101,6 +101,11 @@ const (
 
 // Write emits one format to path.
 func Write(d model.Diagram, path string, format Format, opt Options) error {
+	// Every format writes to path, so refuse a protected destination before
+	// spending time on rendering.
+	if err := CheckOutputPath(path, opt.Source); err != nil {
+		return err
+	}
 	if opt.Scale <= 0 {
 		opt.Scale = 2
 	}
