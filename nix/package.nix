@@ -10,7 +10,7 @@ buildGo127Module {
 
   src = lib.cleanSource ../.;
 
-  vendorHash = "sha256-8fnrfnB8XzyoeGXOrGkcIvExgRwJ4lTDORKKhbxR7V8=";
+  vendorHash = "sha256-2cOeO//C4rqT/7UQgtns95Wuh/BlGWUYDWzyWotW/1I=";
 
   subPackages = [ "cmd/sceno" ];
   env.CGO_ENABLED = 0;
