@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
 
+## [0.5.3](https://github.com/niklas-heer/sceno/releases/tag/v0.5.3) (2026-12-16)
+
+This maintenance release updates dependencies for security advisories. The `sceno` command behaves the same as in v0.5.2.
+
+### Features
+* **website**: [sceno.nheer.io](https://sceno.nheer.io) lets you inspect an overlapping diagram and repair it in the browser ([7707b95](https://github.com/niklas-heer/sceno/commit/7707b950be48c14049f7077790debe1eda0210b4))
+
+### Bug Fixes
+* **deps**: update `golang.org/x/net` to v0.64.0 for security advisories GO-2026-7051 and GO-2026-7052, which cover excessive CPU use in hostname and HTTP/2 trailer handling. This covers the module only: release binaries are still built with Go 1.27.1 and its standard library ([c383576](https://github.com/niklas-heer/sceno/commit/c383576ac7b58fa48a10d97244c3ab420897cb35))
+* **ci**: build releases with Dagger v1.0.0-beta.32, which brings fixes for five OpenTelemetry security advisories to the build pipeline. The `sceno` binary does not include this pipeline module ([6abe40c](https://github.com/niklas-heer/sceno/commit/6abe40ce9674bc11bf3ee1766200f588d78c9f35))
+
+
 ## [0.5.2](https://github.com/niklas-heer/sceno/releases/tag/v0.5.2) (2026-12-06)
 
 This patch release updates the image library for security fixes and makes `sceno render` refuse a protected output path before it renders anything.
