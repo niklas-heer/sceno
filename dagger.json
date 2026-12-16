@@ -1,6 +1,6 @@
 {
   "name": "sceno",
-  "engineVersion": "v0.21.11",
+  "engineVersion": "v1.0.0-beta.32",
   "sdk": {
     "source": "go"
   },
