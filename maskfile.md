@@ -257,3 +257,33 @@ Analyzes commits since the last tag and suggests the next version (`feat:` → m
 ```sh
 ./scripts/next-version.sh tag
 ```
+
+## site
+
+> Build the website in website/dist (requires Go and Node.js 22+)
+
+```sh
+node website/build.mjs
+```
+
+## test-site
+
+> Build and test the website (setup in website/README.md)
+
+```sh
+set -e
+node website/build.mjs
+node --test website/unit.test.mjs
+node website/browser.test.cjs
+```
+
+## deploy-site
+
+> Publish sceno.nheer.io with Cloudflare Wrangler (needs COUNTER_SERVICE)
+
+```sh
+set -e
+node website/build.mjs
+node website/config.mjs
+npx --yes wrangler@4.171.0 deploy --config website/.wrangler/production.json
+```

@@ -1,6 +1,7 @@
 /sceno
 /dist/
 /output/
+/.wrangler/
 node_modules/
 .DS_Store
 coverage.out

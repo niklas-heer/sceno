@@ -1,0 +1,13 @@
+diagram title="Checkout" layout=free gap=40 padding=24 {
+  shape actor shopper "Shopper" icon=user fill="#f1f5f9" x=48 y=96
+  shape box api "Checkout API" icon=api fill="#dbeafe" x=24 y=272
+  shape cylinder orders "Orders" fill="#d1fae5" x=276 y=268
+  shape box queue "Job queue" icon=queue fill="#ede9fe" x=36 y=424
+  shape box mailer "Mailer" icon=workflow fill="#ffedd5" x=268 y=424
+  shape note plan "Fraud check\nin May" x=264 y=96
+
+  edge shopper -> api label="pays"
+  edge api -> orders
+  edge api -> queue
+  edge queue -> mailer
+}

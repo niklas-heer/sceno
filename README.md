@@ -2,6 +2,8 @@
 
 Declarative architecture diagrams in **[KDL](https://kdl.dev/)** — one readable spec, polished SVG/PNG/PDF/HTML/slide exports. Built for humans and **AI agents** that iterate until the spec validates.
 
+**[Try it in your browser](https://sceno.nheer.io/#demo)**. Drag the yellow note onto Orders to see how Sceno measures the overlap and checks a repair.
+
 **Local-first.** Write KDL in your editor or use the built-in browser preview to inspect geometry, edit source, verify repairs, and export. Everything runs locally from one binary.
 
 ## How it works
