@@ -15,3 +15,6 @@ coverage.out
 
 # Nix build output
 /result
+
+# Image pins that Dagger 1.0 writes on every run
+/dagger.lock

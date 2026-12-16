@@ -5,9 +5,9 @@ Pipeline-as-code for Sceno. Same commands run locally and in GitHub Actions.
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) (or Colima)
-- [Dagger CLI](https://docs.dagger.io/install) v0.21.11+
+- [Dagger CLI](https://docs.dagger.io/install) v1.0.0-beta.32+. This is a pre-release: the stable v0.21 engines force vulnerable OpenTelemetry versions into this module. Install it with `curl -fsSL https://dl.dagger.io/dagger/install.sh | DAGGER_VERSION=v1.0.0-beta.32 BIN_DIR=$HOME/.local/bin sh`, and switch to v1.0.0 once it is released.
 
-Application tests and release builds use Go **1.27.1**. The separate CI orchestration module keeps a Go 1.26.2 minimum because Dagger v0.21.11 bootstraps it with an embedded Go 1.26.2 compiler; this does not change the application toolchain. Its test container installs Node.js for the dependency-free preview state tests; the distributed Sceno binary embeds all browser assets and does not require Node.js. macOS binaries require macOS 13 or later.
+Application tests and release builds use Go **1.27.1**. The separate CI orchestration module declares a Go 1.26.2 minimum, and Dagger v1.0.0-beta.32 builds it with its own Go 1.27 compiler; this does not change the application toolchain. Its test container installs Node.js for the dependency-free preview state tests; the distributed Sceno binary embeds all browser assets and does not require Node.js. macOS binaries require macOS 13 or later.
 
 ## Commands
 
