@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
 
+## [0.5.4](https://github.com/niklas-heer/sceno/releases/tag/v0.5.4) (2026-12-17)
+
+This maintenance release contains one website change. The `sceno` command behaves the same as in v0.5.3.
+
+### Website
+* **website**: allow pages on `nheer.io` to show [sceno.nheer.io](https://sceno.nheer.io) in a frame. Other sites still cannot embed it ([e85ab7a](https://github.com/niklas-heer/sceno/commit/e85ab7aa1c1412bc5247ed46040d420b7e640e3a))
+
+
 ## [0.5.3](https://github.com/niklas-heer/sceno/releases/tag/v0.5.3) (2026-12-16)
 
 This maintenance release updates dependencies for security advisories. The `sceno` command behaves the same as in v0.5.2.
