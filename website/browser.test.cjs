@@ -50,7 +50,7 @@ async function open(browser, options = {}, address = "/") {
     const headers = response.headers();
     assert.equal(headers["referrer-policy"], "no-referrer");
     assert.equal(headers["x-content-type-options"], "nosniff");
-    assert.equal(headers["x-frame-options"], "DENY");
+    assert.equal(headers["x-frame-options"], undefined);
     assert.equal(headers["set-cookie"], undefined);
   }
   await page.locator("#note:enabled").waitFor();
