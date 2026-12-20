@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { createRequire } = require('node:module')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -47,9 +47,12 @@ const fill = async (text) => {
 
 test('offline worker and native Rust agree on every report and SVG', async () => {
   const results = []
-  for (const name of Object.keys(require('../tests/contract.json')).filter((f) => f.endsWith('.kdl'))) {
-    const file = path.join(root, name)
-    const native = JSON.parse(execFileSync(engine, ['describe', '-i', file, '--json']))
+  for (const [name, ref] of Object.entries(require('../tests/contract.json'))) {
+    const file = ref.source ? path.join(tmp, name + '.kdl') : path.join(root, name)
+    if (ref.source) fs.writeFileSync(file, ref.source)
+    const validation = spawnSync(engine, ['validate', '-i', file, '--json'], { maxBuffer: 32 * 1024 * 1024 })
+    assert.equal(validation.status, ref.exit, name)
+    const native = JSON.parse(validation.stdout)
     const data = await p.evaluate(
       async (source) => {
         const start = performance.now()
@@ -59,7 +62,11 @@ test('offline worker and native Rust agree on every report and SVG', async () =>
       fs.readFileSync(file, 'utf8'),
     )
     assert.deepEqual(data.report, native, name)
-    assert.equal(native.ok, true, name)
+    assert.equal(native.ok, ref.ok, name)
+    if (!native.ok) {
+      assert.deepEqual(data.svgs, [], name)
+      continue
+    }
     const base = path.join(tmp, 'frame')
     execFileSync(engine, ['render', '-i', file, '-o', base, '-format', 'svg'], { stdio: 'pipe' })
     assert.equal(data.svgs.length, native.slides.length)
@@ -72,7 +79,7 @@ test('offline worker and native Rust agree on every report and SVG', async () =>
       )
       await p.evaluate((svg) => drawing(svg).localName, svg)
     }
-    results.push(data.ms)
+    if (!ref.source) results.push(data.ms)
   }
   results.sort((a, b) => a - b)
   console.log('Warm worker evaluation in ms', {
@@ -102,6 +109,9 @@ test('placement controls, drag, comments and undo', async () => {
   await p.click('#apply')
   await ready()
   assert.match(await source(), /email .*below=queue/)
+  assert.equal(await p.isVisible('#placement'), true)
+  assert.equal(await p.inputValue('#anchor'), 'queue')
+  assert.equal(await p.inputValue('#direction'), 'below')
   await p.click('#undo')
   await ready()
   assert.equal(await source(), initial)
@@ -122,6 +132,44 @@ test('placement controls, drag, comments and undo', async () => {
   await p.keyboard.press('Control+Shift+z')
   await ready()
   assert.notEqual(await source(), text)
+})
+
+async function dragNode(id, offset) {
+  const box = await p.locator('[data-node="' + id + '"]').boundingBox()
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x + offset, y, { steps: 3 })
+  await p.mouse.up()
+  await ready()
+}
+
+test('click jitter, unavailable anchors and shared statements leave the source intact', async () => {
+  const text = 'diagram {\n shape box a "A" edge a -> b\n shape box b "B" rightOf=a\n}'
+  await fill(text)
+  await dragNode('a', 2)
+  assert.match(await p.innerText('#notice'), /independent anchor/)
+  assert.equal(await source(), text)
+  await dragNode('a', -24)
+  assert.match(await p.innerText('#notice'), /own line/)
+  assert.equal(await source(), text)
+})
+
+test('rejected drops leave the canvas interactive and create no edit', async () => {
+  const text = 'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=220 y=10//keep\n}'
+  await fill(text)
+  const a = await p.locator('[data-node=a]').boundingBox()
+  const b = await p.locator('[data-node=b]').boundingBox()
+  await dragNode('b', a.x - b.x)
+  assert.match(await p.innerText('#notice'), /Move cancelled/)
+  assert.equal(await source(), text)
+  await dragNode('b', -24)
+  assert.notEqual(await source(), text)
+  assert.match(await source(), /y=10 \/\/keep/)
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), text)
 })
 
 test('invalid input keeps the last image inert and prevents stale downloads', async () => {
@@ -154,6 +202,18 @@ test('generate a Morrow component only on request, then undo', async () => {
     (await source()).trim(),
     fs.readFileSync(path.join(root, 'rust/examples/deploy-flow.kdl'), 'utf8').trim(),
   )
+  const generated = await source()
+  await p.focus('#source')
+  await p.evaluate(() => {
+    const field = document.querySelector('#source')
+    field.setSelectionRange(field.value.length, field.value.length)
+  })
+  await p.keyboard.type(' //' + 'x'.repeat(100))
+  await ready()
+  assert.notEqual(await source(), generated)
+  await p.keyboard.press('Control+z')
+  await ready()
+  assert.equal(await source(), generated)
   await p.click('#undo')
   await ready()
   assert.equal(await source(), initial)
@@ -176,7 +236,8 @@ test('slide selection, local import and real downloads', async () => {
       assert.equal(bytes.readUInt32BE(20), 2160)
     }
     if (fmt === 'svg') {
-      assert.match(bytes.toString(), /@font-face/)
+      assert.match(bytes.toString(), /font-weight:\s*600;\s*src:\s*url\(/)
+      assert.match(bytes.toString(), /The Inter Project Authors/)
       assert.match(bytes.toString(), /Example code/)
     }
     if (fmt === 'html') assert.equal(bytes.toString().match(/<section>/g).length, 2)
@@ -222,4 +283,17 @@ test('review refuses a move that would cover another shape', async () => {
   assert.equal(await p.isVisible('#repair'), false)
   assert.equal(await source(), text)
   assert.equal(await p.locator('#issues .review').count(), 2)
+})
+
+test('repair two independent collisions one at a time', async () => {
+  const text =
+    'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20\n shape box c "C" x=400 y=10\n shape box d "D" x=410 y=20\n}'
+  await p.fill('#source', text)
+  for (const move of ['x=104', 'x=494']) {
+    await p.locator('#issues .review').filter({ hasText: move }).click()
+    await p.waitForSelector('#repair')
+    await p.click('#accept')
+  }
+  await ready()
+  assert.equal(await source(), text.replace('x=20', 'x=104').replace('x=410', 'x=494'))
 })

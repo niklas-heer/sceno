@@ -216,7 +216,7 @@ async function reviewRepair(issue, candidate) {
     if (id === revision) notify(e.message)
   }
 }
-function update(now = false) {
+function update(now = false, keepID, checked) {
   const id = ++revision
   clearTimeout(debounce)
   setReady(false)
@@ -232,14 +232,14 @@ function update(now = false) {
   debounce = setTimeout(
     async () => {
       try {
-        const result = await run({ source: source.value })
+        const result = checked ?? (await run({ source: source.value }))
         if (id !== revision) return
         const { errors, warnings, ok } = result.report
         if (ok) {
           report = result.report
           svgs = result.svgs
           setReady(true)
-          showSlide(Math.min(index, svgs.length - 1))
+          showSlide(Math.min(index, svgs.length - 1), keepID)
         } else if (!errors.length) errors.push({ message: 'Add a diagram and at least one shape.' })
         findings(errors, warnings)
       } catch (error) {
@@ -260,12 +260,15 @@ const snapshot = () => ({
   pos: source.selectionStart,
   index,
 })
+let typing
 function remember() {
+  typing = null
   undo.push(snapshot())
   if (undo.length > 80) undo.shift()
   redo.length = 0
 }
 function restore(state) {
+  typing = null
   source.value = state.source
   source.setSelectionRange(state.pos, state.pos)
   $('filename').textContent = state.name
@@ -290,9 +293,24 @@ source.onbeforeinput = (e) => {
   if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
     e.preventDefault()
     $(e.inputType === 'historyUndo' ? 'undo' : 'redo').click()
-  } else remember()
+  } else if (
+    !typing ||
+    typing.type !== e.inputType ||
+    performance.now() - typing.time > 650 ||
+    source.selectionStart !== typing.pos ||
+    source.selectionEnd !== typing.pos
+  )
+    remember()
 }
-source.oninput = () => update()
+source.oninput = (e) => {
+  typing = ['insertText', 'deleteContentBackward', 'deleteContentForward'].includes(e.inputType)
+    ? { type: e.inputType, time: performance.now(), pos: source.selectionEnd }
+    : null
+  update()
+}
+source.onblur = () => {
+  typing = null
+}
 document.addEventListener('keydown', (e) => {
   if ($('generator').open || $('repair').open) return
   if (e.key === 'Escape') {
@@ -331,7 +349,7 @@ function drawing(text) {
   }
   return document.importNode(root, true)
 }
-function showSlide(n) {
+function showSlide(n, keepID) {
   if (!ready || !svgs[n]) return
   deselect()
   const svg = drawing(svgs[n])
@@ -348,6 +366,7 @@ function showSlide(n) {
   for (const group of svg.querySelectorAll('[data-node]')) {
     const node = byID.get(group.dataset.node)
     if (!node) continue
+    if (node.id === keepID) select(node, group, true)
     group.setAttribute('tabindex', '0')
     group.setAttribute('role', 'button')
     group.setAttribute('aria-label', 'Place ' + (node.label || node.id))
@@ -412,7 +431,7 @@ function deselect() {
   paper.querySelector('.selected')?.classList.remove('selected')
   $('code').querySelector('.active')?.classList.remove('active')
 }
-function select(node, group) {
+function select(node, group, quiet = false) {
   deselect()
   if (!ready) return
   selection = node
@@ -445,7 +464,10 @@ function select(node, group) {
   const forbidden = new Set([node.id])
   for (const id of forbidden) for (const child of children.get(id) || []) forbidden.add(child)
   const candidates = d.nodes.filter((n) => !forbidden.has(n.id) && grid(n))
-  if (!candidates.length) return
+  if (!candidates.length) {
+    if (!quiet) notify('No independent anchor for ' + node.id + '. Drag the shape to move it.')
+    return
+  }
   $('selected').textContent = node.id
   $('anchor').replaceChildren(...candidates.map((n) => new Option(n.id, n.id)))
   const key = directions.find((k) => node.props[k])
@@ -454,12 +476,13 @@ function select(node, group) {
   $('placement').hidden = false
 }
 // Only rewrite one unambiguous node statement. Keep quoted text and comments intact.
-function change(node, remove, append) {
-  if (!ready || selection !== node) return
+async function change(node, remove, append) {
+  if (!ready || !node || selection !== node || paper.inert) return
   const lines = source.value.split('\n'),
     line = lines[node.line - 1]
   if (!line) return
-  const tokens = /"(?:[^"\\]|\\.)*"|\/\/.*|[{};]|\s+([A-Za-z][\w-]*)\s*=\s*(?:"(?:[^"\\]|\\.)*"|[^\s;{}]+)/g
+  const tokens =
+    /"(?:[^"\\]|\\.)*"|\/\/.*|[{};]|\s+([A-Za-z][\w-]*)\s*=\s*(?:"(?:[^"\\]|\\.)*"|(?:(?!\/\/)[^\s;{}])+)/g
   let comment = '',
     unsafe = false
   const code = line.replace(tokens, (part, key) => {
@@ -480,10 +503,33 @@ function change(node, remove, append) {
     return
   }
   lines[node.line - 1] = code.trimEnd() + ' ' + append + comment
-  remember()
-  source.value = lines.join('\n')
-  update(true)
-  jump(node.line, false)
+  const proposed = lines.join('\n')
+  if (proposed === source.value) return
+  // Check a canvas gesture before changing the source or adding an undo step.
+  const version = revision
+  paper.inert = true
+  $('apply').disabled = true
+  try {
+    const checked = await run({ source: proposed })
+    if (version !== revision || selection !== node || slide !== report.slides[index]) return
+    if (!checked.report.ok) {
+      const problem = checked.report.errors[0]
+      notify(
+        problem?.code === 'collision'
+          ? 'Move cancelled. Leave more space between the shapes.'
+          : 'Move cancelled. ' + (problem?.message || 'Try another position.'),
+      )
+      return
+    }
+    remember()
+    source.value = proposed
+    update(true, node.id, checked)
+  } catch (error) {
+    if (version === revision) notify(error.message)
+  } finally {
+    if (version === revision) paper.inert = !ready
+    $('apply').disabled = false
+  }
 }
 $('apply').onclick = () => {
   const id = $('anchor').value
@@ -505,6 +551,7 @@ function startDrag(e, node, group) {
   let dx = 0,
     dy = 0
   group.onpointermove = (ev) => {
+    if (!dx && !dy && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return
     const point = local(ev)
     dx = Math.round((point.x - start.x) / 4) * 4
     dy = Math.round((point.y - start.y) / 4) * 4
@@ -517,7 +564,7 @@ function startDrag(e, node, group) {
         group.onlostpointercapture = group.onpointermove = group.onpointercancel = group.onpointerup = null
         group.setAttribute('transform', transform)
         if (ev.type !== 'pointerup' || !group.isConnected || !ready) return
-        select(node, group)
+        select(node, group, !!(dx || dy))
         if (!dx && !dy) return
         if (report.slides[index].nodes.some((n) => n.props.parent === node.id)) {
           notify('Move the shapes inside this group to move its frame.')
@@ -594,7 +641,7 @@ function standalone(svg) {
     .filter((r) => r.type === CSSRule.FONT_FACE_RULE && r.style.fontFamily === 'Inter')
     .map((r) => r.cssText)
     .join('')
-  return svg.replace('>', () => '><style>' + fonts + '</style>')
+  return svg.replace('>', () => '><style>/*' + resources.interLicense + '*/' + fonts + '</style>')
 }
 async function png(svg) {
   const { width, height } = paper.firstChild.viewBox.baseVal

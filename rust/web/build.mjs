@@ -33,13 +33,16 @@ if (!process.argv.includes('--bundle-only')) {
   ])
 }
 const assets = '../website/public/'
-const fonts = ['Regular', 'Medium', 'Bold']
+const fonts = ['Regular', 'Medium', 'SemiBold', 'Bold']
   .map(
     (face, i) =>
-      `@font-face{font-family:Inter;font-weight:${[400, 500, 700][i]};src:url(data:font/woff2;base64,${b64(assets + 'fonts/Inter-' + face + '.woff2')})}`,
+      `@font-face{font-family:Inter;font-weight:${[400, 500, 600, 700][i]};src:url(data:font/woff2;base64,${b64(face === 'SemiBold' ? 'web/Inter-SemiBold.woff2' : assets + 'fonts/Inter-' + face + '.woff2')})}`,
   )
   .join('')
 const style =
+  '/*' +
+  read(assets + 'fonts/BigShoulders-OFL.txt') +
+  '*/' +
   fonts +
   '@font-face{font-family:Stencil;src:url(data:font/woff2;base64,' +
   b64(assets + 'fonts/BigShouldersStencil.woff2') +
@@ -60,6 +63,7 @@ const worker =
     gzipSync(readFileSync(dir + '/engine_bg.wasm'), { level: 9 }).toString('base64'),
   )
 const resources = {
+  interLicense: read('../internal/fonts/data/LICENSE.txt'),
   worker,
   templates,
   input: read('examples/deploy-flow.input'),
