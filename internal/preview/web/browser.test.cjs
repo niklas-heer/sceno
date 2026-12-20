@@ -77,12 +77,16 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   await deck.emulateMedia({ reducedMotion: "no-preference" });
   await deck.keyboard.press("ArrowRight");
   await deck.waitForFunction(() => document.getElementById("deck").scrollTop > 0);
+  // Chromium can deliver a cancelled animation's scrollend during the next one.
+  await deck.evaluate(() => document.getElementById("deck").dispatchEvent(new Event("scrollend")));
   await deck.keyboard.press("ArrowRight");
   assert.equal(await deck.textContent("#position"), "3 / 3");
   await deck.waitForFunction(() => {
     const viewport = document.getElementById("deck");
     return viewport.scrollTop === viewport.clientHeight * 2;
   });
+  await deck.evaluate(() => document.getElementById("deck").scrollTo({ top: 0, behavior: "instant" }));
+  await deck.waitForFunction(() => document.getElementById("position").textContent === "1 / 3");
   await deck.setViewportSize({ width: 360, height: 740 });
   assert.ok(await deck.evaluate(() => document.getElementById("deck").scrollWidth <= innerWidth));
   await deck.close();

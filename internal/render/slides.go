@@ -66,7 +66,7 @@ func SlidesHTML(deck model.Deck) string {
   const slides=[...deck.querySelectorAll('.slide')];
   const prev=document.getElementById('prev'), next=document.getElementById('next');
   const position=document.getElementById('position');
-  let i=-1;
+  let i=-1, syncTimer;
   function show(n){
     if(n===i)return;
     i=n;
@@ -76,6 +76,7 @@ func SlidesHTML(deck model.Deck) string {
   }
   function go(n){
     if(n<0||n>=slides.length)return;
+    clearTimeout(syncTimer);
     show(n);
     slides[i].scrollIntoView({block:'start'});
   }
@@ -92,13 +93,15 @@ func SlidesHTML(deck model.Deck) string {
     }
     e.preventDefault();
   };
-  // Scroll frames between slides must not replace the target of rapid key presses.
-  const syncPosition=()=>show(Math.max(0,Math.min(slides.length-1,Math.round(deck.scrollTop/deck.clientHeight))));
-  if('onscrollend' in deck)deck.onscrollend=syncPosition;
-  else {
-    let timer;
-    deck.onscroll=()=>{clearTimeout(timer);timer=setTimeout(syncPosition,120);};
-  }
+  // A cancelled animation can fire scrollend after the next key press.
+  // Keep the requested index until scrolling settles, including manual scrolls.
+  deck.onscroll=()=>{
+    clearTimeout(syncTimer);
+    syncTimer=setTimeout(()=>{
+      const visible=Math.round(deck.scrollTop/deck.clientHeight);
+      show(Math.max(0,Math.min(slides.length-1,visible)));
+    },120);
+  };
   show(0);
 })();
 </script></body></html>`)
