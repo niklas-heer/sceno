@@ -115,7 +115,7 @@ func cmdRender(args []string) {
 	in := fs.String("i", "", "input .kdl spec")
 	out := fs.String("o", "", "output path (base name when writing multiple formats)")
 	style := fs.String("style", "polished", "sketch or polished")
-	format := fs.String("format", "png", "output format(s): png, svg, pdf, html, slides, all (comma-separated for multiple)")
+	format := fs.String("format", "", "png, svg, pdf, html, slides, all or a comma-separated list (default from -o extension, otherwise png)")
 	all := fs.Bool("all", false, "write all formats (svg, png, pdf, html, slides.html)")
 	noFix := fs.Bool("no-fix", false, "skip collision resolution")
 	jsonErr := fs.Bool("json-errors", false, "on failure print validate JSON to stderr")
@@ -177,7 +177,10 @@ func cmdRender(args []string) {
 		os.Exit(2)
 	}
 
-	formats, err := export.ParseFormats(*format)
+	if f == "" {
+		f = string(defaultRenderFormat(*out))
+	}
+	formats, err := export.ParseFormats(f)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "render:", err)
 		os.Exit(2)
@@ -190,6 +193,19 @@ func cmdRender(args []string) {
 	for _, p := range paths {
 		fmt.Println("wrote", p)
 	}
+}
+
+// A deck has a compound suffix, so use the longest matching extension.
+func defaultRenderFormat(path string) export.Format {
+	name := strings.ToLower(filepath.Base(path))
+	best := export.FormatPNG
+	matched := 0
+	for _, format := range export.AllFormats {
+		if ext := format.Extension(); len(ext) > matched && strings.HasSuffix(name, ext) {
+			best, matched = format, len(ext)
+		}
+	}
+	return best
 }
 
 // checkRenderStyle rejects typos that would otherwise fall back to the sketch
@@ -522,7 +538,7 @@ func usage() {
   sceno validate -i f --json       check spec + layout (run after every edit)
   sceno advise -i f --json         visual rules, score, recommendations
   sceno describe -i f --json       layout feedback without viewing images
-  sceno render -i f -o out              export PNG (default)
+  sceno render -i f -o out              use the output extension, default to PNG
   sceno render -i f -o out -format svg,pdf   export selected formats
   sceno render -i f -o out --all        export svg, png, pdf, html, slides.html
   sceno docs [TOPIC] [--json]      self-doc: guide, spec, goals, shapes, icons, …

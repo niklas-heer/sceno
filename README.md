@@ -179,7 +179,7 @@ Core commands and the self-documentation hub:
 | `sceno advise -i f --json` | Stack engine + visual score + recommendations |
 | `sceno advise -i f --ai` | Optional AI review via `SCENO_AI_CMD` |
 | `sceno describe -i f --json` | **Visual feedback without images** — narrative, ASCII map, scene, engine, problems |
-| `sceno render -i f -o out` | Export PNG (default); `-format svg,pdf` for more; `--all` for every format |
+| `sceno render -i f -o out` | Export PNG by default. Use `-o out.pdf` for PDF or `--all` for every format. |
 | `sceno render -format slides` | HTML presentation; 16:9 by default, or `slide=4x3` |
 | `sceno docs [TOPIC] [--json]` | **Self-doc hub** — guide, spec, goals, shapes, icons, stack, errors, … |
 | `sceno version [--json]` | Version, commit, build date |
@@ -338,6 +338,8 @@ Highlights: `box`, `actor`, `cylinder`, `cloud`, `document`, `callout`, `lane`, 
 Shape text is fitted automatically: Sceno derives writable space from the visible silhouette, border stroke, and internal seams, then chooses the largest readable font that fits (10px minimum). If content still cannot fit, `text_overflow` reports the shape, writable, and content bounds with a size repair candidate.
 
 ## Export formats
+
+The CLI reads the format from `.svg`, `.png`, `.pdf`, `.html` or `.slides.html`, ignoring case. Other names default to PNG. An explicit `-format` takes precedence. Use `-format svg,pdf` to write both files.
 
 | Format | Use |
 |--------|-----|

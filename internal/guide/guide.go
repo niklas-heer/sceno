@@ -327,7 +327,7 @@ func Build() Document {
 			"Shapes only in slide { } but edges reference ids from another slide",
 			"Duplicate node ids in the same diagram or slide",
 		},
-		RenderFormats: []string{"png (default)", "svg", "pdf", "html", "slides", "all", "comma-separated: png,svg,pdf"},
+		RenderFormats: []string{"png (default without a recognized output extension)", "svg", "pdf", "html", "slides", "all", "comma-separated: png,svg,pdf"},
 		VisualRules:   scene.VisualRulesCatalog,
 		StackModel:    scene.StackModelDescription(),
 	}
