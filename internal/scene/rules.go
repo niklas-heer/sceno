@@ -453,6 +453,11 @@ func blocksMainFlow(ctx ruleContext, ann StackItem) bool {
 	for _, re := range ctx.d.Routed {
 		pts := pathToGeom(re.Points)
 		for i := 1; i < len(pts); i++ {
+			// Only the segment attached to this annotation is expected to
+			// touch it. A later crossing still obstructs the flow.
+			if (i == 1 && re.Edge.From == ann.Ref) || (i == len(pts)-1 && re.Edge.To == ann.Ref) {
+				continue
+			}
 			if math.Abs(pts[i-1].Y-pts[i].Y) < 2 && math.Abs(pts[i-1].Y-ann.Bounds.CY()) < ctx.d.Gap {
 				if geom.SegmentHitsRect(pts[i-1], pts[i], ann.Bounds, ctx.d.Gap*0.2) {
 					return true

@@ -175,3 +175,22 @@ func TestRunEngineTooManyNodes(t *testing.T) {
 		t.Fatalf("expected element_budget finding, got %+v", er.Findings)
 	}
 }
+
+func TestAnnotationIgnoresOnlyItsAttachedSegment(t *testing.T) {
+	ann := StackItem{Ref: "note", Bounds: model.Rect{X: 160, Y: 50, W: 80, H: 60}}
+	edge := model.RoutedEdge{Edge: model.Edge{From: "a", To: "note"}, Points: [][]float64{{20, 80}, {160, 80}}}
+	d := &model.Diagram{Gap: 24, Routed: []model.RoutedEdge{edge}}
+	ctx := ruleContext{d: d, stack: Stack{Canvas: model.Rect{W: 400, H: 200}}}
+	if blocksMainFlow(ctx, ann) {
+		t.Fatal("the target of an arrow was treated as an obstacle")
+	}
+	d.Routed[0].Edge.To = "b"
+	if !blocksMainFlow(ctx, ann) {
+		t.Fatal("a different arrow touching the annotation was ignored")
+	}
+	d.Routed[0].Edge.From = "note"
+	d.Routed[0].Points = [][]float64{{240, 80}, {280, 80}, {280, 90}, {100, 90}}
+	if !blocksMainFlow(ctx, ann) {
+		t.Fatal("an arrow crossing back through its source was ignored")
+	}
+}
