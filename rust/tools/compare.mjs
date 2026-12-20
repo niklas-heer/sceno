@@ -1,0 +1,96 @@
+// Run from any directory. --record deliberately rewrites the Go reference.
+// --check verifies Go has not drifted. --strict fails on any measured difference.
+import { spawnSync } from 'node:child_process'
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
+const fixture = 'rust/tests/contract.json'
+const files = ['examples','internal/starter/templates'].flatMap(dir =>
+  readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.kdl')).map(f=>dir+'/'+f)).sort()
+const cases = {
+  collision: 'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20\n}',
+  cycle: 'diagram {\n shape box a "A" rightOf=b\n shape box b "B" below=a\n}',
+  unknown: 'diagram {\n shape box a "A" rigtOf=b\n}',
+  limit: 'diagram {\n shape box a "A" at=10001,0\n}',
+  missing: 'diagram {\n shape box a "A"\n edge a -> b\n}',
+  slide: 'diagram {\n slide "First" {\n shape box a "A"\n }\n slide "Second" {\n shape box b "B" below=a\n }\n}',
+  url: 'diagram {\n shape box a "https://example.org"\n}',
+}
+mkdirSync('output',{recursive:true})
+const tmp = mkdtempSync('output/contract-')
+const go = './sceno', rust = './rust/target/release/sceno-rs'
+function run(bin, command, file, ...args) {
+  const res = spawnSync(bin,[command,'-i',file,...args],{encoding:'utf8',maxBuffer:32*1024*1024})
+  if (res.error || ![0,1,2].includes(res.status)) throw res.error ?? Error(file+': '+res.stderr)
+  if (command==='render') { assert.equal(res.status,0,res.stderr); return }
+  return {...JSON.parse(res.stdout),exit:res.status}
+}
+function capture(bin) {
+  const out={}
+  for (const id of [...files,...Object.keys(cases)]) {
+    const file = cases[id] ? tmp+'/'+id+'.kdl' : id
+    if (cases[id]) writeFileSync(file,cases[id])
+    const v=run(bin,'validate',file,'--json')
+    const issues = arr => (arr??[]).map(i=>[i.code,i.slide_index||0,...(i.repairs??[]).map(r=>[r.target,r.properties])])
+    const entry=out[id]={ok:v.ok,exit:v.exit,errors:issues(v.errors),warnings:issues(v.warnings)}
+    if (!v.ok || cases[id]) continue
+    const a=run(bin,'advise',file,'--json')
+    entry.score=a.visual_score??null
+    const d=run(bin,'describe',file,'--json')
+    const base=tmp+'/'+Object.keys(out).length
+    run(bin,'render',file,'-o',base,'-format','svg')
+    entry.slides=d.slides.map((s,i)=>{
+      const svg=readFileSync(base+(d.slides.length>1?'-'+(i+1):'')+'.svg','utf8')
+      const canvas=svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number)
+      const nodes=Object.fromEntries(s.nodes.map(n=>{
+        const {x,y,w,h}=n.bounds??n.rect
+        return [n.id,[n.kind,n.label,x,y,w,h]]
+      }))
+      return {canvas,nodes,edges:(s.edges??[]).map(e=>[e.from,e.to,e.label??''])}
+    })
+  }
+  return out
+}
+try {
+  const mode=process.argv[2]
+  if(mode==='--record') {
+    const data=capture(go)
+    for (const f of files) assert.ok(data[f].ok && data[f].score>=80,f)
+    writeFileSync(fixture,'{\n'+Object.entries(data).map(([k,v])=>'  '+JSON.stringify(k)+': '+JSON.stringify(v)).join(',\n')+'\n}\n')
+  } else {
+    const expected=JSON.parse(readFileSync(fixture,'utf8'))
+    if(mode==='--check') assert.deepEqual(capture(go),expected)
+    else {
+      const actual=capture(rust)
+      let matched=0, total=0, same=0, valid=0, frames=0, count=0
+      for(const [f,a] of Object.entries(actual)) {
+        const e=expected[f], diffs=new Set()
+        if(a.ok&&files.includes(f)) valid++
+        for (const key of ['ok','exit','errors','warnings','score']) {
+          if(JSON.stringify(a[key])!==JSON.stringify(e[key])) diffs.add(key)
+        }
+        if(a.slides?.length!==e.slides?.length) diffs.add('slides')
+        for (const [i,s] of (e.slides??[]).entries()) {
+          const t=a.slides?.[i]
+          count++
+          if(JSON.stringify(t?.canvas)===JSON.stringify(s.canvas)) frames++
+          else diffs.add('canvas')
+          if(JSON.stringify(t?.edges)!==JSON.stringify(s.edges)) diffs.add('edges')
+          if(Object.keys(t?.nodes??{}).length!==Object.keys(s.nodes).length) diffs.add('nodes')
+          for(const [id,n] of Object.entries(s.nodes)) {
+            const m=t?.nodes[id]
+            total++
+            if(!m || n[0]!==m[0] || n[1]!==m[1]) diffs.add('semantics')
+            if(m && n.slice(2).every((v,k)=>Math.abs(v-m[k+2])<=0.5)) matched++
+            else diffs.add('geometry')
+          }
+        }
+        if(!diffs.size) same++
+        else console.log(f,[...diffs].join(', '))
+      }
+      console.log({valid,files:files.length,matched,total,frames,count,same,cases:Object.keys(actual).length})
+      if(mode==='--strict' && same!==Object.keys(expected).length) process.exitCode=1
+    }
+  }
+} finally { rmSync(tmp,{recursive:true,force:true}) }
