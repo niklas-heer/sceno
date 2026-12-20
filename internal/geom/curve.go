@@ -3,6 +3,7 @@ package geom
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/niklas-heer/sceno/internal/model"
@@ -101,32 +102,44 @@ func PathDForStyle(pts []Point, sketch bool) string {
 	return RoundedPathD(pts, EdgeCornerRadius)
 }
 
-// PathVisibleFraction estimates how much of a polyline is outside node obstacles.
+// PathVisibleFraction returns the fraction of a polyline's length that lies
+// outside node obstacles. Each segment is clipped exactly against every padded
+// obstacle rectangle, so the cost depends on the number of segments and nodes,
+// not on how long the segments are.
 func PathVisibleFraction(pts []Point, fromID, toID string, nodes []model.Node, pad float64) float64 {
 	if len(pts) < 2 {
 		return 1
 	}
-	var visible, total float64
+	obstacles := make([]model.Rect, 0, len(nodes))
+	for _, n := range nodes {
+		if n.ID == fromID || n.ID == toID || model.IsContainer(n.Kind) {
+			continue
+		}
+		obstacles = append(obstacles, PadRect(n.Rect, pad*0.35))
+	}
+	var hidden, total float64
+	var spans [][2]float64
 	for i := 1; i < len(pts); i++ {
-		segLen := math.Hypot(pts[i].X-pts[i-1].X, pts[i].Y-pts[i-1].Y)
+		a, b := pts[i-1], pts[i]
+		segLen := math.Hypot(b.X-a.X, b.Y-a.Y)
 		if segLen < 1e-6 {
 			continue
 		}
 		total += segLen
-		samples := int(segLen/10) + 2
-		for s := 0; s <= samples; s++ {
-			t := float64(s) / float64(samples)
-			p := Point{
-				X: pts[i-1].X + (pts[i].X-pts[i-1].X)*t,
-				Y: pts[i-1].Y + (pts[i].Y-pts[i-1].Y)*t,
-			}
-			if !pointHitsObstacle(p, fromID, toID, nodes, pad) {
-				visible += segLen / float64(samples+1)
+		spans = spans[:0]
+		for _, r := range obstacles {
+			if t0, t1, ok := clipSegmentToRect(a, b, r); ok {
+				spans = append(spans, [2]float64{t0, t1})
 			}
 		}
+		hidden += unionLength(spans) * segLen
 	}
 	if total < 1e-6 {
 		return 1
+	}
+	visible := total - hidden
+	if visible <= 0 {
+		return 0
 	}
 	if visible > total {
 		return 1
@@ -134,17 +147,58 @@ func PathVisibleFraction(pts []Point, fromID, toID string, nodes []model.Node, p
 	return visible / total
 }
 
-func pointHitsObstacle(p Point, fromID, toID string, nodes []model.Node, pad float64) bool {
-	for _, n := range nodes {
-		if n.ID == fromID || n.ID == toID || model.IsContainer(n.Kind) {
+// clipSegmentToRect returns the parameter range [t0, t1] of segment a→b that
+// lies inside the closed rectangle r (Liang–Barsky clipping).
+func clipSegmentToRect(a, b Point, r model.Rect) (float64, float64, bool) {
+	t0, t1 := 0.0, 1.0
+	dx, dy := b.X-a.X, b.Y-a.Y
+	clip := func(p, q float64) bool {
+		if p == 0 {
+			return q >= 0
+		}
+		t := q / p
+		if p < 0 {
+			if t > t1 {
+				return false
+			}
+			if t > t0 {
+				t0 = t
+			}
+		} else {
+			if t < t0 {
+				return false
+			}
+			if t < t1 {
+				t1 = t
+			}
+		}
+		return true
+	}
+	if !clip(-dx, a.X-r.X) || !clip(dx, r.Right()-a.X) || !clip(-dy, a.Y-r.Y) || !clip(dy, r.Bottom()-a.Y) {
+		return 0, 0, false
+	}
+	return t0, t1, t1 > t0
+}
+
+// unionLength returns the total length of the union of [start, end] spans.
+func unionLength(spans [][2]float64) float64 {
+	if len(spans) == 0 {
+		return 0
+	}
+	sort.Slice(spans, func(i, j int) bool { return spans[i][0] < spans[j][0] })
+	var length float64
+	start, end := spans[0][0], spans[0][1]
+	for _, s := range spans[1:] {
+		if s[0] > end {
+			length += end - start
+			start, end = s[0], s[1]
 			continue
 		}
-		r := PadRect(n.Rect, pad*0.35)
-		if pointInRect(p, r) {
-			return true
+		if s[1] > end {
+			end = s[1]
 		}
 	}
-	return false
+	return length + end - start
 }
 
 // RectOverlapArea returns intersection area of two rects (0 if none).

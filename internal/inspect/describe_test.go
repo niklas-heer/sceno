@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/niklas-heer/sceno/internal/diag"
 )
@@ -139,5 +140,40 @@ func TestDescribePositionsUseSubjectAsReference(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
+	}
+}
+
+// Analysis cost must follow the number of shapes and route segments, not the
+// canvas size: the largest permitted gap and row index once took minutes.
+func TestDescribeHugeSparseCanvasStaysFast(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "huge.kdl")
+	data := `diagram title="Huge" gap=1000000 {
+  shape box a "A" at=0,0
+  shape box b "B" at=0,10000
+  shape box c "C" at=10000,10000
+  edge a -> c
+}`
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	r, err := Run(path, Options{FixCollisions: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("describe took %v on a three-shape diagram", elapsed)
+	}
+	s := r.Slides[0]
+	if len(s.Edges) != 1 || s.Canvas.Height < 1e9 {
+		t.Fatalf("unexpected geometry: edges=%d canvas=%+v", len(s.Edges), s.Canvas)
+	}
+	for _, id := range []string{"A", "C"} {
+		if !strings.Contains(strings.ToUpper(s.ASCIIMap), id) {
+			t.Fatalf("ascii map lost node %s:\n%s", id, s.ASCIIMap)
+		}
+	}
+	if !strings.Contains(s.ASCIIMap, "│") {
+		t.Fatalf("ascii map lost the vertical connector:\n%s", s.ASCIIMap)
 	}
 }

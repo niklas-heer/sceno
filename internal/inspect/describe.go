@@ -707,6 +707,9 @@ func asciiMap(d model.Diagram, minX, minY, maxX, maxY float64, width int) string
 		return cx, cy
 	}
 
+	cellW := (maxX - minX + 1) / float64(w-1)
+	cellH := (maxY - minY + 1) / float64(h-1)
+
 	// Edges as · or -
 	for _, re := range d.Routed {
 		for i := 1; i < len(re.Points); i++ {
@@ -716,6 +719,12 @@ func asciiMap(d model.Diagram, minX, minY, maxX, maxY float64, width int) string
 			x1, y1 := re.Points[i-1][0], re.Points[i-1][1]
 			x2, y2 := re.Points[i][0], re.Points[i][1]
 			steps := int(math.Max(math.Abs(x2-x1), math.Abs(y2-y1)) / 20)
+			// Two samples per crossed cell already mark every cell of an
+			// orthogonal segment; more only cost time on huge canvases.
+			cells := math.Max(math.Abs(x2-x1)/cellW, math.Abs(y2-y1)/cellH)
+			if maxSteps := int(2*cells) + 2; steps > maxSteps {
+				steps = maxSteps
+			}
 			if steps < 2 {
 				steps = 2
 			}

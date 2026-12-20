@@ -3,6 +3,7 @@ package geom
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/niklas-heer/sceno/internal/model"
 )
@@ -41,6 +42,41 @@ func TestPathVisibleFraction(t *testing.T) {
 	}
 	if frac <= 0 {
 		t.Fatalf("expected some visibility, got %v", frac)
+	}
+}
+
+func TestPathVisibleFractionMeasuresHiddenLengthExactly(t *testing.T) {
+	pts := []Point{{0, 50}, {200, 50}, {200, 250}}
+	nodes := []model.Node{
+		{ID: "a", Rect: model.Rect{X: -40, Y: 0, W: 40, H: 100}},
+		{ID: "b", Rect: model.Rect{X: 180, Y: 250, W: 40, H: 100}},
+		// Pad 0 keeps the obstacle exact: 40px of the first leg is covered.
+		{ID: "block", Rect: model.Rect{X: 80, Y: 20, W: 40, H: 60}},
+		// Overlapping obstacles must not double count: 60px of the second leg.
+		{ID: "c1", Rect: model.Rect{X: 190, Y: 100, W: 20, H: 40}},
+		{ID: "c2", Rect: model.Rect{X: 190, Y: 120, W: 20, H: 40}},
+		// Containers never hide connectors.
+		{ID: "lane", Kind: model.ShapeLane, Rect: model.Rect{X: -100, Y: -100, W: 500, H: 500}},
+	}
+	got := PathVisibleFraction(pts, "a", "b", nodes, 0)
+	want := 1 - 100.0/400.0
+	if math.Abs(got-want) > 1e-9 {
+		t.Fatalf("visible fraction = %v, want %v", got, want)
+	}
+}
+
+func TestPathVisibleFractionCostIsIndependentOfSegmentLength(t *testing.T) {
+	const huge = 1e10
+	pts := []Point{{0, 0}, {0, huge}}
+	nodes := []model.Node{{ID: "mid", Rect: model.Rect{X: -10, Y: huge / 2, W: 20, H: 1000}}}
+	// Sampling every 10px would need a billion probes here (tens of seconds).
+	start := time.Now()
+	frac := PathVisibleFraction(pts, "a", "b", nodes, 0)
+	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
+		t.Fatalf("PathVisibleFraction took %v for one long segment; want length-independent cost", elapsed)
+	}
+	if math.Abs(frac-(1-1000/huge)) > 1e-12 {
+		t.Fatalf("visible fraction = %v", frac)
 	}
 }
 
