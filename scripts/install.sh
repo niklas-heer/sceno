@@ -87,7 +87,7 @@ case "$(uname -s)" in
   Darwin)  OS=darwin ;;
   Linux)   OS=linux ;;
   *)
-    echo "Unsupported OS: $(uname -s). Use go install github.com/niklas-heer/sceno/cmd/sceno@latest" >&2
+    echo "Unsupported OS: $(uname -s). From a Sceno checkout, try cargo install --path rust --locked" >&2
     exit 1
     ;;
 esac

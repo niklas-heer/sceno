@@ -15,7 +15,7 @@ Run `mask --help` for the full list. Common commands:
 | Release | `mask release` |
 | Cross-compile | `mask dist` |
 
-Legacy `make` targets map 1:1 — e.g. `make ci` → `mask ci`, `make bump-patch` → `mask bump-patch`.
+For local cross-builds, install Zig, cargo-zigbuild and the four Rust targets listed under `dist`.
 
 ## build
 
@@ -24,16 +24,16 @@ Legacy `make` targets map 1:1 — e.g. `make ci` → `mask ci`, `make bump-patch
 ```sh
 source scripts/lib.sh
 sceno_env
-go build -ldflags="$LDFLAGS" -o "$BINARY" "$CMD"
+sceno_build
 echo "built ./$BINARY ($VERSION)"
 ```
 
 ## test
 
-> Run unit tests with race detector
+> Run Rust unit and integration tests
 
 ```sh
-go test -race -count=1 ./...
+cargo test --manifest-path rust/Cargo.toml --locked --all-features
 ```
 
 ## test-ui
@@ -46,12 +46,12 @@ node --test internal/preview/web/state.test.cjs
 
 ## install
 
-> Install sceno to GOPATH/bin
+> Install the Rust CLI in the Cargo bin directory
 
 ```sh
 source scripts/lib.sh
 sceno_env
-go install -ldflags="$LDFLAGS" "$CMD"
+SCENO_COMMIT="$COMMIT" SCENO_BUILD_DATE="$DATE" cargo install --path rust --locked --all-features --bin sceno
 ```
 
 ## clean
@@ -61,15 +61,17 @@ go install -ldflags="$LDFLAGS" "$CMD"
 ```sh
 rm -f sceno
 rm -rf dist/
+cargo clean --manifest-path rust/Cargo.toml
 ```
 
 ## lint
 
-> Run go vet and tests
+> Check Rust formatting and lint all targets
 
 ```sh
-go vet ./...
-go test ./...
+set -e
+cargo fmt --manifest-path rust/Cargo.toml --check
+cargo clippy --manifest-path rust/Cargo.toml --locked --all-features --all-targets -- -D warnings
 ```
 
 ## examples
@@ -77,7 +79,7 @@ go test ./...
 > Run pipeline example tests
 
 ```sh
-go test ./internal/pipeline/ -run Examples -count=1
+cargo test --manifest-path rust/Cargo.toml --locked --test contract
 ```
 
 ## docs-diagram
@@ -98,7 +100,7 @@ echo "updated docs/how-it-works.png"
 ```sh
 source scripts/lib.sh
 sceno_env
-go build -ldflags="$LDFLAGS" -o "$BINARY" "$CMD"
+sceno_build
 ./"$BINARY" version
 SCENO_BIN="./$BINARY" ./scripts/verify-corpus.sh
 echo "verify ok ($VERSION)"
@@ -116,7 +118,7 @@ dagger call ci --source=. --commit="$COMMIT" --built-at="$DATE"
 
 ## ci-test
 
-> Dagger: go test -race only
+> Run Rust and UI tests in Dagger
 
 ```sh
 dagger call test --source=.
@@ -134,7 +136,7 @@ dagger call smoke --source=. --commit="$COMMIT" --built-at="$DATE"
 
 ## ci-release
 
-> Dagger: dry-run release artifacts to dist/
+> Dagger: dry-run Linux release archives in dist/
 
 ```sh
 source scripts/lib.sh
@@ -147,14 +149,16 @@ ls dist/*.tar.gz dist/SHA256SUMS dist/install.sh
 
 > Cross-compile release binaries for all platforms into dist/
 
+Install Zig, cargo-zigbuild and the four Rust targets listed below. The release workflow also tests each archive on a native runner.
+
 ```sh
 source scripts/lib.sh
 sceno_env
 mkdir -p dist
-GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$LDFLAGS" -o dist/sceno-darwin-arm64 "$CMD"
-GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$LDFLAGS" -o dist/sceno-darwin-amd64 "$CMD"
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="$LDFLAGS" -o dist/sceno-linux-amd64 "$CMD"
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$LDFLAGS" -o dist/sceno-linux-arm64 "$CMD"
+sceno_cross aarch64-apple-darwin darwin-arm64 \
+  x86_64-apple-darwin darwin-amd64 \
+  x86_64-unknown-linux-musl linux-amd64 \
+  aarch64-unknown-linux-musl linux-arm64
 echo "dist ok ($VERSION)"
 ls -la dist/sceno-*
 ```
@@ -167,7 +171,7 @@ ls -la dist/sceno-*
 source scripts/lib.sh
 sceno_env
 mkdir -p dist
-GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="$LDFLAGS" -o dist/sceno-darwin-arm64 "$CMD"
+sceno_cross aarch64-apple-darwin darwin-arm64
 echo "built dist/sceno-darwin-arm64 ($VERSION)"
 ```
 
@@ -260,7 +264,7 @@ Analyzes commits since the last tag and suggests the next version (`feat:` → m
 
 ## site
 
-> Build the website in website/dist (requires Go and Node.js 22+)
+> Build the website in website/dist (requires Rust and Node.js 22+)
 
 ```sh
 node website/build.mjs
@@ -300,10 +304,21 @@ node --test internal/preview/web/browser.test.cjs
 
 ## rust-build
 
-> Build the experimental native Rust CLI with Morrow, PNG and PDF support
+> Build the native CLI with Morrow, PNG and PDF support
 
 ```sh
-cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --bin sceno-rs
+cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --bin sceno
+```
+
+## go-reference
+
+> Build the optional Go compatibility reference as output/sceno-go
+
+```sh
+source scripts/lib.sh
+sceno_env
+mkdir -p output
+go build -ldflags="$LDFLAGS" -o output/sceno-go "$CMD"
 ```
 
 ## rust-check
@@ -316,9 +331,10 @@ mask build
 cargo fmt --manifest-path rust/Cargo.toml --check
 cargo clippy --manifest-path rust/Cargo.toml --locked --all-features --all-targets -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --locked --all-features
-mask rust-build
+mask go-reference
 node rust/tools/compare.mjs --check
 node rust/tools/compare.mjs --strict
+node rust/tools/reports.mjs
 node rust/tools/exports.mjs
 ```
 
