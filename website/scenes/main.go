@@ -72,17 +72,18 @@ type outcome struct {
 }
 
 type output struct {
-	Step    int                `json:"step"`
-	Start   string             `json:"start"`
-	X       [2]int             `json:"x"`
-	Y       [2]int             `json:"y"`
-	Texts   []string           `json:"texts"`
-	Source  string             `json:"source"`
-	Box     [4]float64         `json:"box"` // fits every position a visitor can choose
-	Pieces  []string           `json:"pieces"`
-	Scenes  map[string]outcome `json:"scenes"`
-	FontCSS []string           `json:"fontCSS"`           // text around the embedded fonts
-	Starter string             `json:"starter,omitempty"` // build.mjs puts it in the page
+	Clearance float64            `json:"clearance"`
+	Step      int                `json:"step"`
+	Start     string             `json:"start"`
+	X         [2]int             `json:"x"`
+	Y         [2]int             `json:"y"`
+	Texts     []string           `json:"texts"`
+	Source    string             `json:"source"`
+	Box       [4]float64         `json:"box"` // fits every position a visitor can choose
+	Pieces    []string           `json:"pieces"`
+	Scenes    map[string]outcome `json:"scenes"`
+	FontCSS   []string           `json:"fontCSS"`           // text around the embedded fonts
+	Starter   string             `json:"starter,omitempty"` // build.mjs puts it in the page
 }
 
 var (
@@ -130,7 +131,7 @@ func main() {
 	for pass := 0; len(todo) > 0; pass++ {
 		type answer struct {
 			outcome outcome
-			svg     string
+			diagram model.Diagram
 			next    []edit
 		}
 		answers := make([]answer, len(todo))
@@ -141,18 +142,26 @@ func main() {
 				slots <- struct{}{}
 				defer func() { <-slots }()
 				a := &answers[i]
-				a.outcome, a.svg, a.next = run(source, e)
+				a.outcome, a.diagram, a.next = run(source, e)
 			})
 		}
 		group.Wait()
 		var next []edit
 		for i, e := range todo {
 			o := answers[i].outcome
+			if pass == 0 && i == 0 {
+				out.Clearance = answers[i].diagram.Gap / 2
+			}
+			// Render sequentially because the renderer shares a palette. Keep
+			// the fonts out of the hundreds of intermediate drawings.
+			svg := pageSVG(answers[i].diagram)
+			o.Box = numbers(svg)
 			if pass == 0 {
 				left, top = min(left, o.Box[0]), min(top, o.Box[1])
 				right, bottom = max(right, o.Box[0]+o.Box[2]), max(bottom, o.Box[1]+o.Box[3])
 			}
-			for _, piece := range strings.SplitAfter(strings.Replace(answers[i].svg, style, "{{fonts}}", 1), ">") {
+			svg = strings.Replace(svg, "<defs>", "<defs>{{fonts}}", 1)
+			for _, piece := range strings.SplitAfter(svg, ">") {
 				if _, known := pieces[piece]; !known {
 					pieces[piece] = len(out.Pieces)
 					out.Pieces = append(out.Pieces, piece)
@@ -177,15 +186,19 @@ func main() {
 	fail(err)
 	result, _, err := validate.EvaluateSource([]byte(example), "starter.kdl", validate.Options{FixCollisions: true})
 	fail(err)
-	out.Starter = strings.Replace(render.PolishedSVG(result.Slides[0].Diagram), style, "", 1)
+	out.Starter = pageSVG(result.Slides[0].Diagram)
 
 	encoder := json.NewEncoder(os.Stdout)
 	encoder.SetEscapeHTML(false)
 	fail(encoder.Encode(out))
 }
 
+func pageSVG(d model.Diagram) string {
+	return render.PolishedSVGWithOptions(d, render.SVGOptions{DropShadow: true, OmitFonts: true})
+}
+
 // run evaluates one edit and checks every repair Sceno suggests for it.
-func run(source []byte, e edit) (o outcome, svg string, next []edit) {
+func run(source []byte, e edit) (o outcome, diagram model.Diagram, next []edit) {
 	spec := apply(source, e)
 	result, report, err := validate.EvaluateSource(spec, "checkout.kdl", validate.Options{FixCollisions: true})
 	fail(err)
@@ -196,7 +209,7 @@ func run(source []byte, e edit) (o outcome, svg string, next []edit) {
 	for _, w := range report.Warnings {
 		o.Warnings = append(o.Warnings, warning{w.Code, w.Message})
 	}
-	diagram := result.Slides[0].Diagram
+	diagram = result.Slides[0].Diagram
 	for _, n := range diagram.Nodes {
 		if n.ID == target {
 			o.Rect = n.Rect
@@ -231,9 +244,7 @@ func run(source []byte, e edit) (o outcome, svg string, next []edit) {
 			o.Repairs = append(o.Repairs, f)
 		}
 	}
-	svg = render.PolishedSVG(diagram)
-	o.Box = numbers(svg)
-	return o, svg, next
+	return o, diagram, next
 }
 
 // apply writes an edit the way a person would: only the shape's own line changes.

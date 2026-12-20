@@ -64,10 +64,12 @@ export const exported = (data, key, fonts) =>
 const labels = { shopper: "Shopper", api: "Checkout API", orders: "Orders", queue: "Job queue", mailer: "Mailer" };
 export const other = (issue) => labels[issue.nodes.find((id) => id !== "plan")];
 
-export function problem(issue) {
+export function problem(issue, clearance) {
+  if (issue.code === "edge_collision") return "The note blocks a connector.";
+  if (!issue.geometry?.overlap) return issue.message;
   const { w, h } = issue.geometry.overlap;
   const name = other(issue);
-  return w > 0 && h > 0 ? `The note overlaps ${name} by ${w} × ${h} px.` : `The note is too close to ${name}. This diagram needs 20 px between shapes.`;
+  return w > 0 && h > 0 ? `The note overlaps ${name} by ${w} × ${h} px.` : `The note is too close to ${name}. This diagram needs ${clearance} px between shapes.`;
 }
 
 export function way([dx, dy]) {

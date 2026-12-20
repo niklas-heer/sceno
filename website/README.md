@@ -12,8 +12,10 @@ The browser tests need Playwright and axe-core. Install them once, then run ever
 npm install --prefix website --no-save --package-lock=false playwright@1.63.0 axe-core@4.10.3
 website/node_modules/.bin/playwright install chromium webkit
 mask test-site
+mask test-preview
 ```
 
+- `mask test-preview` opens a temporary local deck in Chromium. It checks the source editor, alternative repairs, undo, external edits, downloads and accessibility.
 - `unit.test.mjs` compares every result in the demo with `sceno validate`, and a sample of the downloads with `sceno render`. It also tests the Worker and the generated configuration.
 - `browser.test.cjs` gives the built files to Chromium under the live site's content security policy. It uses the demo by mouse, keyboard and touch. It checks ten widths, accessibility, the download, the copied commands and the exact requests a visit would send. The touch part also runs in WebKit when it is installed. Add `--shots DIR` to save screenshots.
 
@@ -37,6 +39,7 @@ The choices are limited so that all of them can be calculated:
 - Visitors move one note in steps of 24 pixels and choose between two texts for it.
 - The page offers a repair only when Sceno's check approved it. For about half of the overlaps, Sceno approves none, often because the note would still cover an arrow. The page says so.
 - The page never offers `overlap=allow`, because whether an overlap is intentional is the author's decision.
+- **Download KDL** saves the source shown in the demo, including any unresolved overlaps. Open it with `sceno preview checkout.kdl` to keep editing.
 - **Download SVG** adds the four Inter fonts in the browser. The file is identical to the one `sceno render --format svg` writes.
 
 To change the diagram, edit `scenes/checkout.kdl`. Update the constants in `scenes/main.go` if the note's position changes, and the shape names in `public/demo.js` if the shapes change. Then run `mask test-site`.

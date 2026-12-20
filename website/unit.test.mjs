@@ -75,14 +75,14 @@ test("every move and text change leads to a known result", () => {
 test("a repair changes one line, and messages name the shape", () => {
   const key = "0,264,240";
   const scene = data.scenes[key];
-  assert.equal(problem(scene.errors[0]), "The note overlaps Orders by 116 × 48 px.");
+  assert.equal(problem(scene.errors[0], data.clearance), "The note overlaps Orders by 116 × 48 px.");
   const [first, second] = repairs(scene);
   assert.deepEqual([first.to, second.to], ["0,264,172", "0,412,240"]);
   const before = source(data, key);
   const after = source(data, first.to);
   assert.deepEqual(before.flatMap((line, i) => (line === after[i] ? [] : [i])), [noteLine(data)]);
   for (const k of keys)
-    for (const issue of data.scenes[k].errors) assert.doesNotMatch(problem(issue), /undefined|NaN/);
+    for (const issue of data.scenes[k].errors) assert.doesNotMatch(problem(issue, data.clearance), /undefined|NaN/);
   // The page's security policy blocks inline styles.
   for (const k of keys) assert.doesNotMatch(drawing(data, k), /<style| style=|<script|\{\{/);
 });

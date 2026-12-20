@@ -109,6 +109,8 @@ nav a:hover { text-decoration: underline; }
 .pair > *, .ways > * { min-width: 0; }
 figcaption { margin-bottom: .5rem; font-weight: 500; }
 pre { overflow: auto; }
+.source-caption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.source-caption button { font: inherit; font-size: .9375rem; padding: 0; background: none; color: var(--floor); text-decoration: underline; text-underline-offset: .2em; }
 .pair { align-items: start; }
 .pair pre { max-height: 23rem; padding: 1rem 1.25rem; background: var(--deep); color: #dcefe7; }
 .pair pre:focus-visible { outline-offset: -5px; outline-color: var(--yellow); }

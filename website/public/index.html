@@ -59,7 +59,7 @@
               <button type="button" data-move="1,0" aria-label="Move right" disabled>→</button>
             </div>
             <button type="button" id="undo" disabled>Undo</button>
-            <div class="texts" role="group" aria-label="Text on the note">
+            <div class="texts" role="group" aria-label="Note length">
               <button type="button" data-text="0" aria-pressed="true" disabled>Short text</button>
               <button type="button" data-text="1" aria-pressed="false" disabled>Longer text</button>
             </div>
@@ -86,10 +86,9 @@
         </div>
 
         <p class="limits">
-          This demo has one diagram and two texts for the note. Sceno calculated
+          This demo uses one diagram and two note lengths. Sceno calculated
           all {{results}} results before the page was published, and your browser looks
-          them up. The installed app reads any KDL file and calculates on your
-          computer.
+          them up. Download the KDL below to keep editing this diagram on your computer.
         </p>
       </section>
 
@@ -103,15 +102,15 @@
             to look at a picture: <code>sceno validate</code> tells it which
             shapes overlap, by how much, and which moves to try.
           </p>
-          <p>Both panels follow the demo above. Cause an overlap to see the measurements.</p>
+          <p>Both panels follow the demo above. To open the downloaded file locally, run <code>sceno preview checkout.kdl</code>.</p>
         </div>
         <div class="pair">
           <figure>
-            <figcaption>checkout.kdl</figcaption>
+            <figcaption class="source-caption">checkout.kdl <button type="button" id="download-source" disabled>Download KDL</button></figcaption>
             <pre id="source" class="code" tabindex="0" aria-label="checkout.kdl"></pre>
           </figure>
           <figure>
-            <figcaption>From <code>sceno validate -i checkout.kdl --json</code></figcaption>
+            <figcaption>Excerpt from <code>sceno validate -i checkout.kdl --json</code></figcaption>
             <pre id="json" class="code" tabindex="0" aria-label="Part of the validation result"></pre>
           </figure>
         </div>
@@ -160,7 +159,7 @@ sceno preview architecture.kdl</pre>
           For Arch Linux, Nix and Go, follow
           <a href="https://github.com/niklas-heer/sceno#install" data-count="github">the steps in the README</a>.
           Run <code>sceno docs</code> for the full manual in your terminal, or read
-          <a href="https://github.com/niklas-heer/sceno/releases/tag/v{{version}}" data-count="github">what’s new in {{version}}</a>.
+          <a href="https://github.com/niklas-heer/sceno/releases/tag/v{{version}}" data-count="github">what’s new in v{{version}}</a>.
         </p>
         <p id="copied" class="sr" role="status"></p>
       </section>

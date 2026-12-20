@@ -100,13 +100,21 @@ async function desktop(browser) {
   await page.mouse.up();
   assert.match(await line(page), /x=264 y=240$/);
   assert.equal(await verdict(page), "Overlap with Orders");
-  assert.equal(await page.innerText("#detail"), "The note overlaps Orders by 116 × 48 px.");
+  assert.equal(await page.innerText("#detail"), "The note overlaps Orders by 116 × 48 px. The note blocks a connector.");
   const json = JSON.parse(await page.innerText("#json"));
   assert.deepEqual(json.errors[0].geometry.overlap, { x: 276, y: 268, w: 116, h: 48 });
   assert.equal(await page.locator("#export").isDisabled(), true);
   assert.equal(await page.locator("#marks .clash").count(), 1);
   await aligned(page);
   await shot(page, "desktop-2");
+  {
+    const file = page.waitForEvent("download");
+    await page.click("#download-source");
+    const downloaded = await file;
+    assert.equal(downloaded.suggestedFilename(), "checkout.kdl");
+    assert.equal(fs.readFileSync(await downloaded.path(), "utf8"), await page.textContent("#source"));
+    await page.locator("#demo").scrollIntoViewIfNeeded();
+  }
 
   await press(page, "Review a repair");
   assert.equal(await verdict(page), "Move the note 68 px up");
@@ -177,7 +185,7 @@ async function keyboard(browser) {
   await page.focus("#note");
   for (let n = 0; n < 6; n++) await page.keyboard.press("ArrowLeft");
   for (let n = 0; n < 7; n++) await page.keyboard.press("ArrowDown");
-  assert.match(await page.innerText("#detail"), /approved none of them/);
+  assert.match(await page.innerText("#detail"), /couldn’t verify a clear move/);
   assert.equal(await page.locator("#actions button").count(), 0);
   await close(page);
 }

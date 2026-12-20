@@ -84,16 +84,17 @@ function draw() {
   el("drawing").replaceChildren(document.importNode(svg, true));
   place(el("note"), scene.rect);
   el("marks").replaceChildren(
-    ...scene.errors.map((issue) => place(make("i", "", "clash"), issue.geometry.overlap)),
+    ...scene.errors.filter(issue => issue.geometry?.overlap).map(issue => place(make("i", "", "clash"), issue.geometry.overlap)),
     ...(review ? [place(make("i", "", "target"), data.scenes[review.to].rect)] : []),
   );
   const [text] = parse(key);
+  el("note").setAttribute("aria-label", "Yellow note: " + data.texts[text].replaceAll("\\n", " "));
   for (const choice of document.querySelectorAll("[data-text]"))
     choice.setAttribute("aria-pressed", String(Number(choice.dataset.text) === text));
   el("undo").disabled = !history.length;
   el("reset").disabled = !history.length;
   report(scene);
-  files(scene);
+  if (!dragging) files(scene);
 }
 
 function report(scene) {
@@ -128,12 +129,12 @@ function report(scene) {
         }),
       );
     } else {
-      const names = scene.errors.map(other);
-      el("verdict").textContent = "Overlap with " + new Intl.ListFormat("en").format(names);
-      const problems = scene.errors.map(problem).join(" ");
+      const names = scene.errors.filter(issue => issue.code === "collision").map(other);
+      el("verdict").textContent = names.length ? "Overlap with " + new Intl.ListFormat("en").format(names) : "Connector blocked";
+      const problems = [...new Set(scene.errors.map(issue => problem(issue, data.clearance)))].join(" ");
       el("detail").textContent = options.length
         ? problems
-        : `${problems} Sceno found ${scene.repairs.length} possible moves, but approved none of them because other findings would change too. Drag the note to a free spot.`;
+        : `${problems} Sceno couldn’t verify a clear move. The note might still cover an arrow or another shape. Drag it to an open spot.`;
       el("actions").replaceChildren(
         ...options.slice(0, 1).map((r) => button("Review a repair", "", () => open(r))),
       );
@@ -147,7 +148,7 @@ function report(scene) {
   el("export").disabled = !scene.ok;
   el("saved").textContent = scene.ok
     ? "The same file Sceno writes on your computer."
-    : "Sceno doesn’t export a diagram with overlaps.";
+    : "Resolve the overlap to download the SVG.";
 }
 
 function files(scene) {
@@ -187,7 +188,6 @@ const move = (dx, dy) => change(step(data, key, dx, dy), "edit");
 function connect() {
   const note = el("note");
   const stage = el("stage");
-  note.setAttribute("aria-label", "Yellow note: Fraud check");
   const point = (event) => {
     const area = stage.getBoundingClientRect();
     const [left, top, width] = stageBox(data, key);
@@ -216,7 +216,8 @@ function connect() {
   const drop = () => {
     if (grab && key !== grab.from) {
       history.push(grab.from);
-      draw();
+      el("undo").disabled = el("reset").disabled = false;
+      files(data.scenes[key]);
       count("edit");
     }
     grab = null;
@@ -251,8 +252,20 @@ function connect() {
     history = [];
     back(data.start);
   });
+  el("download-source").disabled = false;
+  el("download-source").addEventListener("click", () => {
+    saveFile("checkout.kdl", source(data, key).join("\n") + "\n", "text/plain");
+  });
   el("export").addEventListener("click", download);
   for (const node of document.querySelectorAll("#note, [data-move], [data-text]")) node.disabled = false;
+}
+
+function saveFile(filename, contents, type) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([contents], { type }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 async function download() {
@@ -270,11 +283,7 @@ async function download() {
         return btoa(text);
       }),
     );
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([exported(data, wanted, fonts)], { type: "image/svg+xml" }));
-    link.download = "checkout.svg";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    saveFile("checkout.svg", exported(data, wanted, fonts), "image/svg+xml");
     count("export");
     el("saved").textContent = "Saved checkout.svg.";
   } catch {
