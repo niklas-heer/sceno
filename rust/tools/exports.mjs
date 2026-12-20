@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
-const cli = 'rust/target/release/sceno-rs'
+const cli = 'rust/target/release/sceno'
 const tmp = mkdtempSync('rust/target/export-')
 const exec = (...args) => execFileSync(cli, args, { stdio: ['ignore', 'pipe', 'pipe'] })
 try {
@@ -34,7 +34,7 @@ try {
     for (const [i, slide] of ref.slides.entries()) {
       const stem = base + (ref.slides.length === 1 ? '' : '-' + (i + 1))
       const svg = readFileSync(stem + '.svg', 'utf8')
-      assert.match(svg, /font-weight:600;src:url\(data:font\/woff2/)
+      assert.match(svg, /font-weight:600;src:url\(data:font\/ttf/)
       assert.equal(svg.match(/data-node=/g)?.length, Object.keys(slide.nodes).length, name)
       const png = readFileSync(stem + '.png')
       assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', name)

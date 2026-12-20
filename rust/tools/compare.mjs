@@ -31,9 +31,10 @@ const cases = {
 }
 mkdirSync('output', { recursive: true })
 const tmp = mkdtempSync('output/contract-')
-const go = './sceno',
-  rust = './rust/target/release/sceno-rs'
+const go = './output/sceno-go',
+  rust = './rust/target/release/sceno'
 function run(bin, command, file, ...args) {
+  if (bin === rust && command !== 'render') args = ['--compact']
   const res = spawnSync(bin, [command, '-i', file, ...args], {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,

@@ -25,7 +25,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer os.RemoveAll(tmp)
-	engines := []string{"./sceno", "rust/target/release/sceno-rs"}
+	engines := []string{"./output/sceno-go", "rust/target/release/sceno"}
 	fmt.Println("input,command,binary,samples,median_ms,median_peak_kib")
 	for _, name := range []string{"relative-placement", "self-service", "slides-demo"} {
 		for _, command := range []string{"validate", "render"} {
