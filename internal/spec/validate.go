@@ -12,7 +12,7 @@ import (
 
 // MaxGridCoordinate bounds indexed grid allocation for editable source. It
 // still permits far more rows/columns than a readable diagram needs.
-const MaxGridCoordinate = 10000
+const MaxGridCoordinate = model.MaxGridCoordinate
 
 // MaxGeometryMagnitude bounds source coordinates, dimensions, spacing, nudges,
 // and font sizes in pixels. Keeping intermediate geometry within this generous
@@ -64,7 +64,11 @@ func Validate(s model.Spec) []diag.Issue {
 					Path:    path,
 				})
 			}
-			issues = append(issues, validateBody(sl.Nodes, sl.Edges, path, s.Layout)...)
+			slideIssues := validateBody(sl.Nodes, sl.Edges, path, s.Layout)
+			for j := range slideIssues {
+				slideIssues[j].SlideIndex = i + 1
+			}
+			issues = append(issues, slideIssues...)
 		}
 		return issues
 	}
@@ -237,6 +241,8 @@ func validateBody(nodes []model.NodeSpec, edges []model.EdgeSpec, pathPrefix str
 		}
 	}
 
+	issues = append(issues, validatePlacements(nodes, byID, layout)...)
+
 	reportedCycle := map[string]bool{}
 	for _, n := range nodes {
 		seen := map[string]bool{}
@@ -265,7 +271,7 @@ func validateBody(nodes []model.NodeSpec, edges []model.EdgeSpec, pathPrefix str
 
 	if layout == model.LayoutFree {
 		for _, n := range nodes {
-			if n.X == nil || n.Y == nil {
+			if n.Relative == nil && (n.X == nil || n.Y == nil) {
 				issues = append(issues, diag.Issue{
 					Code:    diag.CodeMissingPos,
 					Message: fmt.Sprintf("node %q missing x/y (layout: free)", n.ID),

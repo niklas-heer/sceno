@@ -342,6 +342,7 @@ func unexpectedShapeToken(ns model.NodeSpec, rawKind string, tok kdlTok) error {
 // aliased property (layer then at, kind then shape) resolves like KDL: the
 // last one wins.
 func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
+	var positionKey string
 	for _, v := range props {
 		k := v.key
 		switch k {
@@ -368,19 +369,30 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 			ns.Accent = v.str
 		case "parent":
 			ns.Parent = v.str
+		case "rightOf", "leftOf", "above", "below", "near":
+			if strings.TrimSpace(v.str) == "" {
+				return fmt.Errorf("%s needs a shape id on the same slide", k)
+			}
+			if ns.Relative != nil && ns.Relative.Direction != k {
+				return fmt.Errorf("choose one placement direction, got %s and %s", ns.Relative.Direction, k)
+			}
+			ns.Relative = &model.RelativePlacement{Direction: k, Target: v.str}
 		case "layer", "col", "column":
+			positionKey = k
 			n, err := propGrid(v)
 			if err != nil {
 				return err
 			}
 			ns.Layer = n
 		case "row":
+			positionKey = k
 			n, err := propGrid(v)
 			if err != nil {
 				return err
 			}
 			ns.Row = n
 		case "at":
+			positionKey = k
 			// at=layer,row — explicit grid slot (layer 0 is valid)
 			layer, row, hasRow, err := parseGridSlot(v)
 			if err != nil {
@@ -404,8 +416,10 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 			case "fontSize":
 				ns.FontSize = n
 			case "x":
+				positionKey = k
 				ns.X = &n
 			case "y":
+				positionKey = k
 				ns.Y = &n
 			case "dx":
 				ns.DX = n
@@ -425,6 +439,9 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 		default:
 			return fmt.Errorf("unknown shape property %q. See sceno docs spec for supported properties", k)
 		}
+	}
+	if ns.Relative != nil && positionKey != "" {
+		return fmt.Errorf("choose either %s=%s or %s coordinates for this shape", ns.Relative.Direction, ns.Relative.Target, positionKey)
 	}
 	return nil
 }

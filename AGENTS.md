@@ -99,7 +99,7 @@ Advise also retains every slide's full engine in `slides[]`. Indices are 1-based
 4. **Read `agent.next_steps`** when `ok` is false; for collisions inspect `geometry` and try one `repairs[]` edit.
 5. **Define shapes before edges** in the same `diagram { }` or `slide "Title" { }` block.
 6. **Do not invent** shape kinds or icon names — use lists from `sceno docs guide --json`.
-7. **Prefer `layout=auto`** with `layer`, `row`, or `at=col,row`; use `dx`/`dy` for small nudges, `layout=hybrid` + `x`/`y` for breakout elements, and `overlap=allow` only intentionally.
+7. **Prefer `layout=auto`** with a relative placement such as `rightOf=api`, `leftOf=api`, `above=api`, `below=api` or `near=api`. Reference a grid shape on the same slide. Use `at=col,row` or `layer` and `row` for numbered positions instead. Apply `dx`/`dy` for small nudges and `layout=hybrid` with `x`/`y` for fixed elements. Use `overlap=allow` only intentionally.
 8. **Quote labels with spaces** — `title="My Platform"`.
 9. **Use `\n` in quoted strings** for line breaks inside labels.
 10. **Callouts** — `shape info`, `tip`, `warning`, `infobox`, `note` for annotations; `iconPos=top-left` for icons.
@@ -128,6 +128,7 @@ Full fixes and examples: `sceno docs errors --json` or `sceno docs guide --json`
 
 ## Examples in repo
 
+- `examples/relative-placement.kdl` — position shapes by name
 - `examples/how-it-works.kdl` — README pipeline diagram
 - `examples/self-service.kdl` — full platform diagram
 - `examples/slides-demo.kdl` — slide deck

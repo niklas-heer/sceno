@@ -75,6 +75,15 @@ type InteriorLayout struct {
 	Ready        bool
 }
 
+// MaxGridCoordinate bounds both user-supplied and computed grid indices.
+const MaxGridCoordinate = 10000
+
+// RelativePlacement names another grid shape on the same slide.
+type RelativePlacement struct {
+	Direction string `json:"direction"`
+	Target    string `json:"target"`
+}
+
 // Node is a placed diagram element.
 type Node struct {
 	ID           string
@@ -92,7 +101,8 @@ type Node struct {
 	Layer        int
 	Row          int
 	Column       int
-	AtSet        bool // explicit at=col,row (layer 0 is valid)
+	AtSet        bool               // explicit at=col,row (layer 0 is valid)
+	Relative     *RelativePlacement `json:"-"`
 	Fixed        bool
 	DX           float64 // explicit post-layout horizontal nudge
 	DY           float64 // explicit post-layout vertical nudge
@@ -197,6 +207,8 @@ type NodeSpec struct {
 	AllowOverlap bool         `yaml:"allowOverlap" json:"allowOverlap,omitempty"`
 	CodeLang     string       `yaml:"lang" json:"lang,omitempty"`
 	Code         string       `yaml:"source" json:"source,omitempty"`
+
+	Relative *RelativePlacement `yaml:"relative,omitempty" json:"relative,omitempty"`
 }
 
 type EdgeSpec struct {

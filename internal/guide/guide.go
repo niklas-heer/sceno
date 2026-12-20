@@ -172,7 +172,7 @@ func Build() Document {
 			"Run advise --json for visual design rules (whitespace, hierarchy, slide focus)",
 			"Never invent shape kinds or icon names — use lists in this guide",
 			"Grid coordinates must be 0–10000; numeric geometry must be finite with absolute magnitude at most 1000000",
-			"Use layout=auto with layer/row/at and dx/dy nudges; use layout=hybrid for grid flow plus fixed x/y callouts",
+			"Use rightOf, leftOf, above, below or near with a grid shape ID on this slide. Choose one relation or numbered coordinates. Use dx/dy for small nudges.",
 			"For collisions, inspect geometry.bounds/overlap and try one repairs[] property edit before validating again",
 			"Quote labels with spaces: title=\"My Platform\" not title=My Platform",
 			"Use \\n inside quotes for line breaks: \"API\\nGateway\"",
@@ -259,6 +259,11 @@ func Build() Document {
 			"layer":    "Column index (auto layout)",
 			"row":      "Row within column",
 			"at":       "Shorthand layer,row e.g. at=1,2",
+			"rightOf":  "First free grid slot to the right of a shape on this slide, e.g. rightOf=api",
+			"leftOf":   "First free grid slot to the left of a shape in the same row",
+			"above":    "First free grid slot above a shape in the same column",
+			"below":    "First free grid slot below a shape in the same column",
+			"near":     "Try right, below, left and above the named shape, then repeat one step farther out",
 			"w, h":     "Minimum width/height (auto-expands for text)",
 			"x, y":     "Absolute position; set both (hybrid/free placement)",
 			"dx, dy":   "Post-layout nudge in pixels; keeps the auto-layout slot",
@@ -275,9 +280,9 @@ func Build() Document {
 		},
 		SpecMinimal: `diagram title="My Platform" layout=auto style=polished gap=32 padding=24 {
 
-  shape box api "API Gateway" icon=api layer=1
-  shape cylinder db "Database" icon=database layer=2
-  shape actor ops "Operators" at=0,0
+  shape actor ops "Operators"
+  shape box api "API Gateway" icon=api rightOf=ops
+  shape cylinder db "Database" icon=database below=api
 
   edge ops -> api fromSide=right toSide=left label="requests"
   edge api -> db "SQL"

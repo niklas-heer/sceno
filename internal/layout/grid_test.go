@@ -81,3 +81,37 @@ func TestGridLabeledEdgeBetweenFittedContainers(t *testing.T) {
 		t.Fatalf("fitted-container relationship changed grid gap: %v", gap)
 	}
 }
+
+func TestRelativeGridReservesOccupiedSlots(t *testing.T) {
+	d := model.Diagram{Nodes: []model.Node{
+		{ID: "start", AtSet: true},
+		{ID: "reserved", AtSet: true, Layer: 1},
+		{ID: "note", Relative: &model.RelativePlacement{Direction: "near", Target: "start"}},
+		{ID: "first", Relative: &model.RelativePlacement{Direction: "rightOf", Target: "start"}},
+		{ID: "second", Relative: &model.RelativePlacement{Direction: "rightOf", Target: "start"}},
+		{ID: "under", Relative: &model.RelativePlacement{Direction: "below", Target: "reserved"}},
+	}}
+	if err := Grid(&d, 32); err != nil {
+		t.Fatal(err)
+	}
+	want := []gridSlot{{0, 0}, {1, 0}, {0, 1}, {2, 0}, {3, 0}, {1, 1}}
+	for i, n := range d.Nodes {
+		if got := (gridSlot{n.Column, n.Row}); got != want[i] {
+			t.Errorf("%s landed at %v, want %v", n.ID, got, want[i])
+		}
+	}
+}
+
+func TestRelativeGridRespectsCoordinateLimit(t *testing.T) {
+	d := model.Diagram{Nodes: []model.Node{
+		{ID: "start", AtSet: true, Layer: model.MaxGridCoordinate},
+		{ID: "note", Relative: &model.RelativePlacement{Direction: "rightOf", Target: "start"}},
+	}}
+	if err := Grid(&d, 32); err == nil {
+		t.Fatal("accepted column past limit")
+	}
+	d.Nodes[1].Relative.Direction = "near"
+	if err := Grid(&d, 32); err != nil || d.Nodes[1].Row != 1 {
+		t.Fatalf("near should choose the free row below, got %+v, %v", d.Nodes[1], err)
+	}
+}

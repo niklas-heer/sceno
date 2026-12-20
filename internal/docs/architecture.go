@@ -72,6 +72,7 @@ func buildArchitectureDoc() ArchitectureDoc {
 			"Deck feedback: slide indices are 1-based; merged findings retain slide_index, and advise.slides[] preserves every slide's complete engine for AI review",
 			"Edge anchors: geom.BestSides / geom.StackedVertically — top/bottom when stacked",
 			"Arrow geometry: geom.ArrowGeometryForPath — render and validation share tip, stroke end, and a straight 27px target approach",
+			"Resolve relative grid positions before measuring row heights and reserving room for connector labels. Place directional chains before near hints.",
 			"Grid placement: at=col,row sets AtSet so layer 0 columns are not overridden by edge ranks",
 			"Hybrid layout: auto grid-snaps flow nodes; dx/dy nudges preserve slots; hybrid x/y shapes float independently",
 			"Intentional overlap: overlap=allow suppresses collision findings while semantic plane + source order remain visible in slides[n].engine.scene_stack",

@@ -10,7 +10,7 @@ import (
 
 // Grid places nodes in layer columns and row slots (stable, non-overlapping base layout).
 // Containers with children are positioned later via FitParents.
-func Grid(d *model.Diagram, gap float64) {
+func Grid(d *model.Diagram, gap float64) error {
 	ranks := computeRanks(d)
 	childCount := map[string]int{}
 	for i := range d.Nodes {
@@ -18,10 +18,11 @@ func Grid(d *model.Diagram, gap float64) {
 			childCount[p]++
 		}
 	}
-	groups := map[int][]*model.Node{}
+	hasRelative := false
 
 	for i := range d.Nodes {
 		n := &d.Nodes[i]
+		hasRelative = hasRelative || n.Relative != nil
 		if n.Fixed {
 			n.Column = -1
 			continue
@@ -35,7 +36,18 @@ func Grid(d *model.Diagram, gap float64) {
 			col = n.Layer
 		}
 		n.Column = col
-		groups[col] = append(groups[col], n)
+	}
+	if hasRelative {
+		if err := resolveRelativeGrid(d.Nodes); err != nil {
+			return err
+		}
+	}
+	groups := map[int][]*model.Node{}
+	for i := range d.Nodes {
+		n := &d.Nodes[i]
+		if n.Column >= 0 {
+			groups[n.Column] = append(groups[n.Column], n)
+		}
 	}
 
 	maxCol := 0
@@ -81,6 +93,7 @@ func Grid(d *model.Diagram, gap float64) {
 		}
 		x += colW + columnGaps[col]
 	}
+	return nil
 }
 
 func contentAwareGaps(d *model.Diagram, maxCol, rowCount int, gap float64) ([]float64, []float64) {

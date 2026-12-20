@@ -101,9 +101,9 @@ func CodeLanguages() []string {
 func SpecExample() string {
 	return `diagram title="My Platform" subtitle="Optional" layout=auto gap=32 padding=24 {
 
-  shape box api "API Gateway" icon=api iconPos=top-left layer=1
-  shape cylinder db "PostgreSQL" icon=database layer=2
-  shape info note "Context" icon=info subtitle="Read left to right" at=0,2
+  shape box api "API Gateway" icon=api iconPos=top-left
+  shape cylinder db "PostgreSQL" icon=database rightOf=api
+  shape info note "Context" icon=info subtitle="Read left to right" below=api
 
   edge api -> db fromSide=right toSide=left label="SQL"
 }`

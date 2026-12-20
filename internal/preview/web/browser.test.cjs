@@ -103,6 +103,22 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
 `;
   await page.click("#slide-tabs button:first-child");
   await page.click("#source-tab");
+  const relative = await fs.readFile("examples/relative-placement.kdl", "utf8");
+  for (const direction of ["below", "rightOf"]) {
+    const source = relative.replace("below=worker", direction + "=worker");
+    await editor.fill(source);
+    await editor.press("Control+s");
+    await page.waitForSelector("#export-toggle:enabled");
+    // Measure both shapes in one frame. Saving schedules a fit-to-canvas
+    // transform that can run between separate boundingBox calls.
+    await page.waitForFunction(side => {
+      const worker = document.querySelector('[aria-label="Inspect Worker"]')?.getBoundingClientRect();
+      const db = document.querySelector('[aria-label="Inspect Database"]')?.getBoundingClientRect();
+      return worker && db && (side === "below" ? db.top > worker.bottom : db.left > worker.right);
+    }, direction);
+    assert.equal(await fs.readFile(file, "utf8"), source);
+  }
+
   await editor.fill(collision);
   assert.ok(await page.isDisabled("#export-toggle"));
   await editor.press("Control+s");

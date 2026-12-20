@@ -50,6 +50,7 @@ func BuildFromSpec(s model.Spec, opt Options) (model.Diagram, []model.Collision,
 			Layer:        ns.Layer,
 			Row:          ns.Row,
 			AtSet:        ns.AtSet,
+			Relative:     ns.Relative,
 			DX:           ns.DX,
 			DY:           ns.DY,
 			AllowOverlap: ns.AllowOverlap,
@@ -98,7 +99,9 @@ func BuildFromSpec(s model.Spec, opt Options) (model.Diagram, []model.Collision,
 			}
 		}
 	default:
-		layout.Grid(&d, s.Gap)
+		if err := layout.Grid(&d, s.Gap); err != nil {
+			return d, nil, err
+		}
 		layout.PackColumns(&d, s.Gap)
 	}
 

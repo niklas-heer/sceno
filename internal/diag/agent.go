@@ -35,8 +35,8 @@ var ErrorCatalog = map[Code]CodeDoc{
 }`,
 	},
 	CodeMissingNode: {
-		Meaning: "An edge references a node id that does not exist in the same diagram or slide block.",
-		Fix:     "Add `shape box ID \"Label\"` before `edge ID -> other`. Ids are case-sensitive.",
+		Meaning: "An edge, parent or relative placement names a shape that is missing from this diagram or slide.",
+		Fix:     "Check the case-sensitive shape ID or add the missing shape on the same slide.",
 		Example: `shape box api "API" layer=1
 shape box db "Database" layer=2
 edge api -> db`,

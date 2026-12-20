@@ -193,19 +193,31 @@ sceno validate -i platform.kdl --json
 sceno render -i platform.kdl -o output/sceno
 ```
 
-## Spec example
+## Place shapes by name
+
+To keep the database under the worker, write `below=worker`. If you insert a step before the worker or change a label, Sceno recalculates the spacing.
 
 ```kdl
-diagram title="My Platform" layout=auto gap=32 padding=24 {
+diagram title="Order processing" layout=auto gap=36 {
+  shape box api "API Gateway" icon=api
+  shape box queue "Job Queue" rightOf=api icon=queue
+  shape box worker "Worker" rightOf=queue icon=server
+  shape cylinder db "Database" below=worker icon=database
+  shape callout note "Retry on failure" near=queue icon=info
 
-  shape box api "API Gateway" icon=api layer=1
-  shape cylinder db "Database" icon=database layer=2
-  shape actor ops "Operators" at=0,0
-
-  edge ops -> api fromSide=right toSide=left
-  edge api -> db
+  edge api -> queue
+  edge queue -> worker
+  edge worker -> db
 }
 ```
+
+[Try this example](examples/relative-placement.kdl) with `sceno preview examples/relative-placement.kdl`. Change `below=worker` to `rightOf=worker` to put the database on the same row.
+
+- `rightOf` and `leftOf` use the first open slot on that side in the same row. `above` and `below` do the same in the same column.
+- `near` tries right, below, left and above in that order. If all four slots are taken, it searches one step farther out. Directional placements take priority over `near`.
+- You can name a shape that appears later on the same slide. Leave at least one shape in each chain without a relative property so Sceno knows where to start.
+- Use one relative property per shape in `auto` or `hybrid` layout. Both shapes need grid positions. The anchor can use `at`, `layer` or `row`. For a group that fits around its children, position the children.
+- If a shape needs space before column or row zero, Sceno shifts the grid together. You can still nudge an individual shape with `dx` or `dy` after layout.
 
 > The root block keyword in KDL specs is `diagram { }` — that is the file format, not the CLI name.
 

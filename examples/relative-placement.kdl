@@ -1,0 +1,11 @@
+diagram title="Order processing" layout=auto gap=36 {
+  shape box api "API Gateway" icon=api
+  shape box queue "Job Queue" rightOf=api icon=queue
+  shape box worker "Worker" rightOf=queue icon=server
+  shape cylinder db "Database" below=worker icon=database
+  shape callout note "Retry on failure" near=queue icon=info
+
+  edge api -> queue
+  edge queue -> worker
+  edge worker -> db
+}

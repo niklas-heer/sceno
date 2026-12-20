@@ -66,6 +66,9 @@ func RenderSpecMarkdown() string {
 	b.WriteString("- `overlap=allow` — intentional overlap; source order sets order within the fixed semantic plane\n")
 	b.WriteString("- Single-row diagrams vertically center nodes for straight horizontal connectors\n\n")
 
+	b.WriteString("### Relative placement\n\n")
+	b.WriteString("In auto or hybrid layout, use one of `rightOf`, `leftOf`, `above`, `below` or `near` in place of coordinates. Both shapes need grid slots on the same slide. You can refer to a later shape. Leave one shape in each chain as the starting point.\n\n")
+	b.WriteString("Sceno reserves numbered slots and places directional chains before choosing a free side for `near`. If a chain extends past the top or left edge, the whole grid shifts to make room. Fixed shapes and groups fitted around children have no grid slot.\n\n")
 	b.WriteString("## Stack validation\n\n")
 	b.WriteString(scene.StackModelDescription() + "\n\n")
 	b.WriteString("```bash\nsceno advise -i file.kdl --json\nsceno describe -i file.kdl --json\nsceno validate -i file.kdl --json\n```\n\n")
