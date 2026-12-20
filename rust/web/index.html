@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; worker-src blob:">
+<title>Sceno Studio</title>
+<link rel="icon" href="data:image/svg+xml;base64,@ICON@">
+<style>@STYLE@</style>
+</head>
+<body>
+<header>
+  <h1 class="brand" aria-label="Sceno Studio"><img width="32" height="32" src="data:image/svg+xml;base64,@ICON@" alt=""><span>SCENO</span><strong>Studio</strong></h1>
+  <span class="badge">Rust preview</span>
+  <div class="spacer"></div>
+  <button id="open" title="Open a local KDL file"><i data-icon="folder"></i>Open</button>
+  <input id="file" type="file" accept=".kdl,text/plain" hidden>
+  <button id="examples" popovertarget="library"><i data-icon="layers"></i>Examples<i data-icon="down"></i></button>
+  <div popover id="library"></div>
+  <button id="export" class="primary" popovertarget="downloads"><i data-icon="download"></i>Export<i data-icon="down"></i></button>
+  <div popover id="downloads">
+    <button data-format="kdl">KDL source<small>Whole file</small></button>
+    <button data-format="svg">SVG image<small>Current view</small></button>
+    <button data-format="png">PNG image<small>2× resolution</small></button>
+    <button data-format="html">HTML slides<small>All slides</small></button>
+  </div>
+</header>
+<main>
+<section class="source" aria-label="Source">
+  <div class="bar">
+    <i data-icon="code"></i><strong id="filename"></strong>
+    <div class="spacer"></div>
+    <button class="square" id="undo" aria-label="Undo" title="Undo"><i data-icon="undo"></i></button>
+    <button class="square" id="redo" aria-label="Redo" title="Redo"><i data-icon="redo"></i></button>
+    <button id="morrow" title="Generate editable KDL with a Morrow component"><i data-icon="blocks"></i>Morrow</button>
+  </div>
+  <div class="edit">
+    <div id="code" aria-hidden="true"></div>
+    <textarea id="source" aria-label="KDL source" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
+  </div>
+  <div class="bottom"><button id="status" aria-expanded="false" aria-controls="issues" aria-live="polite">Starting engine…</button><span class="spacer"></span><small id="cursor"></small></div>
+  <div id="issues" hidden></div>
+</section>
+<section class="preview" aria-label="Canvas">
+  <div class="bar">
+    <i data-icon="frame"></i><strong>Preview</strong>
+    <span id="counts"></span>
+    <span class="spacer"></span>
+    <div id="nav" hidden>
+      <button id="prev" class="square" aria-label="Previous slide"><i data-icon="left"></i></button>
+      <span id="index" aria-live="polite"></span>
+      <button id="next" class="square" aria-label="Next slide"><i data-icon="right"></i></button>
+    </div>
+    <button class="square" id="focus" aria-label="Toggle full canvas" title="Toggle full canvas"><i data-icon="maximize"></i></button>
+  </div>
+  <div id="canvas">
+    <div id="paper"></div>
+    <div id="stale" hidden>Showing last valid diagram</div>
+    <div id="empty">Starting the local engine…</div>
+  </div>
+  <div id="placement" hidden>
+    <strong id="selected"></strong>
+    <select id="direction" aria-label="Position"><option value="rightOf">Right of</option><option value="leftOf">Left of</option><option value="below">Below</option><option value="above">Above</option><option value="near">Near</option></select>
+    <select id="anchor" aria-label="Anchor shape"></select>
+    <button id="apply" class="primary">Place</button>
+    <button id="close" class="square" aria-label="Deselect shape"><i data-icon="close"></i></button>
+  </div>
+  <div class="bottom">
+    <small id="hint">Select a shape to place it or drag to move it.</small>
+    <span class="spacer"></span>
+    <button class="square" id="minus" aria-label="Zoom out"><i data-icon="minus"></i></button>
+    <button id="zoom" title="Reset zoom">100%</button>
+    <button class="square" id="plus" aria-label="Zoom in"><i data-icon="plus"></i></button>
+    <button id="fit" title="Fit diagram"><i data-icon="fit"></i>Fit</button>
+  </div>
+</section>
+</main>
+<dialog id="repair" aria-labelledby="repairTitle">
+  <form method="dialog">
+    <div class="bar"><h2 id="repairTitle">Review a repair</h2><span class="spacer"></span><button aria-label="Close" class="square"><i data-icon="close"></i></button></div>
+    <div class="fields">
+      <p id="reason"></p>
+      <strong>Current source</strong><pre id="before"></pre>
+      <strong>Proposed change</strong><pre id="after"></pre>
+      <p id="check"></p>
+    </div>
+    <div class="bottom"><button>Cancel</button><span class="spacer"></span><button type="button" class="primary" id="accept">Apply repair</button></div>
+  </form>
+</dialog>
+<dialog id="generator" aria-labelledby="modalTitle">
+  <form method="dialog">
+    <div class="bar"><i data-icon="blocks"></i><h2 id="modalTitle">Generate with Morrow</h2><span class="spacer"></span><button aria-label="Close" class="square"><i data-icon="close"></i></button></div>
+    <div class="fields">
+      <p>Edit the stages below. Change <code>wrap</code> to set the number of stages per row. Generate replaces the editor contents with editable KDL. Undo restores your diagram.</p>
+      <label for="data">Deployment flow</label>
+      <textarea id="data" spellcheck="false"></textarea>
+      <details><summary>Edit component code</summary><textarea id="script" aria-label="Morrow component" spellcheck="false"></textarea></details>
+      <div id="failure" role="alert"></div>
+    </div>
+    <div class="bottom"><small>Runs on this device</small><span class="spacer"></span><button>Cancel</button><button type="button" class="primary" id="generate">Generate KDL</button></div>
+  </form>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script>@BUNDLE@</script>
+</body>
+</html>

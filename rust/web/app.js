@@ -1,0 +1,652 @@
+'use strict'
+const $ = (id) => document.getElementById(id)
+const icons = {
+  folder: 'M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8Z',
+  layers: 'M2 7l10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
+  down: 'M6 9l6 6 6-6',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  code: 'M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 4l-4 16',
+  undo: 'M3 11h11a5 5 0 0 1 0 10h-3M8 6l-5 5 5 5',
+  redo: 'M21 11H10a5 5 0 0 0 0 10h3M16 6l5 5-5 5',
+  blocks: 'M3 3h7v7H3z M14 14h7v7h-7z M3 14h7v7H3z M14 6h7 M17.5 2.5v7',
+  frame: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Z M3 9h18',
+  maximize: 'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+  fit: 'M3 7V3h4m10 0h4v4m0 10v4h-4M7 21H3v-4M7 8h10v8H7Z',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+}
+for (const i of document.querySelectorAll('i[data-icon]')) {
+  i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[i.dataset.icon] + '"/></svg>'
+}
+
+const source = $('source'),
+  paper = $('paper'),
+  canvas = $('canvas'),
+  main = document.querySelector('main')
+const undo = [],
+  redo = []
+let report,
+  svgs = [],
+  index = 0,
+  zoom = 0,
+  selection = null,
+  ready = false
+let revision = 0,
+  debounce,
+  noticeTimer,
+  worker,
+  job = 0
+const workerURL = URL.createObjectURL(new Blob([resources.worker], { type: 'text/javascript' }))
+const pending = new Map()
+function restart(error) {
+  worker?.terminate()
+  worker = null
+  for (const p of pending.values()) {
+    clearTimeout(p.timer)
+    p.reject(Error(error))
+  }
+  pending.clear()
+}
+function run(payload) {
+  if (!worker) {
+    worker = new Worker(workerURL)
+    worker.onerror = () => restart('The local engine stopped. Edit the source to retry.')
+    worker.onmessage = ({ data }) => {
+      const task = pending.get(data.id)
+      if (!task) return
+      clearTimeout(task.timer)
+      pending.delete(data.id)
+      if (data.error) task.reject(Error(data.error))
+      else task.resolve(data)
+    }
+  }
+  return new Promise((resolve, reject) => {
+    const id = ++job
+    const timer = setTimeout(() => restart('Processing took too long. Try a smaller diagram.'), 8000)
+    pending.set(id, { resolve, reject, timer })
+    worker.postMessage({ ...payload, id })
+  })
+}
+function notify(text) {
+  $('notice').textContent = text
+  $('notice').hidden = false
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => ($('notice').hidden = true), 3600)
+}
+function highlight() {
+  const fragment = document.createDocumentFragment()
+  for (const line of source.value.split('\n')) {
+    const div = document.createElement('div')
+    let end = 0
+    for (const match of line.matchAll(
+      /"(?:[^"\\]|\\.)*"|\/\/.*|[\w.-]+(?=\s*=)|\b(?:shape|diagram|slide|edge|code|theme)\b/g,
+    )) {
+      const token = match[0],
+        span = document.createElement('span')
+      span.className = token.startsWith('"')
+        ? 'string'
+        : token.startsWith('//')
+          ? 'comment'
+          : /^\s*=/.test(line.slice(match.index + token.length))
+            ? 'key'
+            : 'keyword'
+      span.textContent = token
+      div.append(line.slice(end, match.index), span)
+      end = match.index + token.length
+    }
+    div.append(line.slice(end) || (!line ? '\u200b' : ''))
+    fragment.append(div)
+  }
+  $('code').replaceChildren(fragment)
+  syncScroll()
+  cursor()
+}
+function syncScroll() {
+  $('code').scrollTop = source.scrollTop
+}
+function cursor() {
+  const prefix = source.value.slice(0, source.selectionStart)
+  $('cursor').textContent =
+    'Ln ' + prefix.split('\n').length + '   Col ' + (prefix.length - prefix.lastIndexOf('\n'))
+}
+source.onscroll = syncScroll
+source.onselectionchange = cursor
+function jump(line, focus = true) {
+  if (!line) return
+  const el = $('code').children[line - 1]
+  if (!el) return
+  $('code').querySelector('.active')?.classList.remove('active')
+  el.classList.add('active')
+  if (focus) {
+    main.classList.remove('full')
+    const start = source.value.split('\n', line - 1).reduce((n, s) => n + s.length + 1, 0)
+    source.focus()
+    source.setSelectionRange(start, start)
+  }
+  source.scrollTop = el.offsetTop - source.clientHeight / 3
+  syncScroll()
+}
+function setReady(value) {
+  ready = value
+  paper.inert = !value
+  for (const b of document.querySelectorAll('[data-format]:not([data-format=kdl]),#nav button'))
+    b.disabled = !value
+  if (!value) deselect()
+}
+function findings(errors, warnings) {
+  const list = $('issues'),
+    status = $('status')
+  const problems = [...errors, ...warnings]
+  list.replaceChildren()
+  status.disabled = !problems.length
+  status.className = errors.length ? 'error' : warnings.length ? 'warn' : ''
+  status.textContent = errors.length
+    ? errors.length + ' error' + (errors.length === 1 ? '' : 's')
+    : warnings.length
+      ? warnings.length + ' warning' + (warnings.length === 1 ? '' : 's')
+      : 'No issues found'
+  for (const problem of problems) {
+    const row = document.createElement('button')
+    row.textContent =
+      (problem.slide_index ? 'Slide ' + problem.slide_index + ' · ' : '') +
+      (problem.line ? 'Line ' + problem.line + ' · ' : '') +
+      problem.message
+    const fix = document.createElement('small')
+    fix.textContent = problem.fix || ''
+    row.append(fix)
+    row.onclick = () => {
+      if (ready && problem.slide_index) showSlide(problem.slide_index - 1)
+      jump(problem.line)
+    }
+    list.append(row)
+    for (const candidate of problem.repairs || []) {
+      if (problem.code !== 'collision' || 'overlap' in candidate.properties) continue
+      const review = document.createElement('button')
+      review.className = 'review'
+      review.textContent =
+        'Review · ' +
+        candidate.target +
+        ' ' +
+        Object.entries(candidate.properties)
+          .map(([k, v]) => k + '=' + v)
+          .join(' ')
+      review.onclick = () => reviewRepair(problem, candidate)
+      list.append(review)
+    }
+  }
+  list.hidden = !errors.length
+  status.setAttribute('aria-expanded', String(!list.hidden))
+}
+$('status').onclick = () => {
+  $('issues').hidden = !$('issues').hidden
+  $('status').setAttribute('aria-expanded', String(!$('issues').hidden))
+}
+async function reviewRepair(issue, candidate) {
+  const id = revision
+  const original = source.value
+  try {
+    const { repaired } = await run({
+      source: original,
+      repair: { slide_index: issue.slide_index, nodes: issue.nodes, candidate },
+    })
+    if (id !== revision || original !== source.value || $('repair').open) return
+    const oldLines = original.split('\n'),
+      newLines = repaired.split(/\r?\n/)
+    const line = oldLines.findIndex((s, i) => s !== newLines[i])
+    if (line === -1) throw Error('The repair no longer applies.')
+    $('reason').textContent = candidate.reason
+    $('before').textContent = oldLines[line]
+    $('after').textContent = newLines[line]
+    $('check').textContent =
+      'The engine checked this change against the current diagram. Undo restores the previous line.'
+    $('accept').onclick = () => {
+      $('repair').close()
+      if (id !== revision || original !== source.value)
+        return notify('The source has changed. Review the repair again.')
+      remember()
+      source.value = repaired
+      update(true)
+      jump(line + 1)
+    }
+    $('repair').showModal()
+  } catch (e) {
+    if (id === revision) notify(e.message)
+  }
+}
+function update(now = false) {
+  const id = ++revision
+  clearTimeout(debounce)
+  setReady(false)
+  highlight()
+  $('undo').disabled = !undo.length
+  $('redo').disabled = !redo.length
+  $('issues').hidden = true
+  $('status').setAttribute('aria-expanded', 'false')
+  $('status').disabled = true
+  $('status').textContent = 'Checking…'
+  $('status').className = ''
+  $('stale').hidden = !paper.firstChild
+  debounce = setTimeout(
+    async () => {
+      try {
+        const result = await run({ source: source.value })
+        if (id !== revision) return
+        const { errors, warnings, ok } = result.report
+        if (ok) {
+          report = result.report
+          svgs = result.svgs
+          setReady(true)
+          showSlide(Math.min(index, svgs.length - 1))
+        } else if (!errors.length) errors.push({ message: 'Add a diagram and at least one shape.' })
+        findings(errors, warnings)
+      } catch (error) {
+        if (id !== revision) return
+        setReady(false)
+        findings([{ message: error.message }], [])
+      }
+      $('stale').hidden = ready || !paper.firstChild
+      $('empty').hidden = !!paper.firstChild
+      $('empty').textContent = 'Fix the source to see a preview.'
+    },
+    now ? 0 : 120,
+  )
+}
+const snapshot = () => ({
+  source: source.value,
+  name: $('filename').textContent,
+  pos: source.selectionStart,
+  index,
+})
+function remember() {
+  undo.push(snapshot())
+  if (undo.length > 80) undo.shift()
+  redo.length = 0
+}
+function restore(state) {
+  source.value = state.source
+  source.setSelectionRange(state.pos, state.pos)
+  $('filename').textContent = state.name
+  document.title = state.name + ' · Sceno Studio'
+  index = state.index
+  update(true)
+}
+function replace(text, name) {
+  remember()
+  zoom = 0
+  restore({ source: text, name, index: 0, pos: 0 })
+  source.scrollTop = 0
+}
+function historyStep(from, to) {
+  if (!from.length) return
+  to.push(snapshot())
+  restore(from.pop())
+}
+$('undo').onclick = () => historyStep(undo, redo)
+$('redo').onclick = () => historyStep(redo, undo)
+source.onbeforeinput = (e) => {
+  if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+    e.preventDefault()
+    $(e.inputType === 'historyUndo' ? 'undo' : 'redo').click()
+  } else remember()
+}
+source.oninput = () => update()
+document.addEventListener('keydown', (e) => {
+  if ($('generator').open || $('repair').open) return
+  if (e.key === 'Escape') {
+    deselect()
+    main.classList.remove('full')
+  }
+  if (!e.metaKey && !e.ctrlKey) return
+  const key = e.key.toLowerCase()
+  if (['z', 'y', 's', 'o'].includes(key)) {
+    e.preventDefault()
+    if (key === 's') download('kdl')
+    else if (key === 'o') $('open').click()
+    else $(key === 'y' || e.shiftKey ? 'redo' : 'undo').click()
+  }
+})
+// Import the renderer's drawing primitives only. Never insert source markup as HTML.
+function drawing(text) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
+  const root = doc.documentElement
+  const allowed = new Set(
+    'svg defs marker path rect circle ellipse line polyline polygon g text tspan title desc clipPath filter feDropShadow feGaussianBlur feOffset feMerge feMergeNode linearGradient stop'.split(
+      ' ',
+    ),
+  )
+  if (root.localName !== 'svg') throw Error('The renderer produced an unreadable SVG.')
+  for (const el of doc.querySelectorAll('*')) {
+    if (el.namespaceURI !== 'http://www.w3.org/2000/svg' || !allowed.has(el.localName))
+      throw Error('Unexpected SVG element ' + el.localName)
+    for (const a of el.attributes) {
+      if (
+        /^on|^href$|^style$/i.test(a.localName) ||
+        (/url\s*\(/i.test(a.value) && !/^url\(#[\w-]+\)$/.test(a.value) && a.name !== 'data-node')
+      )
+        throw Error('Unexpected SVG attribute ' + a.name)
+    }
+  }
+  return document.importNode(root, true)
+}
+function showSlide(n) {
+  if (!ready || !svgs[n]) return
+  deselect()
+  const svg = drawing(svgs[n])
+  index = n
+  paper.replaceChildren(svg)
+  const d = report.slides[n]
+  $('counts').textContent =
+    d.nodes.length + ' shapes · ' + d.edges.length + ' connectors · Score ' + report.slide_scores[n] + '/100'
+  $('nav').hidden = svgs.length < 2
+  $('index').textContent = n + 1 + ' / ' + svgs.length
+  $('prev').disabled = n === 0
+  $('next').disabled = n + 1 === svgs.length
+  const byID = new Map(d.nodes.map((n) => [n.id, n]))
+  for (const group of svg.querySelectorAll('[data-node]')) {
+    const node = byID.get(group.dataset.node)
+    if (!node) continue
+    group.setAttribute('tabindex', '0')
+    group.setAttribute('role', 'button')
+    group.setAttribute('aria-label', 'Place ' + (node.label || node.id))
+    group.onkeydown = (e) => {
+      if (['Enter', ' '].includes(e.key)) {
+        e.preventDefault()
+        select(node, group)
+        if (!$('placement').hidden) $('direction').focus()
+      }
+    }
+    group.onpointerdown = (e) => startDrag(e, node, group)
+  }
+  resize()
+}
+function resize() {
+  const svg = paper.firstChild
+  if (!svg) return
+  const { width: w, height: h } = svg.viewBox.baseVal
+  const padding = parseFloat(getComputedStyle(canvas).padding) * 2
+  const fit = Math.min(1.6, (canvas.clientWidth - padding) / w, (canvas.clientHeight - padding) / h)
+  const factor = Math.min(100000 / Math.max(w, h), zoom || fit)
+  paper.style.width = Math.max(1, w * factor) + 'px'
+  paper.style.height = Math.max(1, h * factor) + 'px'
+  $('zoom').textContent = factor < 0.005 ? '<1%' : Math.round(factor * 100) + '%'
+}
+new ResizeObserver(resize).observe(canvas)
+function scale(by) {
+  const svg = paper.firstChild
+  if (!svg) return
+  const ratio = paper.getBoundingClientRect().width / svg.viewBox.baseVal.width
+  zoom = Math.min(
+    5,
+    Math.max(
+      0.01,
+      Math.min(100000 / Math.max(svg.viewBox.baseVal.width, svg.viewBox.baseVal.height), ratio * by),
+    ),
+  )
+  resize()
+}
+$('plus').onclick = () => scale(1.25)
+$('minus').onclick = () => scale(0.8)
+$('zoom').onclick = () => {
+  zoom = 1
+  resize()
+}
+$('fit').onclick = () => {
+  zoom = 0
+  resize()
+}
+$('focus').onclick = () => main.classList.toggle('full')
+$('prev').onclick = () => showSlide(index - 1)
+$('next').onclick = () => showSlide(index + 1)
+canvas.onpointerdown = (e) => {
+  if (!e.target.closest('[data-node]')) deselect()
+}
+const defaultHint = $('hint').textContent
+const directions = ['rightOf', 'leftOf', 'above', 'below', 'near']
+function deselect() {
+  selection = null
+  $('hint').textContent = defaultHint
+  $('placement').hidden = true
+  paper.querySelector('.selected')?.classList.remove('selected')
+  $('code').querySelector('.active')?.classList.remove('active')
+}
+function select(node, group) {
+  deselect()
+  if (!ready) return
+  selection = node
+  const r = node.rect
+  $('hint').textContent =
+    node.id +
+    ' · ' +
+    Math.round(r.w) +
+    ' × ' +
+    Math.round(r.h) +
+    ' px · x ' +
+    Math.round(r.x) +
+    ' · y ' +
+    Math.round(r.y)
+  group.classList.add('selected')
+  jump(node.line, false)
+  const d = report.slides[index]
+  const frames = new Set(d.nodes.map((n) => n.props.parent).filter(Boolean))
+  const grid = (n) => !('x' in n.props || 'y' in n.props) && !frames.has(n.id)
+  if (d.layout === 'free' || frames.has(node.id)) return
+  // Exclude the selected shape and every dependent in one traversal.
+  const children = new Map()
+  for (const n of d.nodes) {
+    const dir = directions.find((k) => n.props[k])
+    if (!dir) continue
+    const parent = n.props[dir]
+    if (!children.has(parent)) children.set(parent, [])
+    children.get(parent).push(n.id)
+  }
+  const forbidden = new Set([node.id])
+  for (const id of forbidden) for (const child of children.get(id) || []) forbidden.add(child)
+  const candidates = d.nodes.filter((n) => !forbidden.has(n.id) && grid(n))
+  if (!candidates.length) return
+  $('selected').textContent = node.id
+  $('anchor').replaceChildren(...candidates.map((n) => new Option(n.id, n.id)))
+  const key = directions.find((k) => node.props[k])
+  $('direction').value = key || 'rightOf'
+  if (key) $('anchor').value = node.props[key]
+  $('placement').hidden = false
+}
+// Only rewrite one unambiguous node statement. Keep quoted text and comments intact.
+function change(node, remove, append) {
+  if (!ready || selection !== node) return
+  const lines = source.value.split('\n'),
+    line = lines[node.line - 1]
+  if (!line) return
+  const tokens = /"(?:[^"\\]|\\.)*"|\/\/.*|[{};]|\s+([A-Za-z][\w-]*)\s*=\s*(?:"(?:[^"\\]|\\.)*"|[^\s;{}]+)/g
+  let comment = '',
+    unsafe = false
+  const code = line.replace(tokens, (part, key) => {
+    if (part.startsWith('//')) {
+      comment = ' ' + part
+      return ''
+    }
+    if (/^[{};]$/.test(part)) unsafe = true
+    return key && remove.includes(key) ? '' : part
+  })
+  const slide = report.slides[index]
+  if (
+    unsafe ||
+    slide.edges.some((e) => e.line === node.line) ||
+    slide.nodes.filter((n) => n.line === node.line).length !== 1
+  ) {
+    notify('Put this shape on its own line before moving it.')
+    return
+  }
+  lines[node.line - 1] = code.trimEnd() + ' ' + append + comment
+  remember()
+  source.value = lines.join('\n')
+  update(true)
+  jump(node.line, false)
+}
+$('apply').onclick = () => {
+  const id = $('anchor').value
+  change(
+    selection,
+    [...directions, 'x', 'y', 'at', 'col', 'column', 'layer', 'row', 'dx', 'dy'],
+    $('direction').value + '=' + (/^[a-zA-Z_][\w.-]*$/.test(id) ? id : JSON.stringify(id)),
+  )
+}
+$('close').onclick = deselect
+function startDrag(e, node, group) {
+  if (e.button !== 0 || !ready || !e.isPrimary) return
+  e.preventDefault()
+  const matrix = group.parentElement.getScreenCTM().inverse()
+  const local = (ev) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(matrix)
+  const start = local(e)
+  const transform = group.getAttribute('transform') || ''
+  group.setPointerCapture(e.pointerId)
+  let dx = 0,
+    dy = 0
+  group.onpointermove = (ev) => {
+    const point = local(ev)
+    dx = Math.round((point.x - start.x) / 4) * 4
+    dy = Math.round((point.y - start.y) / 4) * 4
+    group.setAttribute('transform', 'translate(' + dx + ' ' + dy + ') ' + transform)
+  }
+  group.onlostpointercapture =
+    group.onpointercancel =
+    group.onpointerup =
+      (ev) => {
+        group.onlostpointercapture = group.onpointermove = group.onpointercancel = group.onpointerup = null
+        group.setAttribute('transform', transform)
+        if (ev.type !== 'pointerup' || !group.isConnected || !ready) return
+        select(node, group)
+        if (!dx && !dy) return
+        if (report.slides[index].nodes.some((n) => n.props.parent === node.id)) {
+          notify('Move the shapes inside this group to move its frame.')
+          return
+        }
+        const keys = 'x' in node.props ? ['x', 'y'] : ['dx', 'dy']
+        change(
+          node,
+          keys,
+          keys.map((k, i) => k + '=' + (Number(node.props[k] || 0) + (i ? dy : dx))).join(' '),
+        )
+      }
+}
+$('open').onclick = () => $('file').click()
+$('file').onchange = async () => {
+  const file = $('file').files[0]
+  $('file').value = ''
+  if (!file) return
+  if (file.size > 1024 * 1024) return notify('Open a KDL file smaller than 1 MiB.')
+  try {
+    replace(await file.text(), file.name)
+  } catch (e) {
+    notify(e.message)
+  }
+}
+for (const [name, text] of Object.entries(resources.templates)) {
+  const button = document.createElement('button')
+  button.textContent = name
+  button.onclick = () => {
+    $('library').hidePopover()
+    replace(text, name)
+  }
+  $('library').append(button)
+}
+for (const [id, target] of [
+  ['examples', 'library'],
+  ['export', 'downloads'],
+]) {
+  const menu = $(target)
+  menu.addEventListener('beforetoggle', () => {
+    const rect = $(id).getBoundingClientRect()
+    menu.style.top = rect.bottom + 6 + 'px'
+    menu.style.left = Math.max(6, rect.right - 232) + 'px'
+  })
+}
+$('data').value = resources.input
+$('script').value = resources.script
+$('morrow').onclick = () => {
+  $('failure').textContent = ''
+  $('generator').showModal()
+}
+let expansion = 0
+$('generator').onclose = () => {
+  expansion++
+  $('generate').disabled = false
+}
+$('generate').onclick = async () => {
+  const id = ++expansion
+  $('generate').disabled = true
+  $('failure').textContent = ''
+  try {
+    const { generated } = await run({ script: $('script').value, input: $('data').value })
+    if (id !== expansion || !$('generator').open) return
+    $('generator').close()
+    replace(generated, 'generated.kdl')
+  } catch (e) {
+    if (id === expansion) $('failure').textContent = e.message
+  } finally {
+    if (id === expansion) $('generate').disabled = false
+  }
+}
+function standalone(svg) {
+  const fonts = [...document.styleSheets[0].cssRules]
+    .filter((r) => r.type === CSSRule.FONT_FACE_RULE && r.style.fontFamily === 'Inter')
+    .map((r) => r.cssText)
+    .join('')
+  return svg.replace('>', () => '><style>' + fonts + '</style>')
+}
+async function png(svg) {
+  const { width, height } = paper.firstChild.viewBox.baseVal
+  const w = Math.floor(width * 2),
+    h = Math.floor(height * 2)
+  if (w > 32768 || h > 32768 || w * h > 32000000)
+    throw Error('This PNG would be too large. Export SVG instead.')
+  const img = new Image()
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  try {
+    img.src = url
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    c.getContext('2d').drawImage(img, 0, 0, w, h)
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'))
+    if (!blob) throw Error('PNG encoding failed.')
+    return blob
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+async function download(format) {
+  if (format !== 'kdl' && !ready) return
+  $('downloads').hidePopover()
+  let file = $('filename').textContent.replace(/\.kdl$/i, '')
+  if (['svg', 'png'].includes(format) && svgs.length > 1) file += '-' + (index + 1)
+  try {
+    let blob
+    if (format === 'kdl') blob = new Blob([source.value], { type: 'text/plain' })
+    if (format === 'svg') blob = new Blob([standalone(svgs[index])], { type: 'image/svg+xml' })
+    if (format === 'png') blob = await png(standalone(svgs[index]))
+    if (format === 'html') {
+      const slides = svgs.map(
+        (svg, i) =>
+          '<section><img alt="Slide ' +
+          (i + 1) +
+          '" src="data:image/svg+xml;charset=utf-8,' +
+          encodeURIComponent(standalone(svg)) +
+          '"></section>',
+      )
+      blob = new Blob([resources.deck, ...slides], { type: 'text/html' })
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = file + '.' + format
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+  } catch (e) {
+    notify(e.message)
+  }
+}
+for (const btn of document.querySelectorAll('[data-format]')) btn.onclick = () => download(btn.dataset.format)
+restore({ source: resources.templates['orders.kdl'], name: 'orders.kdl', index: 0, pos: 0 })

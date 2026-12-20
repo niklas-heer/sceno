@@ -165,6 +165,8 @@ sceno version
 
 Requires **Go 1.27.1+**. Go-built macOS binaries require macOS 13 or later.
 
+For the optional offline editor, Morrow components and the experimental Rust CLI, see [Sceno Studio](rust/README.md). The released CLI and preview still use Go.
+
 ## Commands
 
 Core commands and the self-documentation hub:

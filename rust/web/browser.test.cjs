@@ -1,0 +1,211 @@
+const assert = require('node:assert/strict')
+const { createRequire } = require('node:module')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+const test = require('node:test')
+const browserRequire = createRequire(path.resolve(__dirname, '../../website/browser.test.cjs'))
+const { chromium, webkit } = browserRequire('playwright')
+const axe = browserRequire('axe-core')
+const root = path.resolve(__dirname, '../..')
+const target = path.resolve(root, 'rust/target')
+const engine = path.join(target, 'release/sceno-rs')
+const tmp = fs.mkdtempSync(path.join(target, 'browser-'))
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
+const errors = []
+let browser, p
+test.before(async () => {
+  browser = await (process.env.SCENO_WEBKIT === '1' ? webkit : chromium).launch()
+  p = await browser.newPage({
+    offline: process.env.SCENO_WEBKIT !== '1',
+    viewport: { width: 1360, height: 800 },
+  })
+  p.setDefaultTimeout(5000)
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('request', (req) => {
+    if (/^https?:/.test(req.url())) errors.push(req.url())
+  })
+  p.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 200))
+  })
+  // WebKit's offline flag blocks even file URLs. Block all network requests separately.
+  await p.route(/^https?:/, (route) => route.abort())
+  await p.goto(pathToFileURL(path.join(target, 'sceno-studio.html')).href)
+  await ready()
+})
+test.after(async () => {
+  await browser?.close()
+  assert.deepEqual(errors, [])
+})
+const ready = () => p.waitForFunction(() => document.querySelector('#paper:not([inert]) svg'))
+const source = () => p.inputValue('#source')
+const fill = async (text) => {
+  await p.fill('#source', text)
+  await ready()
+}
+
+test('offline worker and native Rust agree on every report and SVG', async () => {
+  const results = []
+  for (const name of Object.keys(require('../tests/contract.json')).filter((f) => f.endsWith('.kdl'))) {
+    const file = path.join(root, name)
+    const native = JSON.parse(execFileSync(engine, ['describe', '-i', file, '--json']))
+    const data = await p.evaluate(
+      async (source) => {
+        const start = performance.now()
+        const data = await run({ source })
+        return { ...data, ms: performance.now() - start }
+      },
+      fs.readFileSync(file, 'utf8'),
+    )
+    assert.deepEqual(data.report, native, name)
+    assert.equal(native.ok, true, name)
+    const base = path.join(tmp, 'frame')
+    execFileSync(engine, ['render', '-i', file, '-o', base, '-format', 'svg'], { stdio: 'pipe' })
+    assert.equal(data.svgs.length, native.slides.length)
+    for (const [i, svg] of data.svgs.entries()) {
+      const suffix = data.svgs.length === 1 ? '' : '-' + (i + 1)
+      assert.equal(
+        svg,
+        fs.readFileSync(base + suffix + '.svg', 'utf8').replace(/<style>.*?<\/style>/s, ''),
+        name,
+      )
+      await p.evaluate((svg) => drawing(svg).localName, svg)
+    }
+    results.push(data.ms)
+  }
+  results.sort((a, b) => a - b)
+  console.log('Warm worker evaluation in ms', {
+    count: results.length,
+    median: results[Math.floor(results.length / 2)],
+    p95: results[Math.ceil(results.length * 0.95) - 1],
+  })
+})
+
+test('keyboard and assistive technology have named controls', async () => {
+  await p.evaluate(axe.source)
+  for (const scope of ['main', 'dialog']) {
+    if (scope === 'dialog') await p.click('#morrow')
+    const issues = await p.evaluate(async () =>
+      (await axe.run()).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    )
+    assert.deepEqual(issues, [], scope)
+  }
+  await p.keyboard.press('Escape')
+})
+
+test('placement controls, drag, comments and undo', async () => {
+  const initial = await source()
+  await p.click('[data-node="email"]')
+  await p.selectOption('#direction', 'below')
+  await p.selectOption('#anchor', 'queue')
+  await p.click('#apply')
+  await ready()
+  assert.match(await source(), /email .*below=queue/)
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), initial)
+  const text = 'diagram {\n shape box a "A"\n shape box b "URL // dx=9" rightOf=a // keep me\n}'
+  await fill(text)
+  const box = await p.locator('[data-node="b"]').boundingBox()
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x + 18, y + 28, { steps: 5 })
+  await p.mouse.up()
+  await ready()
+  assert.match(await source(), /"URL \/\/ dx=9" rightOf=a dx=\d+ dy=\d+ \/\/ keep me/)
+  await p.keyboard.press('Control+z')
+  await ready()
+  assert.equal(await source(), text)
+  await p.keyboard.press('Control+Shift+z')
+  await ready()
+  assert.notEqual(await source(), text)
+})
+
+test('invalid input keeps the last image inert and prevents stale downloads', async () => {
+  await p.fill('#source', 'diagram {\n shape box a "A" below=missing\n}')
+  await p.waitForSelector('#stale')
+  await p.waitForSelector('#issues button')
+  assert.equal(await p.locator('#paper').getAttribute('inert'), '')
+  assert.equal(await p.isDisabled('[data-format=svg]'), true)
+  assert.equal(await p.isDisabled('[data-format=kdl]'), false)
+  await fill('diagram {\n shape box a "<title> & text"\n}')
+  assert.match(await p.innerText('#paper'), /<title> & text/)
+  assert.equal(await p.locator('#paper script').count(), 0)
+})
+
+test('generate a Morrow component only on request, then undo', async () => {
+  const initial = await source()
+  await p.click('#morrow')
+  const data = await p.inputValue('#data')
+  await p.fill('#data', 'bogus hello')
+  await p.click('#generate')
+  await p.waitForSelector('#failure:not(:empty)')
+  assert.equal(await source(), initial)
+  await p.fill('#data', data)
+  await p.click('#generate')
+  await p.waitForSelector('#generator', { state: 'hidden' })
+  await ready()
+  assert.equal(
+    (await source()).trim(),
+    fs.readFileSync(path.join(root, 'rust/examples/deploy-flow.kdl'), 'utf8').trim(),
+  )
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), initial)
+})
+
+test('slide selection, local import and real downloads', async () => {
+  await p.setInputFiles('#file', path.join(root, 'examples/slides-dark.kdl'))
+  await p.waitForSelector('#next')
+  await p.click('#next')
+  assert.match(await p.innerText('#index'), /2 \/ 2/)
+  for (const fmt of ['kdl', 'png', 'svg', 'html']) {
+    await p.click('#export')
+    const wait = p.waitForEvent('download')
+    await p.click('[data-format=' + fmt + ']')
+    const download = await wait
+    const bytes = fs.readFileSync(await download.path())
+    if (fmt === 'kdl') assert.equal(bytes.toString(), await source())
+    if (fmt === 'png') {
+      assert.equal(bytes.readUInt32BE(16), 3840)
+      assert.equal(bytes.readUInt32BE(20), 2160)
+    }
+    if (fmt === 'svg') {
+      assert.match(bytes.toString(), /@font-face/)
+      assert.match(bytes.toString(), /Example code/)
+    }
+    if (fmt === 'html') assert.equal(bytes.toString().match(/<section>/g).length, 2)
+  }
+})
+
+test('small screens and keyboard selection', async () => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.click('#examples')
+  await p.locator('#library').getByText('orders.kdl', { exact: true }).click()
+  await ready()
+  await p.locator('[data-node="email"]').press('Enter')
+  await p.waitForSelector('#placement')
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390)
+  await p.keyboard.press('Escape')
+  await p.click('#focus')
+  assert.equal(await p.isVisible('#source'), false)
+  await p.click('#focus')
+  assert.equal(await p.isVisible('#source'), true)
+})
+test('a verified move repairs one line and supports undo', async () => {
+  const text = 'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20 // note\n}'
+  await p.fill('#source', text)
+  await p.locator('#issues .review').first().click()
+  await p.waitForSelector('#repair')
+  assert.equal(await source(), text)
+  assert.match(await p.innerText('#after'), /x=104/)
+  await p.click('#accept')
+  await ready()
+  assert.equal(await source(), text.replace('x=20', 'x=104'))
+  await p.click('#undo')
+  assert.equal(await source(), text)
+  await p.waitForSelector('#issues .review')
+})

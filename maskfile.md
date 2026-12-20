@@ -297,3 +297,46 @@ set -e
 mask build
 node --test internal/preview/web/browser.test.cjs
 ```
+
+## rust-build
+
+> Build the experimental native Rust CLI with Morrow, PNG and PDF support
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --bin sceno-rs
+```
+
+## rust-check
+
+> Compare the Rust engine with Go and exercise all native exports
+
+```sh
+set -e
+mask build
+cargo fmt --manifest-path rust/Cargo.toml --check
+cargo clippy --manifest-path rust/Cargo.toml --locked --all-features --all-targets -- -D warnings
+cargo test --manifest-path rust/Cargo.toml --locked --all-features
+mask rust-build
+node rust/tools/compare.mjs --check
+node rust/tools/compare.mjs --strict
+node rust/tools/exports.mjs
+```
+
+## rust-studio
+
+> Build the standalone offline editor (requires the wasm32 target and wasm-bindgen)
+
+```sh
+node rust/web/build.mjs
+```
+
+## test-studio
+
+> Compare the offline editor with native Rust and test editing in Chromium
+
+```sh
+set -e
+mask rust-build
+mask rust-studio
+node --test rust/web/browser.test.cjs
+```
