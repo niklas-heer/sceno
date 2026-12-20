@@ -156,9 +156,6 @@ func buildState(source []byte, path string) (out State, result pipeline.Result) 
 		// may retain its last valid view with a clearly marked stale state.
 		if report.OK {
 			diagram := slide.Diagram
-			if diagram.SlideAspect == "" && len(result.Slides) > 1 {
-				diagram.SlideAspect = render.Aspect16x9
-			}
 			if diagram.SlideAspect != "" {
 				w, h := render.SlideSize(diagram.SlideAspect)
 				view.Canvas = model.Rect{W: w, H: h}

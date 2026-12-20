@@ -4,7 +4,7 @@ import "github.com/niklas-heer/sceno/internal/model"
 
 // SlideAspect presets (declarative slide= in KDL).
 const (
-	Aspect16x9 = "16x9"
+	Aspect16x9 = model.DefaultSlideAspect
 	Aspect4x3  = "4x3"
 )
 

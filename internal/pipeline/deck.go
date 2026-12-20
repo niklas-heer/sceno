@@ -4,6 +4,9 @@ import "github.com/niklas-heer/sceno/internal/model"
 
 // BuildDeck lays out a multi-slide spec or a single-slide diagram.
 func BuildDeck(s model.Spec, opt Options) (model.Deck, []model.Collision, error) {
+	if len(s.Slides) > 1 && s.SlideAspect == "" {
+		s.SlideAspect = model.DefaultSlideAspect
+	}
 	if len(s.Slides) == 0 {
 		d, colls, err := BuildFromSpec(s, opt)
 		if err != nil {

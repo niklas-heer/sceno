@@ -221,13 +221,14 @@ func TestDeckPreviewUsesLocalFontsAndStandaloneDownload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := testApp(t, string(source))
+	// Omitted slide aspect must default once for the canvas and every download.
+	app := testApp(t, strings.Replace(string(source), "slide=16x9", "", 1))
 	state := stateResponse(t, call(t, app, "GET", "/api/state", nil))
 	if !state.RenderReady {
 		t.Fatalf("demo should be exportable: %+v", state.Issues)
 	}
 	for _, slide := range state.Slides {
-		if !strings.Contains(slide.SVG, "<text") || strings.Contains(slide.SVG, "base64,") {
+		if !strings.Contains(slide.SVG, `viewBox="0 0 1920 1080"`) || !strings.Contains(slide.SVG, "<text") || strings.Contains(slide.SVG, "base64,") {
 			t.Fatalf("slide %d should contain text and use the page fonts", slide.Index)
 		}
 	}
@@ -238,7 +239,7 @@ func TestDeckPreviewUsesLocalFontsAndStandaloneDownload(t *testing.T) {
 		}
 	}
 	svg := call(t, app, "GET", "/api/export?format=svg&slide=2", nil)
-	if svg.Code != 200 || !strings.Contains(svg.Body.String(), "Self-service flow") || !strings.Contains(svg.Body.String(), "data:font/ttf;base64,") {
+	if svg.Code != 200 || !strings.Contains(svg.Body.String(), `viewBox="0 0 1920 1080"`) || !strings.Contains(svg.Body.String(), "Self-service flow") || !strings.Contains(svg.Body.String(), "data:font/ttf;base64,") {
 		t.Error("download must include the selected slide and its fonts")
 	}
 }

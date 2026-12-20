@@ -137,6 +137,9 @@ type Diagram struct {
 	EdgePaths   map[string][][]float64 // legacy access by key
 }
 
+// DefaultSlideAspect is used for decks without an explicit slide size.
+const DefaultSlideAspect = "16x9"
+
 // SlideSpec is one declarative slide (PowerPoint-like deck from KDL).
 type SlideSpec struct {
 	Title string
