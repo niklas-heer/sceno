@@ -1,4 +1,4 @@
-//! Shared evaluation entry point for the prototype CLI and offline editor.
+//! Shared evaluation entry point for the native CLI and offline editor.
 use crate::{
     layout,
     model::{Diagram, Issue},
@@ -9,6 +9,8 @@ use serde::Serialize;
 #[derive(Default)]
 pub struct Report {
     pub ok: bool,
+    /// A syntax error prevents inspection. Semantic issues still support advice.
+    pub syntax_error: bool,
     pub visual_score: u8,
     pub slide_scores: Vec<u8>,
     pub errors: Vec<Issue>,
@@ -38,12 +40,7 @@ impl Serialize for Report {
         }
         let diagnostic = |issue| {
             let issue: &Issue = issue;
-            let repairs = issue
-                .slide_index
-                .checked_sub(1)
-                .and_then(|i| self.slides.get(i))
-                .map(|d| crate::repair::suggestions(d, issue))
-                .unwrap_or_default();
+            let repairs = self.suggestions(issue);
             Diagnostic { issue, repairs }
         };
         Output {
@@ -58,14 +55,29 @@ impl Serialize for Report {
     }
 }
 
+/// Evaluates `source` with collision resolution, as `validate` and `render`
+/// do by default.
 pub fn evaluate(source: &str) -> Report {
+    evaluate_with_fix(source, true)
+}
+
+/// Evaluates `source`, resolving node collisions only when `fix_collisions`
+/// is set. Off, it backs `validate -fix=false` and `render -no-fix`: nodes
+/// keep their authored and grid positions and every overlap is an error.
+pub fn evaluate_with_fix(source: &str, fix_collisions: bool) -> Report {
     let mut result = Report::default();
-    let mut slides = match parser::parse(source) {
+    let mut slides = match parser::parse_detailed(source) {
         Ok(slides) => slides,
-        Err(errors) => return Report { errors, ..result },
+        Err(failure) => {
+            return Report {
+                errors: failure.issues,
+                syntax_error: failure.syntax,
+                ..result
+            };
+        }
     };
     for (index, d) in slides.iter_mut().enumerate() {
-        let mut findings = layout::place(d);
+        let mut findings = layout::place_with_fix(d, fix_collisions);
         // A collision still has complete geometry. Compare connector and
         // text findings both before and after a proposed move.
         let score = if findings.iter().all(|i| i.warning || i.code == "collision") {
@@ -98,6 +110,16 @@ pub fn evaluate(source: &str) -> Report {
 }
 
 impl Report {
+    /// Include manual suggestions in reports. Source edits must still pass repair::apply.
+    pub fn suggestions(&self, issue: &Issue) -> Vec<crate::repair::Repair> {
+        issue
+            .slide_index
+            .checked_sub(1)
+            .and_then(|i| self.slides.get(i))
+            .map(|d| crate::repair::suggestions(d, issue))
+            .unwrap_or_default()
+    }
+
     pub fn svgs(&self) -> Vec<String> {
         if self.ok {
             self.slides.iter().map(render::svg).collect()
@@ -131,4 +153,32 @@ pub fn apply_repair(source: &str, request: &str) -> Result<String, String> {
     }
     let req: Request = serde_json::from_str(request).map_err(|e| e.to_string())?;
     crate::repair::apply(source, req.slide_index, &req.nodes, &req.candidate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OVERLAP: &str = "diagram layout=hybrid gap=32 {\n  shape box a \"A\" at=0,0\n  shape box b \"B\" x=50 y=40\n  edge a -> b\n}\n";
+
+    #[test]
+    fn evaluate_resolves_collisions_by_default() {
+        let report = evaluate(OVERLAP);
+        assert!(report.ok, "{:?}", report.errors);
+        let with_fix = evaluate_with_fix(OVERLAP, true);
+        assert_eq!(report.slides, with_fix.slides);
+        assert_eq!(report.visual_score, with_fix.visual_score);
+    }
+
+    #[test]
+    fn evaluate_without_fix_reports_the_overlap() {
+        let report = evaluate_with_fix(OVERLAP, false);
+        assert!(!report.ok);
+        let codes: Vec<&str> = report.errors.iter().map(|i| i.code.as_str()).collect();
+        assert_eq!(codes, ["collision"]);
+        assert_eq!(report.errors[0].slide_index, 1);
+        // Collisions keep complete geometry, so routing still ran.
+        assert!(report.slides[0].edges.iter().all(|e| !e.points.is_empty()));
+        assert_ne!(report.slides, evaluate(OVERLAP).slides);
+    }
 }

@@ -239,3 +239,41 @@ fn content_layout_is_inside_node() {
     assert!(cl.writable_x >= 0.0 && cl.writable_x + cl.writable_w <= d.nodes[0].rect.w);
     assert_eq!(text_overflow(&d.nodes[0]), (0.0, 0.0));
 }
+
+/// Go `validate -fix=false` skips only collision resolution: an overlap the
+/// resolver would push apart stays in place and is reported instead.
+#[test]
+fn disabling_fix_keeps_overlap_and_reports_it() {
+    let build = || Diagram {
+        layout: "hybrid".into(),
+        gap: 32.0,
+        nodes: vec![
+            node("box", "a", "A", &[("at", "0,0")]),
+            node("box", "b", "B", &[("x", "50"), ("y", "40")]),
+        ],
+        ..Diagram::default()
+    };
+    let mut grid_only = build();
+    grid_only.nodes.truncate(1);
+    assert!(place(&mut grid_only).is_empty());
+    let grid_a = grid_only.nodes[0].rect;
+
+    let mut fixed = build();
+    assert!(place(&mut fixed).is_empty());
+    let mut kept = build();
+    let issues = place_with_fix(&mut kept, false);
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0].code, "collision");
+    assert!(!issues[0].warning);
+    assert_eq!(issues[0].nodes, ["a", "b"]);
+
+    // The fixed node never moves; only resolution moves the grid node.
+    for d in [&fixed, &kept] {
+        assert_eq!((d.nodes[1].rect.x, d.nodes[1].rect.y), (50.0, 40.0));
+    }
+    assert_eq!(kept.nodes[0].rect, grid_a);
+    assert_ne!(fixed.nodes[0].rect, grid_a);
+    // As in Go, the resolver pushes it left, clear of the fixed node.
+    assert!(fixed.nodes[0].rect.right() + 16.0 <= 50.0 + 1e-9);
+    assert_eq!(fixed.nodes[0].rect.y, grid_a.y);
+}

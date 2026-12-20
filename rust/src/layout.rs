@@ -436,6 +436,11 @@ fn validate_placements(nodes: &[LNode], free: bool) -> Vec<Issue> {
 /// problems: layout errors (geometry then stays partial) and node collisions
 /// left after resolution (`code = "collision"`). `slide_index` is left at 0.
 pub fn place(d: &mut Diagram) -> Vec<Issue> {
+    place_with_fix(d, true)
+}
+
+/// Disabling automatic resolution preserves all fitting and collision checks.
+pub fn place_with_fix(d: &mut Diagram, fix_collisions: bool) -> Vec<Issue> {
     let gap = if d.gap > 0.0 && d.gap.is_finite() {
         d.gap
     } else {
@@ -465,14 +470,15 @@ pub fn place(d: &mut Diagram) -> Vec<Issue> {
     grid::align_rows(&mut nodes);
 
     let margin = gap / 2.0;
-    let preserve_row = grid::diagram_single_row(&nodes);
-    for _ in 0..4 {
-        collision::resolve(&mut nodes, margin, MAX_COLLISION_ITERS, preserve_row);
-        grid::pack_columns(&mut nodes, gap);
-        grid::fit_parents(&mut nodes, padding);
-        grid::align_rows(&mut nodes);
+    if fix_collisions {
+        let preserve_row = grid::diagram_single_row(&nodes);
+        for _ in 0..4 {
+            collision::resolve(&mut nodes, margin, MAX_COLLISION_ITERS, preserve_row);
+            grid::pack_columns(&mut nodes, gap);
+            grid::fit_parents(&mut nodes, padding);
+            grid::align_rows(&mut nodes);
+        }
     }
-
     ensure_fits(&mut nodes);
     grid::align_rows(&mut nodes);
     grid::fit_parents(&mut nodes, padding);
