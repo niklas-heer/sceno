@@ -138,7 +138,7 @@ pub fn analyze(d: &Diagram, findings: &[Issue]) -> (u8, Vec<Issue>) {
     rule_content_grid(&ctx, &mut out);
     rule_anchor_sides(&ctx, &mut out);
     let visibility = ctx.edge_visibility();
-    rule_edge_clarity(&ctx, &visibility, findings, &mut out);
+    rule_edge_clarity(&ctx, &visibility, &mut out);
     rule_icons(&ctx, &mut out);
 
     // Go dedupeFindings: first occurrence of code|message, then severity and
@@ -887,12 +887,7 @@ fn rule_anchor_sides(ctx: &Ctx, out: &mut Vec<Finding>) {
     }
 }
 
-fn rule_edge_clarity(
-    ctx: &Ctx,
-    visibility: &[(usize, f64)],
-    findings: &[Issue],
-    out: &mut Vec<Finding>,
-) {
+fn rule_edge_clarity(ctx: &Ctx, visibility: &[(usize, f64)], out: &mut Vec<Finding>) {
     for &(i, visible) in visibility {
         if visible >= MIN_EDGE_VISIBILITY {
             continue;
@@ -910,7 +905,7 @@ fn rule_edge_clarity(
         );
     }
     for e in &ctx.d.edges {
-        label_hits_node(ctx, e, findings, out);
+        label_hits_node(ctx, e, out);
     }
     for e in &ctx.d.edges {
         check_edge_arrow(ctx, e, out);
@@ -919,9 +914,8 @@ fn rule_edge_clarity(
     check_arrowhead_clusters(ctx, out);
 }
 
-/// Go `edgeLabelHitsNode`, skipped when the router already reported the
-/// same label against that node.
-fn label_hits_node(ctx: &Ctx, e: &Edge, findings: &[Issue], out: &mut Vec<Finding>) {
+/// A label on a shape is a separate finding from the routing clearance.
+fn label_hits_node(ctx: &Ctx, e: &Edge, out: &mut Vec<Finding>) {
     let label = e.label.trim();
     let Some(lb) = e.label_rect else { return };
     if label.is_empty() || simplify(&e.points).len() < 2 {
@@ -932,15 +926,6 @@ fn label_hits_node(ctx: &Ctx, e: &Edge, findings: &[Issue], out: &mut Vec<Findin
     }) else {
         return;
     };
-    let reported = findings.iter().any(|i| {
-        matches!(i.code.as_str(), "edge_label_overlap" | "edge_collision")
-            && i.nodes.contains(&e.from)
-            && i.nodes.contains(&e.to)
-            && (i.nodes.contains(&n.id) || i.message.contains(&format!("({})", n.id)))
-    });
-    if reported {
-        return;
-    }
     out.push(
         Finding::new(
             Severity::Warning,
@@ -1156,7 +1141,10 @@ fn check_arrowhead_clusters(ctx: &Ctx, out: &mut Vec<Finding>) {
             continue;
         }
         let tip = pts[pts.len() - 1];
-        let side = explicit_side(e, "toSide")
+        let side = e
+            .sides
+            .map(|s| s[1].as_str())
+            .or_else(|| explicit_side(e, "toSide"))
             .or_else(|| ctx.node(&e.to).map(|n| side_at(tip, n.rect)))
             .unwrap_or("");
         groups

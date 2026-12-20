@@ -36,8 +36,18 @@ const SEARCH_BUDGET: u64 = 40_000_000;
 /// Collision-driven reroute passes, as in the Go pipeline.
 const REROUTE_PASSES: usize = 8;
 const REROUTE_LANES: usize = 48;
-/// Bounds the total lane attempts of all reroute passes of one `route` call.
-const REROUTE_BUDGET: usize = 6_000;
+/// Bounds the lane candidates the reroute passes of one `route` call may
+/// compute, in units of candidate paths scored against one obstacle (or one
+/// candidate path when there are no obstacles). A lane is computed once per
+/// edge and then reused, so this caps work rather than attempts. The densest
+/// stress case compared with the uncapped Go engine (144 nodes, ~430
+/// connectors) needs ~192M units and about one second natively; larger inputs
+/// stop here and report `routing_budget_exhausted`.
+const REROUTE_BUDGET: u64 = 200_000_000;
+/// Candidate paths `route_with_lane` scores per lane, used to cost a lane.
+const LANE_CANDIDATES: u64 = 62;
+
+const CODE_ROUTING_BUDGET: &str = "routing_budget_exhausted";
 
 const EDGE_LABEL_PAD_X: f64 = 6.0;
 const EDGE_LABEL_PAD_Y: f64 = 2.0;
@@ -94,10 +104,32 @@ impl Side {
 
 /// Routes every edge of `d` and places its label. Returns routing findings:
 /// `edge_collision` for connectors that still cross a node (error) or another
-/// connector (warning), and label overlap warnings.
+/// connector (warning), label overlap warnings, and a
+/// `routing_budget_exhausted` warning when a work cap stopped the search
+/// before it was complete.
 pub fn route(d: &mut Diagram) -> Vec<Issue> {
+    route_with_limits(d, Limits::default())
+}
+
+/// Work caps of one `route` call. Tests lower them to exercise exhaustion.
+#[derive(Debug, Clone, Copy)]
+struct Limits {
+    search: u64,
+    reroute: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            search: SEARCH_BUDGET,
+            reroute: REROUTE_BUDGET,
+        }
+    }
+}
+
+fn route_with_limits(d: &mut Diagram, limits: Limits) -> Vec<Issue> {
     let (results, issues) = {
-        let mut router = Router::new(d);
+        let mut router = Router::new(d, limits);
         router.route_all();
         for _ in 0..REROUTE_PASSES {
             if router.reroute_colliding() == 0 {
@@ -105,6 +137,7 @@ pub fn route(d: &mut Diagram) -> Vec<Issue> {
             }
         }
         let mut issues = router.collision_issues();
+        issues.extend(router.budget_issue());
         let labels = router.place_labels(&mut issues);
         let results: Vec<_> = router
             .routed
@@ -139,6 +172,26 @@ struct Routed {
     points: Vec<Point>,
 }
 
+/// One reroute lane of one edge. Lanes depend only on the edge endpoints and
+/// the fixed node obstacles, so they are computed once and reused by later
+/// passes.
+#[derive(Debug, Clone)]
+struct Lane {
+    points: Vec<Point>,
+    hits_node: bool,
+    /// The route that crossed this lane when it was last checked, with that
+    /// route's change stamp. While the stamp is unchanged the lane still
+    /// conflicts and needs no new check.
+    blocker: Option<(usize, u64)>,
+}
+
+#[derive(Debug, Default)]
+struct LaneCache {
+    start: Point,
+    end: Point,
+    lanes: Vec<Lane>,
+}
+
 struct Router<'a> {
     d: &'a Diagram,
     nodes: &'a [Node],
@@ -146,11 +199,19 @@ struct Router<'a> {
     routed: Vec<Routed>,
     sketch: bool,
     budget: u64,
-    reroute_budget: usize,
+    /// Set when the fallback search stopped on `budget`.
+    search_capped: bool,
+    reroute_budget: u64,
+    lane_cache: Vec<LaneCache>,
+    /// Per route: the stamp of its last reroute (0 = never changed).
+    route_stamp: Vec<u64>,
+    stamp: u64,
+    /// Routes whose reroute stopped on `reroute_budget`.
+    reroute_capped: Vec<bool>,
 }
 
 impl<'a> Router<'a> {
-    fn new(d: &'a Diagram) -> Self {
+    fn new(d: &'a Diagram, limits: Limits) -> Self {
         let mut by_id = BTreeMap::new();
         for (i, n) in d.nodes.iter().enumerate() {
             // The Go index keeps the last node for a duplicate ID.
@@ -166,8 +227,13 @@ impl<'a> Router<'a> {
             by_id,
             routed: Vec::with_capacity(d.edges.len()),
             sketch,
-            budget: SEARCH_BUDGET,
-            reroute_budget: REROUTE_BUDGET,
+            budget: limits.search,
+            search_capped: false,
+            reroute_budget: limits.reroute,
+            lane_cache: Vec::new(),
+            route_stamp: Vec::new(),
+            stamp: 0,
+            reroute_capped: Vec::new(),
         }
     }
 
@@ -513,6 +579,7 @@ impl<'a> Router<'a> {
         bend_cost: f64,
     ) -> Option<Vec<Point>> {
         if self.budget == 0 {
+            self.search_capped = true;
             return None;
         }
         let blocked: Vec<Rect> = obstacles
@@ -569,6 +636,7 @@ impl<'a> Router<'a> {
         let mut best_cost = f64::INFINITY;
         while let Some(item) = pq.pop() {
             if self.budget == 0 {
+                self.search_capped = true;
                 return None;
             }
             self.budget -= 1;
@@ -663,9 +731,19 @@ impl<'a> Router<'a> {
 
     /// Reroutes edges that hit obstacles or other connectors over outer lanes.
     /// Returns the number of routes changed.
+    ///
+    /// Equivalent to Go `RerouteCollidingEdges`, which recomputes every lane
+    /// on every attempt: here a lane is computed once per edge and a lane that
+    /// failed is only rechecked after the route that blocked it has changed.
     fn reroute_colliding(&mut self) -> usize {
+        let n = self.routed.len();
+        if self.lane_cache.len() != n {
+            self.lane_cache.resize_with(n, LaneCache::default);
+            self.route_stamp.resize(n, 0);
+            self.reroute_capped.resize(n, false);
+        }
         let collisions = self.edge_collisions();
-        let mut seen = vec![false; self.routed.len()];
+        let mut seen = vec![false; n];
         let mut fixed = 0;
         for c in collisions {
             if seen[c.route] {
@@ -691,41 +769,134 @@ impl<'a> Router<'a> {
             start = p[0];
             end = p[p.len() - 1];
         }
-        let obstacles = self.obstacles(a, b);
-        let all: Vec<Rect> = self
-            .nodes
-            .iter()
-            .filter(|n| n.id != self.nodes[a].id && n.id != self.nodes[b].id)
-            .filter(|n| !is_container(&n.kind))
-            .map(|n| n.rect)
-            .collect();
-        for lane in 0..REROUTE_LANES {
-            // Crowded diagrams can retry hundreds of edges on every pass;
-            // the shared cap keeps them bounded and deterministic.
-            if self.reroute_budget == 0 {
-                return false;
+        {
+            let cache = &mut self.lane_cache[ri];
+            if cache.start != start || cache.end != end {
+                *cache = LaneCache {
+                    start,
+                    end,
+                    lanes: Vec::new(),
+                };
             }
-            self.reroute_budget -= 1;
-            let pts =
-                self.route_with_lane(start, end, &obstacles, gap, lane as f64 * gap * 0.5, fs, ts);
-            let pts = collapse_jogs(&pts, JOG_TOLERANCE);
-            if all
-                .iter()
-                .any(|r| path_hits_rect(&pts, *r, ROUTE_BORDER_CLEARANCE))
+        }
+        let mut obstacles: Option<Vec<Rect>> = None;
+        for lane in 0..REROUTE_LANES {
+            if lane == self.lane_cache[ri].lanes.len() {
+                let obstacles = obstacles.get_or_insert_with(|| self.obstacles(a, b));
+                // Crowded diagrams retry hundreds of edges; the shared work
+                // cap keeps them bounded and deterministic, and is reported.
+                let cost = LANE_CANDIDATES * (obstacles.len() as u64).max(1);
+                if self.reroute_budget < cost {
+                    self.reroute_budget = 0;
+                    self.reroute_capped[ri] = true;
+                    return false;
+                }
+                self.reroute_budget -= cost;
+                let pts = self.route_with_lane(
+                    start,
+                    end,
+                    obstacles,
+                    gap,
+                    lane as f64 * gap * 0.5,
+                    fs,
+                    ts,
+                );
+                let pts = collapse_jogs(&pts, JOG_TOLERANCE);
+                // Containers are not obstacles, so the obstacle list is the
+                // node set Go `pathHitsNodes` checks.
+                let hits_node = obstacles
+                    .iter()
+                    .any(|r| path_hits_rect(&pts, *r, ROUTE_BORDER_CLEARANCE));
+                self.lane_cache[ri].lanes.push(Lane {
+                    points: pts,
+                    hits_node,
+                    blocker: None,
+                });
+            }
+            let candidate = &self.lane_cache[ri].lanes[lane];
+            if candidate.hits_node {
+                continue;
+            }
+            if let Some((j, stamp)) = candidate.blocker
+                && self.route_stamp[j] == stamp
             {
                 continue;
             }
-            let conflicts = self
+            let pts = &candidate.points;
+            let blocker = self
                 .routed
                 .iter()
                 .enumerate()
-                .any(|(j, other)| j != ri && paths_cross(&pts, &other.points));
-            if !conflicts {
-                self.routed[ri].points = pts;
-                return true;
+                .find(|(j, other)| *j != ri && paths_cross(pts, &other.points))
+                .map(|(j, _)| j);
+            match blocker {
+                Some(j) => {
+                    self.lane_cache[ri].lanes[lane].blocker = Some((j, self.route_stamp[j]));
+                }
+                None => {
+                    self.routed[ri].points = pts.clone();
+                    self.stamp += 1;
+                    self.route_stamp[ri] = self.stamp;
+                    return true;
+                }
             }
         }
         false
+    }
+
+    /// A warning naming the connectors a work cap left unfinished, so a
+    /// capped result is never mistaken for the best route the engine knows.
+    fn budget_issue(&self) -> Option<Issue> {
+        let capped: Vec<&Routed> = self
+            .routed
+            .iter()
+            .zip(&self.reroute_capped)
+            .filter(|(_, c)| **c)
+            .map(|(re, _)| re)
+            .collect();
+        if capped.is_empty() && !self.search_capped {
+            return None;
+        }
+        let mut nodes: Vec<String> = Vec::new();
+        for re in &capped {
+            let e = &self.d.edges[re.edge];
+            for id in [&e.from, &e.to] {
+                if !nodes.contains(id) {
+                    nodes.push(id.clone());
+                }
+            }
+        }
+        let mut parts = Vec::new();
+        if !capped.is_empty() {
+            let keys: Vec<&str> = capped.iter().take(5).map(|re| re.key.as_str()).collect();
+            let more = capped.len().saturating_sub(keys.len());
+            parts.push(format!(
+                "{} connector{} not fully rerouted ({}{})",
+                capped.len(),
+                if capped.len() == 1 { " was" } else { "s were" },
+                keys.join(", "),
+                if more > 0 {
+                    format!(", +{more} more")
+                } else {
+                    String::new()
+                }
+            ));
+        }
+        if self.search_capped {
+            parts.push("the obstacle search stopped early".to_string());
+        }
+        Some(Issue {
+            code: CODE_ROUTING_BUDGET.to_string(),
+            message: format!(
+                "routing work limit reached: {}; reported connector crossings may be avoidable",
+                parts.join(" and ")
+            ),
+            fix: "Split the slide, remove connectors, or increase gap so fewer connectors compete for the same lanes.".into(),
+            line: capped.first().map_or(0, |re| self.d.edges[re.edge].line),
+            slide_index: 0,
+            nodes,
+            warning: true,
+        })
     }
 
     fn collision_issues(&self) -> Vec<Issue> {
@@ -831,43 +1002,36 @@ impl<'a> Router<'a> {
                     bounds = layout.rect;
                 }
             }
-            let mut blocked = layout.blocked.clone();
+            // The six-pixel margin guides placement. Two labels only collide
+            // when their visible rectangles actually intersect.
             for other in &reserved {
-                if label_rect_too_close(bounds, other.bounds, EDGE_LABEL_OBSTACLE_CLEARANCE)
-                    && !blocked.iter().any(|b| b.id == other.id)
-                {
-                    blocked.push(other.clone());
+                if label_rect_too_close(bounds, other.bounds, 0.) {
+                    let target = other.id.strip_prefix("label:").unwrap_or(&other.id);
+                    issues.push(Issue {
+                        code: CODE_EDGE_LABEL_OVERLAP.into(),
+                        message: format!("label {:?} on {} overlaps another edge label ({})",edge.label,re.key,target),
+                        fix: "Route one edge with different fromSide/toSide anchors, increase gap, or shorten/remove one label, then re-run advise.".into(),
+                        line:edge.line,
+                        nodes:vec![edge.from.clone(),edge.to.clone()],
+                        warning:true,
+                        ..Issue::default()
+                    });
                 }
             }
-            for b in &blocked {
+            for b in &layout.blocked {
                 let (code, what) = if b.chrome {
-                    (CODE_EDGE_LABEL_CHROME, "title chrome")
-                } else if b.id.starts_with("label:") {
-                    (CODE_EDGE_LABEL_OVERLAP, "another edge label")
+                    (CODE_EDGE_LABEL_CHROME, "chrome")
                 } else {
-                    (CODE_EDGE_LABEL_OVERLAP, "a node")
-                };
-                let target = b.id.strip_prefix("label:").unwrap_or(&b.id);
-                let mut nodes = vec![edge.from.clone(), edge.to.clone()];
-                if !b.chrome && !b.id.starts_with("label:") && b.id != "from" && b.id != "to" {
-                    nodes.push(b.id.clone());
-                }
-                let target = match b.id.as_str() {
-                    "from" => edge.from.as_str(),
-                    "to" => edge.to.as_str(),
-                    _ => target,
+                    (CODE_EDGE_COLLISION, "node")
                 };
                 issues.push(Issue {
-                    code: code.to_string(),
-                    message: format!(
-                        "label {:?} on {} overlaps {} ({})",
-                        edge.label, re.key, what, target
-                    ),
-                    fix: "Shorten the label, increase gap, or set fromSide/toSide so the connector gets a longer clear segment.".into(),
-                    line: edge.line,
-                    slide_index: 0,
-                    nodes,
-                    warning: true,
+                    code:code.into(),
+                    message:format!("edge label {:?} on {}→{} cannot keep {:.0}px clearance from {what} {:?}",edge.label.trim(),edge.from,edge.to,EDGE_LABEL_OBSTACLE_CLEARANCE,b.id),
+                    fix:"Increase gap, shorten the label, or move an endpoint so the pill has a clear path segment.".into(),
+                    line:edge.line,
+                    nodes:vec![edge.from.clone(),edge.to.clone(),b.id.clone()],
+                    warning:true,
+                    ..Issue::default()
                 });
             }
             reserved.push(LabelObstacle {
@@ -2053,6 +2217,9 @@ fn expanded_overlap_area(label: Rect, obstacle: Rect, clearance: f64) -> f64 {
 }
 
 #[cfg(test)]
+mod dense_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2289,7 +2456,7 @@ mod tests {
         assert!(
             issues
                 .iter()
-                .any(|i| i.code == CODE_EDGE_LABEL_OVERLAP && i.warning),
+                .any(|i| i.code == CODE_EDGE_COLLISION && i.warning),
             "{issues:?}"
         );
         assert!(d.edges[0].label_rect.is_some());
