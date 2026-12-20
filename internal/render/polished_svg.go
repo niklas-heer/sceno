@@ -12,6 +12,8 @@ import (
 type SVGOptions struct {
 	// DropShadow enables feDropShadow (unsupported by some rasterizers).
 	DropShadow bool
+	// OmitFonts is for hosts that already supply Inter, such as the local preview.
+	OmitFonts bool
 }
 
 // PolishedSVG renders export-ready SVG.
@@ -35,13 +37,17 @@ func PolishedSVGWithOptions(d model.Diagram, opt SVGOptions) string {
 
 // PolishedSVGSlide renders a 16:9 (or 4:3) slide with the diagram scaled to fit.
 func PolishedSVGSlide(d model.Diagram) string {
+	return PolishedSVGSlideWithOptions(d, SVGOptions{DropShadow: true})
+}
+
+// PolishedSVGSlideWithOptions renders the same frame for standalone and embedded slides.
+func PolishedSVGSlideWithOptions(d model.Diagram, opt SVGOptions) string {
 	useDiagramPalette(d)
 	aspect := d.SlideAspect
 	if aspect == "" {
 		aspect = Aspect16x9
 	}
 	frame := SlideFrameFrom(d, aspect)
-	opt := SVGOptions{DropShadow: true}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" width="%.0f" height="%.0f">`,
 		frame.Width, frame.Height, frame.Width, frame.Height)
@@ -51,7 +57,7 @@ func PolishedSVGSlide(d model.Diagram) string {
 		bg = "none"
 	}
 	fmt.Fprintf(&b, `<rect width="%.0f" height="%.0f" fill="%s" rx="%d"/>`, frame.Width, frame.Height, xmlEsc(bg), theme.RadiusSlide)
-	fmt.Fprintf(&b, `<g transform="translate(%.2f %.2f) scale(%.4f)">`, frame.OffsetX, frame.OffsetY, frame.Scale)
+	fmt.Fprintf(&b, `<g transform="translate(%.2f %.2f) scale(%.4f)" class="slide-content">`, frame.OffsetX, frame.OffsetY, frame.Scale)
 	vp := frame.Content
 	b.WriteString(polishedSVGContent(d, vp, opt))
 	b.WriteString(`</g></svg>`)
@@ -61,7 +67,9 @@ func PolishedSVGSlide(d model.Diagram) string {
 func polishedSVGDefs(d model.Diagram, opt SVGOptions) string {
 	var b strings.Builder
 	b.WriteString(`<defs>`)
-	b.WriteString(SVGFontDefs())
+	if !opt.OmitFonts {
+		b.WriteString(SVGFontDefs())
+	}
 	if opt.DropShadow {
 		b.WriteString(`<filter id="shadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="` + xmlEsc(paint.Shadow) + `" flood-opacity="0.06"/></filter>`)
 	}
@@ -91,8 +99,7 @@ func polishedSVGContent(d model.Diagram, vp Viewport, opt SVGOptions) string {
 		b.WriteString(polishedNodeSVG(n, opt.DropShadow))
 	}
 	for _, re := range d.Routed {
-		lctx := LabelContext(d, re.Edge)
-		b.WriteString(polishedPath(re.Points, re.Edge, lctx))
+		b.WriteString(polishedPath(re.Points, re.Edge, nil))
 	}
 	for _, n := range nodesAfterEdges(&d) {
 		b.WriteString(polishedNodeSVG(n, opt.DropShadow))

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/niklas-heer/sceno/internal/fonts"
 	"github.com/niklas-heer/sceno/internal/model"
 )
 
@@ -26,8 +27,12 @@ func TestSlidesHTMLPreservesCanonicalCodeScene(t *testing.T) {
 		{ID: "app", Kind: model.ShapeBox, Label: "Application", Rect: model.Rect{X: 40, Y: 100, W: 200, H: 90}},
 		{ID: "code", Kind: model.ShapeCode, Code: "return result", CodeLang: "go", Rect: model.Rect{X: 400, Y: 100, W: 200, H: 90}},
 	}, Routed: []model.RoutedEdge{{Edge: model.Edge{From: "app", To: "code"}, Points: [][]float64{{240, 145}, {400, 145}}}}}
-	html := SlidesHTML(model.Deck{Slides: []model.Diagram{d}})
-	if !strings.Contains(html, PolishedSVGSlide(d)) {
+	html := SlidesHTML(model.Deck{Slides: []model.Diagram{d, d}})
+	standalone := PolishedSVGSlide(d)
+	if !strings.Contains(standalone, fonts.SVGStyle()) || strings.Count(html, "@font-face") != 4 {
+		t.Fatal("embed the four Inter faces once per file")
+	}
+	if strings.Count(html, strings.Replace(standalone, fonts.SVGStyle(), "", 1)) != 2 {
 		t.Fatal("HTML slides changed the canonical scene, code node, or connector geometry")
 	}
 	if strings.Contains(html, `class="slide-code"`) || strings.Contains(html, `class="slide-hdr"`) {

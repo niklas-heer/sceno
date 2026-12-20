@@ -56,7 +56,7 @@ func SlidesHTML(deck model.Deck) string {
 		// Keep code, routes, and chrome in the same computed scene as every
 		// other export; separate HTML flow would invalidate describe geometry.
 		b.WriteString(`<div class="slide-inner">`)
-		b.WriteString(PolishedSVGSlide(d))
+		b.WriteString(PolishedSVGSlideWithOptions(d, SVGOptions{DropShadow: true, OmitFonts: true}))
 		b.WriteString(`</div>`)
 		b.WriteString(`</section>`)
 	}

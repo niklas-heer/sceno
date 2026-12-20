@@ -23,7 +23,7 @@ func RenderPNG(d model.Diagram, style RenderStyle, scale float64) ([]byte, error
 		scale = 2
 	}
 	if style == StylePolished {
-		svg := render.PolishedSVGWithOptions(d, render.SVGOptions{DropShadow: false})
+		svg := render.PolishedSVGWithOptions(d, render.SVGOptions{OmitFonts: true})
 		return RasterizeSVG(svg, scale)
 	}
 	return renderPNGVector(d, style, scale)
