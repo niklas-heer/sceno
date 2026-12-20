@@ -355,6 +355,28 @@ fn a_repair_that_creates_another_collision_is_rejected() {
         .filter(|i| i.code == COLLISION)
         .collect();
     assert_eq!(collisions.len(), 1, "{:?}", before.errors);
+    let proposed = review(&source, &before, 1, &collisions[0].nodes, x_repair).unwrap();
+    assert_ne!(proposed.source, source);
+    assert!(!proposed.reasons.is_empty());
+    assert!(collision_for(&proposed.report, ["b", "c"]).is_some());
     let err = apply(&source, 1, &collisions[0].nodes, x_repair).unwrap_err();
     assert!(err.contains("structural finding"), "{err}");
+}
+
+#[test]
+fn edits_kind_named_ids_keyed_ids_and_unicode_spaces() {
+    for declaration in [
+        r#"shape box box "B""#,
+        r#"shape note note "B""#,
+        r#"shape box "B" id=b"#,
+        "shape\u{00a0}box b \"B\"",
+    ] {
+        let source = format!(
+            "diagram layout=free {{\n shape box a \"A\" x=10 y=10\n {declaration} x=20 y=20 // keep\n}}"
+        );
+        let (nodes, repairs) = offered(&source, 1);
+        let result = apply(&source, 1, &nodes, &repairs[0]).unwrap();
+        assert!(result.contains(declaration) && result.contains("// keep"));
+        assert!(engine::evaluate(&result).ok);
+    }
 }

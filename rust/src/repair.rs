@@ -1,4 +1,4 @@
-//! Verified collision repairs for the opt-in Rust Studio prototype.
+//! Verified geometry repairs for the CLI preview and Studio.
 //!
 //! Mirrors Go `diag.CollisionRepairs` and `repair.Preview`: a collision offers
 //! the minimum single-axis move of its second node (`x`/`y` for fixed shapes,
@@ -117,7 +117,37 @@ pub fn apply(
     nodes: &[String],
     repair: &Repair,
 ) -> Result<String, String> {
-    let before = engine::evaluate(source);
+    let proposal = review(
+        source,
+        &engine::evaluate(source),
+        slide_index,
+        nodes,
+        repair,
+    )?;
+    if proposal.reasons.is_empty() {
+        Ok(proposal.source)
+    } else {
+        Err(proposal.reasons.join(" "))
+    }
+}
+
+/// A proposed edit and the findings it produced, including rejected moves.
+/// A nonempty reasons list rules out applying the change.
+pub struct Review {
+    pub source: String,
+    pub report: Report,
+    pub reasons: Vec<String>,
+}
+
+/// Review against the already evaluated source for this exact revision.
+/// The editor checks the revision again before writing the proposed source.
+pub fn review(
+    source: &str,
+    before: &Report,
+    slide_index: usize,
+    nodes: &[String],
+    repair: &Repair,
+) -> Result<Review, String> {
     if before.slides.is_empty() {
         return Err("The source does not parse; fix syntax errors before repairing.".into());
     }
@@ -125,7 +155,7 @@ pub fn apply(
         .checked_sub(1)
         .and_then(|i| before.slides.get(i))
         .ok_or_else(|| format!("Slide {slide_index} does not exist."))?;
-    let issue = all_issues(&before)
+    let issue = all_issues(before)
         .find(|i| i.code == COLLISION && i.slide_index == slide_index && i.nodes == nodes)
         .ok_or("The targeted collision is stale or does not belong to the requested slide.")?;
     let offered = candidates(slide, issue).iter().any(|c| {
@@ -158,22 +188,22 @@ pub fn apply(
     let updated = set_node_properties(source, target.line, &repair.target, &repair.properties)?;
     let after = engine::evaluate(&updated);
     same_scene(
-        &before,
+        before,
         &after,
         slide_index,
         &repair.target,
         &repair.properties,
     )?;
     let key = issue_key(issue);
+    let mut reasons = structural_regressions(before, &after);
     if all_issues(&after).any(|i| issue_key(i) == key) {
-        return Err("The targeted collision remains after the edit.".into());
+        reasons.insert(0, "The targeted collision remains after the edit.".into());
     }
-    let reasons = structural_regressions(&before, &after);
-    if reasons.is_empty() {
-        Ok(updated)
-    } else {
-        Err(reasons.join(" "))
-    }
+    Ok(Review {
+        source: updated,
+        report: after,
+        reasons,
+    })
 }
 
 fn node<'a>(d: &'a Diagram, id: &str) -> Option<&'a Node> {
@@ -502,6 +532,7 @@ fn quoted_end(bytes: &[u8], start: usize) -> Result<usize, String> {
 /// Splits comment-free code like the parser's lexer, keeping byte spans.
 fn raw_tokens(code: &str) -> Result<Vec<RawTok>, String> {
     let bytes = code.as_bytes();
+    let next = |i| code[i..].chars().next().expect("within statement");
     let arrow = |i: usize| bytes.get(i) == Some(&b'-') && bytes.get(i + 1) == Some(&b'>');
     let tok = |kind, start: usize, end, value, key: &str| RawTok {
         kind,
@@ -513,8 +544,8 @@ fn raw_tokens(code: &str) -> Result<Vec<RawTok>, String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i].is_ascii_whitespace() {
-            i += 1;
+        if next(i).is_whitespace() {
+            i += next(i).len_utf8();
         } else if arrow(i) {
             out.push(tok(TokKind::Arrow, i, i + 2, i + 2, ""));
             i += 2;
@@ -525,25 +556,25 @@ fn raw_tokens(code: &str) -> Result<Vec<RawTok>, String> {
         } else {
             let start = i;
             while i < bytes.len()
-                && !bytes[i].is_ascii_whitespace()
+                && !next(i).is_whitespace()
                 && bytes[i] != b'='
                 && bytes[i] != b'"'
                 && !arrow(i)
             {
-                i += 1;
+                i += next(i).len_utf8();
             }
             if bytes.get(i) != Some(&b'=') {
                 out.push(tok(TokKind::Word, start, i, i, ""));
                 continue;
             }
             let key = &code[start..i];
-            i += 1;
+            i += next(i).len_utf8();
             let value = i;
             if bytes.get(i) == Some(&b'"') {
                 i = quoted_end(bytes, i)?;
             } else {
-                while i < bytes.len() && !bytes[i].is_ascii_whitespace() && !arrow(i) {
-                    i += 1;
+                while i < bytes.len() && !next(i).is_whitespace() && !arrow(i) {
+                    i += next(i).len_utf8();
                 }
             }
             out.push(tok(TokKind::Prop, start, i, value, key));
@@ -571,23 +602,30 @@ fn set_node_properties(
     let code = &body[..comment_start(body)];
     let tokens = raw_tokens(code)?;
     let statement = matches!(tokens.first(), Some(t) if t.kind == TokKind::Word && matches!(t.text.as_str(), "shape" | "node" | "code"));
-    let id_at = (1..=2).find(|&i| {
-        tokens
-            .get(i)
-            .is_some_and(|t| t.kind == TokKind::Word && t.text == target)
-    });
-    let Some(id_at) = id_at.filter(|_| statement) else {
+    // The parser has already resolved the target and apply() checked this
+    // line contains exactly one shape. Follow the same optional kind/id order.
+    let mut at = 1;
+    if tokens.get(at).is_some_and(|t| {
+        t.kind == TokKind::Word
+            && crate::parser::ALL_SHAPES.contains(&t.text.to_ascii_lowercase().as_str())
+    }) {
+        at += 1;
+    }
+    let positional = tokens
+        .get(at)
+        .is_some_and(|t| t.kind == TokKind::Word && t.text == target);
+    at += usize::from(positional);
+    if tokens.get(at).is_some_and(|t| t.kind == TokKind::Str) {
+        at += 1;
+    }
+    let props = tokens.get(at..).unwrap_or_default();
+    let keyed = props.iter().any(|t| t.key == "id");
+    if !statement || (!positional && !keyed) {
         return Err(format!(
             "Line {line} is not a single shape statement for {target:?}."
         ));
-    };
-    // Kind word, id, an optional label and properties only: anything else
-    // would be a second statement or syntax the editor cannot reason about.
-    let rest = &tokens[id_at + 1..];
-    let label = usize::from(rest.first().is_some_and(|t| t.kind == TokKind::Str));
-    if (id_at == 2 && tokens[1].kind != TokKind::Word)
-        || rest[label..].iter().any(|t| t.kind != TokKind::Prop)
-    {
+    }
+    if props.iter().any(|t| t.kind != TokKind::Prop) {
         return Err(format!(
             "Line {line} holds more than one plain shape statement for {target:?}."
         ));
