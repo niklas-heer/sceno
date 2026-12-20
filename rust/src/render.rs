@@ -10,6 +10,9 @@ mod color;
 mod geom;
 mod highlight;
 mod icons;
+mod sketch;
+
+pub use sketch::sketch_svg;
 
 use crate::layout::{ContentLayout, content_layout};
 use crate::layout::{Weight, text_advance, text_width, text_width_weight};
@@ -560,6 +563,10 @@ fn node_label(b: &mut String, n: &Node, cl: &ContentLayout, paint: &Palette) {
             text_el(b, line, tx, y, fs, &paint.fg_primary, "500");
         }
     }
+    node_subtitle(b, n, cl, &paint.fg_muted);
+}
+
+fn node_subtitle(b: &mut String, n: &Node, cl: &ContentLayout, color: &str) {
     if cl.has_subtitle {
         let size = cl.subtitle_size;
         let sx = if cl.inline_icon {
@@ -575,7 +582,7 @@ fn node_label(b: &mut String, n: &Node, cl: &ContentLayout, paint: &Palette) {
             sx,
             n.rect.y + cl.subtitle_y,
             size,
-            &paint.fg_muted,
+            color,
             "",
         );
     }

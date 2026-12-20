@@ -148,3 +148,53 @@ pub enum Side {
     Bottom,
     Left,
 }
+
+/// Shared rim radius for cylinder geometry and rendering.
+pub fn cylinder_rim_ry(w: f64, h: f64) -> f64 {
+    (w * 0.10).min(h * 0.15).min(12.0)
+}
+
+/// Line geometry of the UML actor stick figure.
+#[derive(Debug, Clone, Copy)]
+pub struct ActorGeometry {
+    pub center_x: f64,
+    pub head_y: f64,
+    pub head_radius: f64,
+    pub shoulder_y: f64,
+    pub arm_y: f64,
+    pub hip_y: f64,
+    pub foot_y: f64,
+    pub arm_left: f64,
+    pub arm_right: f64,
+    pub leg_left: f64,
+    pub leg_right: f64,
+}
+
+/// Computes the stick figure, optionally reserving a lower label band.
+pub fn actor_figure(r: Rect, reserve_label: bool) -> ActorGeometry {
+    let figure_bottom = if reserve_label {
+        r.y + r.h * 0.58
+    } else {
+        r.bottom() - 6.0
+    };
+    let figure_h = (figure_bottom - r.y).max(20.0);
+    let head_r = (r.w * 0.16).min(figure_h * 0.14).max(4.0);
+    let cx = r.cx();
+    let head_y = r.y + head_r + 4.0;
+    let shoulder_y = (figure_bottom - 8.0).min(head_y + head_r + 3.0);
+    let arm = (r.w * 0.32).min(figure_h * 0.31);
+    let leg = (r.w * 0.22).min(figure_h * 0.2);
+    ActorGeometry {
+        center_x: cx,
+        head_y,
+        head_radius: head_r,
+        shoulder_y,
+        arm_y: shoulder_y + 3.0,
+        hip_y: (shoulder_y + figure_bottom) / 2.0,
+        foot_y: figure_bottom,
+        arm_left: cx - arm,
+        arm_right: cx + arm,
+        leg_left: cx - leg,
+        leg_right: cx + leg,
+    }
+}

@@ -2,7 +2,7 @@
 //! `internal/measure` and the writable-region parts of `internal/geom`).
 use super::fonts::{Weight, text_width_weight};
 use super::{IconPos, LNode};
-use crate::model::Rect;
+use crate::model::{Node, Rect, actor_figure, cylinder_rim_ry};
 
 pub const PAD_X: f64 = 28.0;
 pub const PAD_Y: f64 = 20.0;
@@ -50,23 +50,57 @@ fn rect_of(x: f64, y: f64, w: f64, h: f64) -> Rect {
 // ---------------------------------------------------------------------------
 // Silhouette (geom/silhouette.go)
 
-struct Actor {
-    foot_y: f64,
-}
-
-fn actor_figure(r: Rect, reserve_label: bool) -> Actor {
-    let figure_bottom = if reserve_label {
-        r.y + r.h * 0.58
-    } else {
-        r.bottom() - 6.0
-    };
-    Actor {
-        foot_y: figure_bottom,
+impl Node {
+    /// The same silhouette used for fitting text, sampled in canvas coordinates.
+    pub fn outline(&self) -> Vec<[f64; 2]> {
+        shape_outline(&normalize_shape(&self.kind), self.has_icon(), self.rect)
+            .into_iter()
+            .map(|p| [p.x, p.y])
+            .collect()
     }
-}
 
-fn cylinder_rim_ry(w: f64, h: f64) -> f64 {
-    (w * 0.10).min(h * 0.15).min(12.0)
+    fn has_icon(&self) -> bool {
+        self.props.get("icon").is_some_and(|s| !s.is_empty())
+    }
+
+    /// Disjoint strokes and seams inside the shape, as [x1, y1, x2, y2].
+    pub fn internal_lines(&self) -> Vec<[f64; 4]> {
+        let r = self.rect;
+        let mut lines = Vec::new();
+        let ring = match normalize_shape(&self.kind).as_str() {
+            "actor" if !self.has_icon() => {
+                let g = actor_figure(r, !self.label.is_empty() || !self.subtitle.is_empty());
+                lines.extend([
+                    [g.center_x, g.shoulder_y, g.center_x, g.hip_y],
+                    [g.arm_left, g.arm_y, g.arm_right, g.arm_y],
+                    [g.center_x, g.hip_y, g.leg_left, g.foot_y],
+                    [g.center_x, g.hip_y, g.leg_right, g.foot_y],
+                ]);
+                ellipse_outline(g.center_x, g.head_y, g.head_radius, g.head_radius, 24)
+            }
+            "cylinder" => {
+                let ry = cylinder_rim_ry(r.w, r.h);
+                ellipse_outline(r.cx(), r.y + ry, r.w / 2., ry, 32)
+            }
+            "document" => {
+                let fold = (r.w * 0.22).min(22.);
+                let (x, y) = (r.right() - fold, r.y + fold);
+                return vec![[x, r.y, x, y], [x, y, r.right(), y]];
+            }
+            "note" => {
+                let fold = (r.w.min(r.h) * 0.28).min(18.);
+                return vec![[r.right() - fold, r.bottom(), r.right(), r.bottom() - fold]];
+            }
+            "infobox" => return vec![[r.x + 4., r.y, r.x + 4., r.bottom()]],
+            _ => return lines,
+        };
+        lines.extend(
+            ring.iter()
+                .zip(ring.iter().cycle().skip(1))
+                .map(|(a, b)| [a.x, a.y, b.x, b.y]),
+        );
+        lines
+    }
 }
 
 fn shape_outline(kind: &str, has_icon: bool, r: Rect) -> Vec<Pt> {
