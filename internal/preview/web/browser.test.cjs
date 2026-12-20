@@ -117,6 +117,21 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   assert.ok(await page.isDisabled("#save-source"));
   await page.click("#reload-source");
   assert.equal(await editor.inputValue(), original);
+  // Pause one save response while the user continues editing mid-line.
+  const pending = Promise.withResolvers();
+  await page.route("**/api/source", route => pending.resolve(route), { times: 1 });
+  const submitted = original.replace("Developers", "Engineers");
+  await editor.fill(submitted);
+  await editor.press("Control+s");
+  const route = await pending.promise;
+  await editor.evaluate(el => el.setSelectionRange(12, 12));
+  await page.keyboard.insertText("x");
+  await route.continue();
+  await page.waitForSelector("#save-source:enabled");
+  assert.equal(await editor.inputValue(), submitted.slice(0, 12) + "x" + submitted.slice(12));
+  assert.equal(await editor.evaluate(el => el.selectionStart), 13);
+  assert.equal(await fs.readFile(file, "utf8"), submitted);
+  assert.ok(await page.isHidden("#source-conflict"));
   await page.setViewportSize({ width: 360, height: 740 });
   await page.click("#theme-toggle");
   for (const tab of ["#source-tab", "#insights-tab"]) {

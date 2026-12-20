@@ -459,9 +459,15 @@
   }
   function updateCursor() {
     const editor = $("source-editor");
-    const prefix = editor.value.slice(0, editor.selectionStart);
-    const line = prefix.split("\n").length;
-    $("cursor-position").textContent = `Line ${line}, column ${prefix.length - prefix.lastIndexOf("\n")}`;
+    const text = editor.value, caret = editor.selectionStart;
+    let line = 1, start = 0;
+    while (start < caret) {
+      const end = text.indexOf("\n", start);
+      if (end === -1 || end >= caret) break;
+      start = end + 1;
+      line++;
+    }
+    $("cursor-position").textContent = `Line ${line}, column ${caret - start + 1}`;
   }
   function focusSource(line) {
     const editor = $("source-editor");
@@ -480,11 +486,11 @@
     const source = $("source-editor").value;
     try {
       const state = await request("/api/source", { revision: ui.sourceRevision, source });
-      // Preserve any newer typing that happened while the request was pending.
-      const newerDraft = $("source-editor").value;
-      ui.draftDirty = false;
+      // Adopt the saved baseline without rewriting newer typing or moving the caret.
+      ui.baseline = state.source;
+      ui.sourceRevision = state.revision;
+      ui.draftDirty = $("source-editor").value !== source;
       receive(state);
-      if (newerDraft !== source) { $("source-editor").value = newerDraft; ui.draftDirty = newerDraft !== ui.baseline; }
       $("source-feedback").textContent = ui.draftDirty ? "Saved the submitted edit. Your latest changes are still unsaved." : state.valid ? "Saved. Your preview is up to date." : "Saved. Review the source findings to restore the preview.";
     } catch (error) {
       $("source-feedback").classList.add("error"); $("source-feedback").textContent = error.message;
