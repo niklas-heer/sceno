@@ -20,7 +20,7 @@ func validatePlacements(nodes []model.NodeSpec, byID map[string]model.NodeSpec, 
 	}
 	parents := make(map[string]bool)
 	for _, n := range nodes {
-		if n.Parent != "" {
+		if n.Parent != "" && model.IsContainer(byID[n.Parent].Kind) {
 			parents[n.Parent] = true
 		}
 	}

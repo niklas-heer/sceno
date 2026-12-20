@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/niklas-heer/sceno/internal/diag"
 	"github.com/niklas-heer/sceno/internal/model"
 )
 
@@ -41,7 +42,7 @@ func parseKDL(src string) (model.Spec, error) {
 		if b.isSlide {
 			sl := model.SlideSpec{Title: b.slideTitle}
 			if err := applyKDLBlockSlide(&sl, b.lines); err != nil {
-				return err
+				return diag.OnSlide(err, diag.CodeParse, len(s.Slides)+1)
 			}
 			s.Slides = append(s.Slides, sl)
 			return nil
@@ -342,7 +343,9 @@ func unexpectedShapeToken(ns model.NodeSpec, rawKind string, tok kdlTok) error {
 // aliased property (layer then at, kind then shape) resolves like KDL: the
 // last one wins.
 func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
-	var positionKey string
+	placementError := func(message, fix string) error {
+		return &diag.IssueError{Issue: diag.Issue{Code: diag.CodeParse, Nodes: []string{ns.ID}, Message: message, Fix: fix}}
+	}
 	for _, v := range props {
 		k := v.key
 		switch k {
@@ -371,28 +374,25 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 			ns.Parent = v.str
 		case "rightOf", "leftOf", "above", "below", "near":
 			if strings.TrimSpace(v.str) == "" {
-				return fmt.Errorf("%s needs a shape id on the same slide", k)
+				return placementError(k+" needs a shape ID on the same slide", "Name a grid shape on this slide or remove "+k+".")
 			}
 			if ns.Relative != nil && ns.Relative.Direction != k {
-				return fmt.Errorf("choose one placement direction, got %s and %s", ns.Relative.Direction, k)
+				return placementError(fmt.Sprintf("choose one placement direction, got %s and %s", ns.Relative.Direction, k), "Keep only one relative placement property on this shape.")
 			}
 			ns.Relative = &model.RelativePlacement{Direction: k, Target: v.str}
 		case "layer", "col", "column":
-			positionKey = k
 			n, err := propGrid(v)
 			if err != nil {
 				return err
 			}
 			ns.Layer = n
 		case "row":
-			positionKey = k
 			n, err := propGrid(v)
 			if err != nil {
 				return err
 			}
 			ns.Row = n
 		case "at":
-			positionKey = k
 			// at=layer,row — explicit grid slot (layer 0 is valid)
 			layer, row, hasRow, err := parseGridSlot(v)
 			if err != nil {
@@ -416,10 +416,8 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 			case "fontSize":
 				ns.FontSize = n
 			case "x":
-				positionKey = k
 				ns.X = &n
 			case "y":
-				positionKey = k
 				ns.Y = &n
 			case "dx":
 				ns.DX = n
@@ -440,8 +438,21 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 			return fmt.Errorf("unknown shape property %q. See sceno docs spec for supported properties", k)
 		}
 	}
-	if ns.Relative != nil && positionKey != "" {
-		return fmt.Errorf("choose either %s=%s or %s coordinates for this shape", ns.Relative.Direction, ns.Relative.Target, positionKey)
+	if ns.Relative != nil {
+		var positionKeys []string
+		for _, v := range props {
+			switch v.key {
+			case "x", "y", "at", "layer", "col", "column", "row":
+				positionKeys = append(positionKeys, v.key)
+			}
+		}
+		if len(positionKeys) == 0 {
+			return nil
+		}
+		relation := ns.Relative.Direction + "=" + ns.Relative.Target
+		keys := strings.Join(positionKeys, ", ")
+		return placementError("choose either "+relation+" or coordinates ("+keys+")",
+			"Remove the coordinate properties ("+keys+") to keep "+relation+", or remove the relation.")
 	}
 	return nil
 }

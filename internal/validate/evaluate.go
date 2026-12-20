@@ -29,19 +29,20 @@ func evaluateLoaded(s model.Spec, err error, input string, opt Options) (pipelin
 	report := diag.Report{Input: input, OK: true}
 	if err != nil {
 		report.OK = false
-		fix := "Fix KDL syntax: braces, quotes, shape/edge lines. Run `sceno docs guide --json` for examples."
+		issue := diag.FromError(err, diag.CodeParse)
 		var invalidColor *spec.ColorError
 		if errors.As(err, &invalidColor) {
-			fix = "Replace the value with a color literal such as \"#7c3aed\"; accepted: " + theme.ColorSyntax + "."
+			issue.Fix = "Replace the value with a color literal such as \"#7c3aed\"; accepted: " + theme.ColorSyntax + "."
 		}
-		report.Errors = append(report.Errors, diag.Issue{
-			Code:    diag.CodeParse,
-			Message: err.Error(),
-			Fix:     fix,
-			Example: `diagram title="Test" layout=auto gap=32 {
+		if issue.Fix == "" {
+			issue.Fix = "Fix KDL syntax: braces, quotes, shape/edge lines. Run `sceno docs guide --json` for examples."
+		}
+		if issue.Example == "" {
+			issue.Example = `diagram title="Test" layout=auto gap=32 {
   shape box a "A" at=0,0
-}`,
-		})
+}`
+		}
+		report.Errors = append(report.Errors, issue)
 		finishReport(&report)
 		return pipeline.Result{}, report, err
 	}
@@ -60,11 +61,7 @@ func evaluateLoaded(s model.Spec, err error, input string, opt Options) (pipelin
 	result, err := pipeline.BuildAndEvaluate(s, popt)
 	if err != nil {
 		report.OK = false
-		report.Errors = append(report.Errors, diag.Issue{
-			Code:    diag.CodeLayout,
-			Message: err.Error(),
-			Fix:     "Use layout=auto with layer/row/at, or layout=free with x= and y= on every shape.",
-		})
+		report.Errors = append(report.Errors, diag.FromError(err, diag.CodeLayout))
 		finishReport(&report)
 		return result, report, err
 	}

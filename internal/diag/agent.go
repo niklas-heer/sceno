@@ -72,8 +72,8 @@ edge api -> db fromSide=right toSide=left`,
 		Example: `shape box api "API" icon=api`,
 	},
 	CodeLayout: {
-		Meaning: "Layout pipeline failed (often layout=free without coordinates).",
-		Fix:     "Use layout=auto with layer/row/at, or provide x and y for every node.",
+		Meaning: "Sceno could not place a shape. Check for cycles, fixed anchors or a full grid.",
+		Fix:     "Start each relative chain with a grid shape on the same slide. Leave room within rows and columns 0 to 10000. In free layout, give each shape x and y.",
 	},
 	CodeSuggestCompact: {
 		Meaning: "Layout is valid but sparse — optional improvement.",

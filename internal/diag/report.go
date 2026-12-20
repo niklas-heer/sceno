@@ -2,6 +2,7 @@ package diag
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -56,6 +57,30 @@ type Issue struct {
 	Line       int            `json:"line,omitempty"`
 	Geometry   *Geometry      `json:"geometry,omitempty"`
 	Repairs    []RepairOption `json:"repairs,omitempty"`
+}
+
+// IssueError carries a specific repair through the parser or layout pipeline.
+type IssueError struct{ Issue }
+
+func (e *IssueError) Error() string { return e.Message }
+
+// FromError preserves any context added by callers, such as a shape ID.
+func FromError(err error, fallback Code) Issue {
+	issue := Issue{Code: fallback}
+	var detail *IssueError
+	if errors.As(err, &detail) {
+		issue = detail.Issue
+	}
+	issue.Message = err.Error()
+	return issue
+}
+
+// OnSlide adds the 1-based position of the slide that failed to build.
+func OnSlide(err error, code Code, index int) error {
+	issue := FromError(err, code)
+	issue.SlideIndex = index
+	issue.Message = fmt.Sprintf("slide %d: %s", index, issue.Message)
+	return &IssueError{issue}
 }
 
 // Geometry makes a visual problem inspectable without opening an image.

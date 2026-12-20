@@ -159,3 +159,96 @@ func TestRelativePlacementLeavesRoomForConnectorLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestRelativeChainBeforeAutomaticBranches(t *testing.T) {
+	for _, order := range []string{
+		"shape box a1\nshape box a2 rightOf=a1\nshape box a3 rightOf=a2\nshape box b1\nshape box b2 rightOf=b1",
+		"shape box b1\nshape box b2 rightOf=b1\nshape box a3 rightOf=a2\nshape box a2 rightOf=a1\nshape box a1",
+	} {
+		src := "diagram gap=40 {\n" + order + "\nedge a1 -> a2\nedge a2 -> a3\nedge a2 -> b1\nedge b1 -> b2\n}"
+		slide := evaluateRelative(t, src)[0]
+		want := map[string][2]int{"a1": {0, 0}, "a2": {1, 0}, "a3": {2, 0}, "b1": {2, 1}, "b2": {3, 1}}
+		for _, n := range slide.Nodes {
+			if got := [2]int{n.Column, n.Row}; got != want[n.ID] {
+				t.Errorf("%s at %v, want %v", n.ID, got, want[n.ID])
+			}
+		}
+	}
+}
+
+func TestFeedbackEdgeDoesNotOffsetRelativeGrid(t *testing.T) {
+	const src = `diagram gap=40 {
+  shape box api
+  shape box queue rightOf=api
+  shape box worker rightOf=queue
+  edge worker -> api
+}`
+	slide := evaluateRelative(t, src)[0]
+	for i, n := range slide.Nodes {
+		if n.Column != i || n.Layer != i {
+			t.Errorf("%s column %d, layer %d, want %d", n.ID, n.Column, n.Layer, i)
+		}
+	}
+}
+
+func TestRelativeCalloutsShareRowCenters(t *testing.T) {
+	for _, body := range []string{
+		"shape tip tip1\nshape box west leftOf=tip1 h=140\nshape box south below=west",
+		"shape tip tip1\nshape box tall rightOf=tip1 h=140\nshape box south below=tall",
+		"shape tip tip1 below=top\nshape box tall rightOf=tip1 h=140\nshape box top",
+		"shape tip tip1 at=0,1\nshape box tall at=1,1 h=140\nshape box top at=0,0",
+	} {
+		nodes := evaluateRelative(t, "diagram gap=40 {\n"+body+"\n}")[0].Nodes
+		if nodes[0].Rect.CY() != nodes[1].Rect.CY() {
+			t.Errorf("callout and sibling centers differ: %v vs %v\n%s", nodes[0].Rect.CY(), nodes[1].Rect.CY(), body)
+		}
+	}
+}
+
+func TestGridLimitErrorsIdentifySlideAndPlacement(t *testing.T) {
+	for _, tc := range []struct{ body, message, fix string }{
+		{"shape box a at=10000,0\nshape box b rightOf=a", "rightOf=a", "anchor"},
+		{"shape box a at=0,10000\nshape box b at=0,10000\nshape box c rightOf=a", "row", "free row"},
+	} {
+		src := "diagram {\nslide \"One\" {\nshape box ok\n}\nslide \"Two\" {\n" + tc.body + "\n}\n}"
+		_, report, err := EvaluateSource([]byte(src), "limit.kdl", Options{})
+		if err == nil || len(report.Errors) != 1 {
+			t.Fatalf("want one error, got %+v", report.Errors)
+		}
+		issue := report.Errors[0]
+		if issue.SlideIndex != 2 || issue.Code != "layout_error" || !strings.HasPrefix(issue.Message, "slide 2:") ||
+			!strings.Contains(issue.Message, tc.message) || !strings.Contains(issue.Fix, tc.fix) ||
+			len(issue.Nodes) == 0 || issue.Nodes[0] != "b" {
+			t.Errorf("unhelpful issue: %+v", issue)
+		}
+	}
+}
+
+func TestPlacementParseErrorShowsBothCoordinates(t *testing.T) {
+	const src = `diagram {
+  slide "One" {
+    shape box ok
+  }
+  slide "Two" {
+    shape box a
+    shape box b rightOf=a x=100 y=100
+  }
+}`
+	_, report, err := EvaluateSource([]byte(src), "conflict.kdl", Options{})
+	if err == nil || len(report.Errors) != 1 {
+		t.Fatalf("want one parse error, got %+v", report.Errors)
+	}
+	issue := report.Errors[0]
+	if issue.SlideIndex != 2 || issue.Code != "parse_error" || !strings.Contains(issue.Message, "x, y") ||
+		!strings.Contains(issue.Fix, "rightOf=a") || !strings.Contains(issue.Fix, "x, y") {
+		t.Errorf("missing position context: %+v", issue)
+	}
+}
+
+func TestNonContainerAnchorDoesNotAddAPlacementError(t *testing.T) {
+	const src = "shape box plain\nshape box child parent=plain\nshape box peer leftOf=plain"
+	_, report, err := EvaluateSource([]byte(src), "parent.kdl", Options{})
+	if err == nil || len(report.Errors) != 1 || !strings.Contains(report.Errors[0].Message, "not a lane") {
+		t.Fatalf("want only the invalid parent error, got %+v", report.Errors)
+	}
+}

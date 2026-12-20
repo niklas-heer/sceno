@@ -101,7 +101,7 @@ type Node struct {
 	Layer        int
 	Row          int
 	Column       int
-	AtSet        bool               // explicit at=col,row (layer 0 is valid)
+	AtSet        bool               // numbered slot or resolved relative chain (column zero is valid)
 	Relative     *RelativePlacement `json:"-"`
 	Fixed        bool
 	DX           float64 // explicit post-layout horizontal nudge

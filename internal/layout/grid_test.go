@@ -115,3 +115,19 @@ func TestRelativeGridRespectsCoordinateLimit(t *testing.T) {
 		t.Fatalf("near should choose the free row below, got %+v, %v", d.Nodes[1], err)
 	}
 }
+
+func TestNearUsesAllFourSlotsBeforeExpanding(t *testing.T) {
+	d := model.Diagram{Nodes: []model.Node{{ID: "hub"}}}
+	for _, id := range []string{"a", "b", "c", "d", "e"} {
+		d.Nodes = append(d.Nodes, model.Node{ID: id, Relative: &model.RelativePlacement{Direction: "near", Target: "hub"}})
+	}
+	if err := Grid(&d, 32); err != nil {
+		t.Fatal(err)
+	}
+	want := []gridSlot{{1, 1}, {2, 1}, {1, 2}, {0, 1}, {1, 0}, {3, 1}}
+	for i, n := range d.Nodes {
+		if got := (gridSlot{n.Column, n.Row}); got != want[i] {
+			t.Errorf("%s at %v, want %v", n.ID, got, want[i])
+		}
+	}
+}

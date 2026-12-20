@@ -1,6 +1,9 @@
 package pipeline
 
-import "github.com/niklas-heer/sceno/internal/model"
+import (
+	"github.com/niklas-heer/sceno/internal/diag"
+	"github.com/niklas-heer/sceno/internal/model"
+)
 
 // BuildDeck lays out a multi-slide spec or a single-slide diagram.
 func BuildDeck(s model.Spec, opt Options) (model.Deck, []model.Collision, error) {
@@ -47,7 +50,7 @@ func BuildDeck(s model.Spec, opt Options) (model.Deck, []model.Collision, error)
 		}
 		d, colls, err := BuildFromSpec(sub, opt)
 		if err != nil {
-			return deck, allColls, err
+			return deck, allColls, diag.OnSlide(err, diag.CodeLayout, si+1)
 		}
 		d.Title = pickTitle(sl.Title, d.Title)
 		d.SlideAspect = s.SlideAspect

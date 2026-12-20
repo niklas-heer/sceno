@@ -108,8 +108,8 @@ func gridPlaced(n *model.Node) bool {
 	}
 	switch model.NormalizeShape(n.Kind) {
 	case model.ShapeCallout, model.ShapeNote, model.ShapeTextbox, model.ShapeInfobox:
-		// Snap callouts only when explicitly placed on the grid (at= / layer=).
-		return n.Layer > 0
+		// Column zero is a valid explicit or relative grid position.
+		return n.AtSet || n.Layer > 0
 	}
 	return true
 }
