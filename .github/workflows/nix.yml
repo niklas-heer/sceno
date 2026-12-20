@@ -1,15 +1,17 @@
 name: Nix
 
-# Builds the flake when its inputs change, so a stale vendorHash or a Go
-# version newer than the locked nixpkgs fails here instead of for Nix users.
+# Builds the flake when its inputs change, so a stale Cargo.lock, a Rust
+# release newer than the locked nixpkgs or a missing embedded file fails here
+# instead of for Nix users. The crate embeds files from internal/ and website/.
 on:
   pull_request:
     paths:
       - "flake.nix"
       - "flake.lock"
       - "nix/**"
-      - "go.mod"
-      - "go.sum"
+      - "rust/**"
+      - "internal/**"
+      - "website/public/fonts/**"
       - ".github/workflows/nix.yml"
   push:
     branches: [main]
@@ -17,8 +19,9 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "nix/**"
-      - "go.mod"
-      - "go.sum"
+      - "rust/**"
+      - "internal/**"
+      - "website/public/fonts/**"
       - ".github/workflows/nix.yml"
   workflow_dispatch:
 
@@ -27,9 +30,13 @@ permissions:
 
 jobs:
   build:
-    name: Build flake
-    runs-on: ubuntu-latest
+    name: Build flake (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,3 +44,8 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - name: Build and version-check the package
         run: nix build --print-build-logs .#default
+      - name: Run the built binary
+        run: |
+          ./result/bin/sceno version
+          ./result/bin/sceno validate -i examples/relative-placement.kdl --json > validate.json
+          grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' validate.json
