@@ -182,3 +182,20 @@ func TestPDFDeckEmbedsEachFontOnce(t *testing.T) {
 		t.Fatalf("one page embeds %d fonts, three pages embed %d", one, three)
 	}
 }
+
+func TestPDFDetailsHaveIndependentPaint(t *testing.T) {
+	d := buildPDFParityDiagram(t, `diagram {
+  shape info note "Read me" fill=none stroke=none accent="rgba(255,0,0,0.25)" at=0,0
+  shape document file "File" fill=transparent stroke=none at=1,0
+}`)
+	vp := render.ViewportFrom(d)
+	doc, content := renderPDF(t, vp.Width, vp.Height, func(pdf *gofpdf.Fpdf) {
+		render.DrawPolishedPDF(pdf, d, vp.MinX, vp.MinY)
+	})
+	if !strings.Contains(content, "1.000 0.000 0.000 rg") || !strings.Contains(doc, "/ca 0.250 /CA 0.250") {
+		t.Fatal("transparent callout lost its independently translucent stripe")
+	}
+	if !strings.Contains(content, "0.957 0.957 0.961 rg") {
+		t.Fatal("transparent document lost its folded corner")
+	}
+}

@@ -427,9 +427,24 @@ func drawPolishedNodePDF(pdf *gofpdf.Fpdf, n model.Node, minX, minY float64) {
 		drawCodeBlockPDF(pdf, n, x, y, w, h)
 		return
 	}
-	paintPDFShape(pdf, pdfNodeStyleFor(n), func(op string) {
+	style := pdfNodeStyleFor(n)
+	paintPDFShape(pdf, style, func(op string) {
 		drawNodeShapePDF(pdf, n, kind, x, y, w, h, op)
 	})
+	// These details have their own SVG paint, independent of body alpha.
+	switch kind {
+	case model.ShapeDocument:
+		fold := math.Min(w*0.22, 22)
+		corner := []gofpdf.PointType{{X: x + w - fold, Y: y}, {X: x + w, Y: y + fold}, {X: x + w - fold, Y: y + fold}}
+		style.fill = resolvePDFPaint(paint.BgTextbox, theme.BgTextbox)
+		paintPDFShape(pdf, style, func(op string) { pdf.Polygon(corner, op) })
+	case model.ShapeInfobox:
+		accent := resolvePDFPaint(n.Accent, paint.AccentBrand)
+		if accent.a > 0 {
+			pdf.SetFillColor(accent.r, accent.g, accent.b)
+			withPDFAlpha(pdf, accent.a, func() { pdf.RoundedRect(x, y, 4, h, 2, "1234", "F") })
+		}
+	}
 
 	if model.IsContainer(n.Kind) {
 		if n.Label != "" {
@@ -607,34 +622,12 @@ func drawNodeShapePDF(pdf *gofpdf.Fpdf, n model.Node, kind model.ShapeKind, x, y
 	case model.ShapeDocument:
 		fold := math.Min(w*0.22, 22)
 		pdf.Polygon([]gofpdf.PointType{{X: x, Y: y}, {X: x + w - fold, Y: y}, {X: x + w, Y: y + fold}, {X: x + w, Y: y + h}, {X: x, Y: y + h}}, op)
-		corner := []gofpdf.PointType{{X: x + w - fold, Y: y}, {X: x + w, Y: y + fold}, {X: x + w - fold, Y: y + fold}}
-		if fills {
-			c := resolvePDFPaint(paint.BgTextbox, theme.BgTextbox)
-			pdf.SetFillColor(c.r, c.g, c.b)
-			pdf.Polygon(corner, "F")
-			f := pdfNodeStyleFor(n).fill
-			pdf.SetFillColor(f.r, f.g, f.b)
-		}
-		if strokes {
-			pdf.Polygon(corner, "D")
-		}
 	case model.ShapePill:
 		pdf.RoundedRect(x, y, w, h, h/2, "1234", op)
 	case model.ShapeTextbox:
 		pdf.RoundedRect(x, y, w, h, 6, "1234", op)
 	case model.ShapeInfobox:
 		pdf.RoundedRect(x, y, w, h, 10, "1234", op)
-		if fills {
-			accent := n.Accent
-			if accent == "" {
-				accent = paint.AccentBrand
-			}
-			a := resolvePDFPaint(accent, theme.AccentBrand)
-			pdf.SetFillColor(a.r, a.g, a.b)
-			pdf.RoundedRect(x, y, 4, h, 2, "1234", "F")
-			f := pdfNodeStyleFor(n).fill
-			pdf.SetFillColor(f.r, f.g, f.b)
-		}
 	case model.ShapeNote:
 		pdf.RoundedRect(x, y, w, h, 4, "1234", op)
 		if fills {
