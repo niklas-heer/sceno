@@ -127,6 +127,13 @@ edge rejected -> input fromSide=bottom toSide=bottom label="retry"`,
 		Meaning: "Edge label is not centered on the connector line.",
 		Fix:     "Labels render on the connector with an opaque box — avoid placing them above the header.",
 	},
+	CodeEdgeSideMismatch: {
+		Meaning: "The connector uses a side that conflicts with its direction or the positions of its endpoints.",
+		Fix:     "Remove fromSide and toSide to let Sceno route the connector, or choose sides that face each other.",
+		Example: `shape box a "Start" at=0,0
+shape box b "Finish" at=0,1
+edge a -> b fromSide=bottom toSide=top`,
+	},
 	CodeEdgeDetour: {
 		Meaning: "A connector is much longer or more bent than the direct span between its anchors.",
 		Fix:     "Use directionally sensible fromSide/toSide anchors, move blockers, or reorder grid slots to follow the reading direction.",

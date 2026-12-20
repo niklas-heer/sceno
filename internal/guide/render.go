@@ -196,9 +196,7 @@ func errorSeverity(code string) string {
 		return "error"
 	case diag.CodeArrowDetached, diag.CodeEdgeCollision, diag.CodeTextOverflow:
 		return "error or warning"
-	case diag.CodeEdgeSideMismatch:
-		return "warning or hint"
-	case diag.CodeArrowHidden, diag.CodeArrowCluster, diag.CodeEdgeDetour, diag.CodeEdgeLabelChrome, diag.CodeEdgeLabelOverlap, diag.CodeEdgeLabelOffAxis,
+	case diag.CodeEdgeSideMismatch, diag.CodeArrowHidden, diag.CodeArrowCluster, diag.CodeEdgeDetour, diag.CodeEdgeLabelChrome, diag.CodeEdgeLabelOverlap, diag.CodeEdgeLabelOffAxis,
 		diag.CodeDenseLayout, diag.CodeSlideCrowded, diag.CodeTooManyElements,
 		diag.CodeAnnotationBlocks, diag.CodeOccluded, diag.CodeEdgeHidden, diag.CodeMisaligned:
 		return "warning"
