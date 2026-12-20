@@ -37,7 +37,7 @@ The demo doesn't run Sceno in the browser. During the build, `scenes/main.go` ru
 The choices are limited so that all of them can be calculated:
 
 - Visitors move one note in steps of 24 pixels and choose between two texts for it.
-- The page offers a repair only when Sceno's check approved it. For about half of the overlaps, Sceno approves none, often because the note would still cover an arrow. The page says so.
+- The page offers a repair only when Sceno's check approved it. If every suggested move still blocks an arrow or another shape, the page asks the visitor to drag the note to an open spot.
 - The page never offers `overlap=allow`, because whether an overlap is intentional is the author's decision.
 - **Download KDL** saves the source shown in the demo, including any unresolved overlaps. Open it with `sceno preview checkout.kdl` to keep editing.
 - **Download SVG** adds the four Inter fonts in the browser. The file is identical to the one `sceno render --format svg` writes.

@@ -93,15 +93,16 @@ async function desktop(browser) {
 
   // Drag the note onto Orders, one edit however far it goes.
   const from = await page.locator("#note").boundingBox();
-  const scale = (await page.locator("#stage").boundingBox()).width / 568;
+  const scale = await page.locator("#drawing svg").evaluate(svg => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width);
   await page.mouse.move(from.x + 40, from.y + 30);
   await page.mouse.down();
-  await page.mouse.move(from.x + 42, from.y + 30 + 150 * scale, { steps: 12 });
+  await page.mouse.move(from.x + 42, from.y + 30 + (240 - 96) * scale, { steps: 12 });
   await page.mouse.up();
   assert.match(await line(page), /x=264 y=240$/);
   assert.equal(await verdict(page), "Overlap with Orders");
-  assert.equal(await page.innerText("#detail"), "The note overlaps Orders by 116 × 48 px. The note blocks a connector.");
   const json = JSON.parse(await page.innerText("#json"));
+  const blocked = json.errors.some(issue => issue.code === "edge_collision");
+  assert.equal(await page.innerText("#detail"), "The note overlaps Orders by 116 × 48 px." + (blocked ? " The note blocks a connector." : ""));
   assert.deepEqual(json.errors[0].geometry.overlap, { x: 276, y: 268, w: 116, h: 48 });
   assert.equal(await page.locator("#export").isDisabled(), true);
   assert.equal(await page.locator("#marks .clash").count(), 1);

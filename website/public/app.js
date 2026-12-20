@@ -143,12 +143,12 @@ function report(scene) {
   const warnings = scene.warnings;
   el("warnings").hidden = !warnings.length || !!review;
   el("warnings").querySelector("summary").textContent =
-    warnings.length === 1 ? "1 readability warning" : `${warnings.length} readability warnings`;
+    warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`;
   el("warnings").querySelector("ul").replaceChildren(...warnings.map((w) => make("li", w.message)));
   el("export").disabled = !scene.ok;
   el("saved").textContent = scene.ok
     ? "The same file Sceno writes on your computer."
-    : "Resolve the overlap to download the SVG.";
+    : "Resolve the errors to download the SVG.";
 }
 
 function files(scene) {
