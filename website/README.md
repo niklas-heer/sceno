@@ -4,7 +4,7 @@ The website is a static page with a [demo diagram](https://sceno.nheer.io/#demo)
 
 ## Build and test
 
-You need Go 1.27.1 or newer, Node.js 22 or newer and [mask](https://github.com/jacobdeichert/mask). `mask site` builds the page in `website/dist`, which Git ignores. It reads the version from `internal/version/VERSION`.
+You need stable Rust, Node.js 22 or newer and [mask](https://github.com/jacobdeichert/mask). `mask site` builds the page in `website/dist`, which Git ignores. It reads the version from `internal/version/VERSION`.
 
 The browser tests need Playwright and axe-core. Install them once, then run everything:
 
@@ -32,7 +32,7 @@ To look at the page, serve the folder, for example with `python3 -m http.server 
 
 ## The demo
 
-The demo doesn't run Sceno in the browser. During the build, `scenes/main.go` runs every edit a visitor can make in `scenes/checkout.kdl` through Sceno's Go packages: validation, the repair check that `sceno preview` uses, and the SVG export. `dist/scenes.json` holds the results, and `public/demo.js` looks them up.
+At build time, [the scene generator](../rust/src/site.rs) runs every supported edit to `scenes/checkout.kdl` through the Rust engine. It validates each layout, checks proposed repairs and renders the SVG. The browser looks up those results in `dist/scenes.json`.
 
 The choices are limited so that all of them can be calculated:
 
@@ -42,7 +42,7 @@ The choices are limited so that all of them can be calculated:
 - **Download KDL** saves the source shown in the demo, including any unresolved overlaps. Open it with `sceno preview checkout.kdl` to keep editing.
 - **Download SVG** adds the four Inter fonts in the browser. The file is identical to the one `sceno render --format svg` writes.
 
-To change the diagram, edit `scenes/checkout.kdl`. Update the constants in `scenes/main.go` if the note's position changes, and the shape names in `public/demo.js` if the shapes change. Then run `mask test-site`.
+To change the diagram, edit `scenes/checkout.kdl`. Update the constants in `../rust/src/site.rs` if the note's position changes, and the shape names in `public/demo.js` if the shapes change. Then run `mask test-site`.
 
 ## Daily totals
 

@@ -9,7 +9,7 @@ const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const root = at("..");
 const version = readFileSync(at("../internal/version/VERSION"), "utf8").trim();
 const data = JSON.parse(
-  execFileSync("go", ["run", "./website/scenes", "website/scenes/checkout.kdl"], {
+  execFileSync("cargo", ["run", "--manifest-path", "rust/Cargo.toml", "--locked", "--release", "--example", "site"], {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,

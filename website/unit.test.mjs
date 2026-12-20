@@ -15,7 +15,7 @@ const keys = Object.keys(data.scenes);
 
 test("every result matches the sceno command, and every repair leaves no error", { timeout: 300000 }, async () => {
   const folder = mkdtempSync(join(tmpdir(), "sceno-site-"));
-  const sceno = join(folder, "sceno");
+  const sceno = at("../rust/target/release/sceno");
   const run = (...args) =>
     new Promise((done, fail) => {
       const child = execFile(sceno, args, { maxBuffer: 1e8 }, (error, stdout) =>
@@ -25,7 +25,7 @@ test("every result matches the sceno command, and every repair leaves no error",
       child.stdin.end();
     });
   try {
-    execFileSync("go", ["build", "-o", sceno, "./cmd/sceno"], { cwd: at("..") });
+    execFileSync("cargo", ["build", "--release", "--locked", "--manifest-path", "rust/Cargo.toml", "--bin", "sceno"], { cwd: at("..") });
     const fonts = ["Regular", "Medium", "SemiBold", "Bold"].map((w) => readFileSync(at(`dist/fonts/Inter-${w}.ttf`)).toString("base64"));
     const queue = [...keys.entries()];
     let drawings = 0;
