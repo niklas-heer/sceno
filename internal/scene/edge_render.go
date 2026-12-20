@@ -2,7 +2,9 @@ package scene
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -268,7 +270,8 @@ func checkArrowheadClusters(d *model.Diagram) []Finding {
 		})
 	}
 	var out []Finding
-	for _, tips := range groups {
+	for _, key := range slices.Sorted(maps.Keys(groups)) {
+		tips := groups[key]
 		sort.SliceStable(tips, func(i, j int) bool {
 			if tips[i].point.X != tips[j].point.X {
 				return tips[i].point.X < tips[j].point.X

@@ -21,7 +21,7 @@ func FindEdgeCollisions(d *model.Diagram) []model.EdgeCollision {
 			if n.ID == re.Edge.From || n.ID == re.Edge.To || model.IsContainer(n.Kind) {
 				continue
 			}
-			for i := 1; i < len(pts)-1; i++ {
+			for i := 1; i < len(pts); i++ {
 				if geom.SegmentHitsRect(pts[i-1], pts[i], n.Rect, pad) {
 					out = append(out, model.EdgeCollision{
 						EdgeKey: re.Key,
@@ -123,7 +123,7 @@ func pathHitsNodes(pts []geom.Point, nodes []model.Node, skipA, skipB string, pa
 		if n.ID == skipA || n.ID == skipB || model.IsContainer(n.Kind) {
 			continue
 		}
-		for i := 1; i < len(pts)-1; i++ {
+		for i := 1; i < len(pts); i++ {
 			if geom.SegmentHitsRect(pts[i-1], pts[i], n.Rect, pad) {
 				return true
 			}

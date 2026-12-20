@@ -2,6 +2,8 @@ package render
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/niklas-heer/sceno/internal/composition"
@@ -23,7 +25,7 @@ func SVGArrowMarkers(d model.Diagram) string {
 		seen[c] = struct{}{}
 	}
 	var b strings.Builder
-	for c := range seen {
+	for _, c := range slices.Sorted(maps.Keys(seen)) {
 		b.WriteString(svgArrowMarker(c))
 	}
 	return b.String()

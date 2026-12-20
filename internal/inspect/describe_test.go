@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/niklas-heer/sceno/internal/diag"
@@ -116,6 +117,27 @@ func TestDescribeSlidesDemo(t *testing.T) {
 	for _, s := range r.Slides {
 		if s.Narrative == "" {
 			t.Fatalf("slide %d missing narrative", s.Index)
+		}
+	}
+}
+
+func TestDescribePositionsUseSubjectAsReference(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "relative.kdl")
+	if err := os.WriteFile(path, []byte(`diagram layout=free {
+ shape box a "Left" x=40 y=100
+ shape box b "Right" x=300 y=100
+ shape box c "Lower" x=40 y=260
+}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Run(path, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(report.Slides[0].Relationships, "\n")
+	for _, want := range []string{`"a" (Left) is to the left of "b" (Right)`, `"a" (Left) is above "c" (Lower)`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
 }

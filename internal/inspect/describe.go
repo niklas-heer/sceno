@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/niklas-heer/sceno/internal/diag"
 	"github.com/niklas-heer/sceno/internal/layout"
-	"github.com/niklas-heer/sceno/internal/measure"
 	"github.com/niklas-heer/sceno/internal/model"
 	"github.com/niklas-heer/sceno/internal/pipeline"
 	"github.com/niklas-heer/sceno/internal/render"
@@ -412,36 +413,36 @@ func spatialRelationships(nodes []model.Node) []string {
 	for i := 0; i < len(sorted); i++ {
 		for j := i + 1; j < len(sorted); j++ {
 			a, b := sorted[i], sorted[j]
+			if len(rels) == 12 {
+				return rels
+			}
 			if r := relativePhrase(a, b); r != "" {
 				rels = append(rels, fmt.Sprintf("%q (%s) is %s %q (%s)", a.ID, shortLabel(a), r, b.ID, shortLabel(b)))
 			}
-		}
-		if len(rels) >= 12 {
-			break
 		}
 	}
 	return rels
 }
 
 func relativePhrase(a, b model.Node) string {
-	dx := b.Rect.CX() - a.Rect.CX()
-	dy := b.Rect.CY() - a.Rect.CY()
+	dx := a.Rect.CX() - b.Rect.CX()
+	dy := a.Rect.CY() - b.Rect.CY()
 	const thresh = 24.0
 	if math.Abs(dx) < thresh && math.Abs(dy) < thresh {
 		return "overlapping or very close to"
 	}
 	if math.Abs(dx) >= math.Abs(dy) {
-		if dx > thresh {
+		if dx >= thresh {
 			return "to the right of"
 		}
-		if dx < -thresh {
+		if dx <= -thresh {
 			return "to the left of"
 		}
 	}
-	if dy > thresh {
+	if dy >= thresh {
 		return "below"
 	}
-	if dy < -thresh {
+	if dy <= -thresh {
 		return "above"
 	}
 	return ""
@@ -476,7 +477,8 @@ func visualProblems(d model.Diagram, issues []diag.Issue, colls []model.Collisio
 		})
 	}
 
-	for key, nodeID := range edgeHitsNode {
+	for _, key := range slices.Sorted(maps.Keys(edgeHitsNode)) {
+		nodeID := edgeHitsNode[key]
 		where := fmt.Sprintf("connector crosses node %q", nodeID)
 		if n, ok := byID[nodeID]; ok {
 			where = fmt.Sprintf("connector crosses %q (%s) in %s", nodeID, shortLabel(n),
@@ -520,22 +522,7 @@ func visualProblems(d model.Diagram, issues []diag.Issue, colls []model.Collisio
 			Fix:      iss.Fix,
 			Where:    where,
 			Involves: append(iss.Nodes, iss.Edge...),
-		})
-	}
-
-	for _, iss := range measure.FindTextOverflow(d.Nodes) {
-		n := byID[iss.Nodes[0]]
-		where := iss.Nodes[0]
-		if n.ID != "" {
-			where = fmt.Sprintf("node %q (%s) at %s — label may clip", n.ID, shortLabel(n), region(n.Rect.CX(), n.Rect.CY(), minX, minY, maxX, maxY))
-		}
-		out = append(out, VisualProblem{
-			Severity: "error",
-			Code:     string(diag.CodeTextOverflow),
-			Message:  iss.Message,
-			Fix:      iss.Fix,
-			Where:    where,
-			Involves: iss.Nodes,
+			Geometry: iss.Geometry, Repairs: iss.Repairs,
 		})
 	}
 
