@@ -3,7 +3,8 @@ schema_version = 1
 id = "01MAATJHF28ZEX4MWDQ1SVZNCW"
 title = "Evaluate Rust alongside Go"
 date = "2026-12-20"
-status = "accepted"
+status = "superseded"
+superseded_by = ["01MAAWSK7QMQ609V65TPCX6E96"]
 tags = ["architecture", "rust", "compatibility"]
 +++
 

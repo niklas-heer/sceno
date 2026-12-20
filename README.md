@@ -16,7 +16,7 @@ The CLI and browser preview run locally from one binary. You can edit the same f
 4. **Describe** — layout map and edge routes without opening images
 5. **Render** — export SVG, PNG, PDF, HTML, and slide decks
 
-The diagram above is defined in [`examples/how-it-works.kdl`](examples/how-it-works.kdl). It dogfoods the icon catalog (`actor`+`user`, `document`+`folder`, `cloud`+`cloud`, … — run `sceno docs icons`) and is checked before every export:
+The diagram above comes from [`examples/how-it-works.kdl`](examples/how-it-works.kdl). To check its layout and regenerate the PNG, run
 
 ```bash
 sceno validate -i examples/how-it-works.kdl --json
@@ -48,7 +48,7 @@ Once you resolve the structural issues, **Export** downloads the selected slide 
 
 PNG exports use 2× resolution and support up to 32 million pixels total and 32,768 pixels per side. If the canvas exceeds either limit, the preview disables PNG. You can still download SVG or PDF.
 
-The preview uses polished rendering, including for sources with sketch routing. `sceno render --style sketch` selects a separate whiteboard renderer for unframed SVG and PNG. Some shapes, icons and text look different in sketch mode. PDF, HTML, and framed slide exports use polished rendering.
+The preview uses polished rendering. In KDL, `style=sketch` changes connector routing. For hand-drawn outlines in any CLI export, add `--style sketch` to `sceno render`. Sketch uses a light canvas and simplifies most shapes to boxes. Use polished rendering for distinct silhouettes and dark themes.
 
 ## For AI agents
 
@@ -58,7 +58,7 @@ The preview uses polished rendering, including for sources with sketch routing. 
 sceno docs guide --json
 ```
 
-Browse all topics: `sceno docs --json` (guide, architecture, spec, goals, practices, visual, stack, validation, errors, shapes, icons). Use `sceno docs architecture --json` for the geometry source-of-truth chain and `sceno docs visual --json` for the measurable composition, shape-content, spacing, and connector contract. Documentation is **generated from code** at runtime.
+Browse all topics: `sceno docs --json` (guide, architecture, spec, goals, practices, visual, stack, validation, errors, shapes, icons). Use `sceno docs architecture --json` for the geometry source-of-truth chain and `sceno docs visual --json` for the measurable composition, shape-content, spacing, and connector contract. The handbook ships inside the executable and works offline.
 
 **After every KDL edit:**
 
@@ -145,27 +145,40 @@ tar -xzf sceno_darwin_arm64.tar.gz
 ./install.sh --dir ~/.local/bin
 ```
 
-### Go install
-
-```bash
-go install github.com/niklas-heer/sceno/cmd/sceno@latest
-```
-
-Ensure `$(go env GOPATH)/bin` is on your `PATH`. The embedded `VERSION` file is used when building without ldflags.
-
 ### Build from source
+
+Use stable Rust and Cargo. From a checkout, you can build and install Sceno without Go.
 
 ```bash
 git clone https://github.com/niklas-heer/sceno.git
 cd sceno
-mask build    # produces ./sceno (version from VERSION file)
-mask install  # go install with build metadata
-sceno version
+cargo install --path rust --locked
+sceno version --json
 ```
 
-Requires **Go 1.27.1+**. Go-built macOS binaries require macOS 13 or later.
+With [mask](https://github.com/jacobdeichert/mask), run `mask build` for `./sceno` or `mask install` for a Cargo installation with the Git commit and build date. The version report identifies the engine as `rust`.
 
-For the optional offline editor, Morrow components and the experimental Rust CLI, see [Sceno Studio](rust/README.md). The released CLI and preview still use Go.
+[Sceno Studio](rust/README.md) runs the same engine offline in a browser. Use it to drag shapes, try relative placement and review collision repairs. To generate editable KDL with a Morrow component, run
+
+```bash
+sceno expand -i rust/examples/deploy-flow.mr --data rust/examples/deploy-flow.input > deploy.kdl
+sceno preview deploy.kdl
+```
+
+### Upgrading from Go
+
+The executable is still called `sceno`. If you installed it with `go install`, check `command -v sceno` after installing the Rust build. An older copy earlier on your PATH will still run.
+
+To compare a file with the previous engine, build the optional reference with Go 1.27.1 or later and run
+
+```bash
+mask go-reference
+PATH="$PWD/output:$PATH" sceno --engine go validate -i examples/relative-placement.kdl --json
+```
+
+`SCENO_ENGINE=go` selects the same `sceno-go` executable on PATH. The source build uses Rust. If you installed a published release, check `sceno version --json` for `"engine": "rust"`. See the [compatibility notes](rust/README.md#compatibility-notes) for differences.
+
+Sceno accepts up to 2 MiB of KDL per file. Use one statement per line and put the contents of a diagram or slide on separate lines between its braces. Use `//` for comments. In a deck, put every shape and edge inside a slide.
 
 ## Commands
 
@@ -180,9 +193,10 @@ Core commands and the self-documentation hub:
 | `sceno advise -i f --ai` | Optional AI review via `SCENO_AI_CMD` |
 | `sceno describe -i f --json` | **Visual feedback without images** — narrative, ASCII map, scene, engine, problems |
 | `sceno render -i f -o out` | Export PNG by default. Use `-o out.pdf` for PDF or `--all` for every format. |
-| `sceno render -format slides` | HTML presentation; 16:9 by default, or `slide=4x3` |
+| `sceno render -i f -o out -format slides` | HTML presentation in 16:9 by default, or `slide=4x3` |
+| `sceno expand -i component.mr --data input.txt` | Generate and validate editable KDL with Morrow |
 | `sceno docs [TOPIC] [--json]` | **Self-doc hub** — guide, spec, goals, shapes, icons, stack, errors, … |
-| `sceno version [--json]` | Version, commit, build date |
+| `sceno version [--json]` | Version, engine, commit and build date |
 
 Legacy aliases (`check`, `guide`, `spec`, `goals`, `shapes`, `icons`, `suggest`, `feedback`) still work and print a redirect hint to stderr.
 
@@ -263,7 +277,7 @@ Grid indices (`row`, `layer`, `at`) must be integers from 0 through 10,000. Posi
 
 Sceno reports unknown diagram, shape and edge properties. If a file that worked in an earlier version fails validation, check the property names with `sceno docs spec`. Earlier versions silently ignored some misspellings.
 
-Sceno intentionally keeps KDL declarative rather than embedding a scripting runtime. Deterministic constraints make the resulting scene explainable to agents and identical across exports.
+KDL stays declarative. Only `sceno expand` and Studio’s **Generate KDL** action run Morrow. You can inspect and edit the generated KDL before using it.
 
 Stack model details: `sceno docs stack --json`.
 
@@ -344,9 +358,9 @@ The CLI reads the format from `.svg`, `.png`, `.pdf`, `.html` or `.slides.html`,
 | Format | Use |
 |--------|-----|
 | SVG | Reference vector (rounded connectors, embedded Inter) |
-| PNG | Polished output rasterized from SVG with embedded Inter glyphs |
+| PNG | 2× raster export from the same SVG and Inter fonts |
 | PDF | Vector + Inter |
-| HTML | Self-contained page (shadcn/zinc styling) |
+| HTML | Self-contained page with embedded Inter fonts |
 | slides | 16:9 or 4:3 HTML deck for presentations |
 
 ## Examples
@@ -374,12 +388,20 @@ sceno docs goals --json
 Requires [mask](https://github.com/jacobdeichert/mask) for project tasks (`brew install mask`).
 
 ```bash
-mask test      # unit tests (local Go)
+mask test      # Rust unit and integration tests
+mask rust-check # compare with the optional Go reference
 mask test-ui   # preview state tests (Node.js, included in Dagger CI)
 mask test-preview  # local browser workflow (Chromium, see website/README.md)
 mask verify    # all KDL examples: validate, advise, describe, and every export
 mask ci        # full CI via Dagger (same as GitHub Actions)
 mask build
+```
+
+For local cross-builds, install Zig and cargo-zigbuild, then run
+
+```bash
+rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin
+mask dist
 ```
 
 ### CI with Dagger
@@ -395,7 +417,7 @@ dagger functions         # list all pipeline commands
 dagger call ci --source=.
 ```
 
-GitHub Actions is a thin wrapper that calls `dagger call ci` — no duplicated shell in YAML.
+GitHub Actions runs the Dagger pipeline and tests each release archive on its own OS and CPU. See the [CI guide](ci/README.md) for the pinned Dagger version and rootless Podman setup.
 
 ### Repository hygiene
 
@@ -405,7 +427,7 @@ GitHub Actions is a thin wrapper that calls `dagger call ci` — no duplicated s
 
 ## Releasing
 
-One command — semver is inferred from [Conventional Commits](https://www.conventionalcommits.org/) since the last tag, then CI runs, VERSION and CHANGELOG update, and the tag is pushed:
+The release script uses Go to run `svu`, which infers the next version from [Conventional Commits](https://www.conventionalcommits.org/) since the last tag. To start a release, run
 
 ```bash
 mask release

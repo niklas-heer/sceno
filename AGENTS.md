@@ -23,10 +23,10 @@ Browse all documentation topics:
 sceno docs --json
 ```
 
-Key topics (all **generated from code** at runtime — no separate markdown to maintain):
+The Rust CLI bundles these topics for offline use.
 
 ```bash
-sceno docs architecture --json  # geometry vs semantics SoT, pipeline.Result, paint order
+sceno docs architecture --json  # geometry, semantics and paint order
 sceno docs visual --json        # measurable composition, spacing, icon, and connector rules
 sceno docs stack --json         # stacked-plane validation model + visual rules
 sceno docs validation --json    # validate + advise commands, error codes

@@ -1,6 +1,6 @@
-# Sceno Studio and the experimental Rust engine
+# Sceno Studio and the Rust CLI
 
-Use Studio to edit KDL offline, place shapes by name and generate a diagram from a Morrow component. The Rust CLI and Studio use the same parser, layout, routing, scoring and SVG renderer. The released `sceno` command, local preview, website and packages still use Go.
+Use Studio to edit KDL offline, place shapes by name and generate a diagram from a Morrow component. The Rust CLI and Studio use the same parser, layout, routing, scoring and SVG renderer. The local preview and website examples also use this engine.
 
 ## Open Studio
 
@@ -28,8 +28,8 @@ SVG and 2× PNG downloads use the current slide. HTML includes the whole deck. U
 ## Run the native engine
 
 ```sh
-mask rust-build
-bin=rust/target/release/sceno-rs
+mask build
+bin=./sceno
 "$bin" validate -i examples/relative-placement.kdl --json
 "$bin" advise -i examples/relative-placement.kdl --json
 "$bin" describe -i examples/relative-placement.kdl --json
@@ -37,25 +37,25 @@ bin=rust/target/release/sceno-rs
 "$bin" render -i examples/slides-demo.kdl --slide 2 -o rust/target/page.svg
 ```
 
-Use `-i -` for standard input. For an extensionless output name, Rust defaults to SVG. Use `-format png,pdf` to choose formats or `-format all` for every format. Sceno creates missing output directories. For decks, `--all` writes numbered SVG and PNG files, an HTML view of slide one, a PDF and a `.slides.html` presentation.
+Use `-i -` for standard input. For an extensionless output name, Sceno defaults to PNG. Use `-format png,pdf` to choose formats or `-format all` for every format. Sceno creates missing output directories. For decks, `--all` writes numbered SVG and PNG files, an HTML view of slide one, a PDF and a `.slides.html` presentation.
 
 Use `validate` to gate a build. It exits with status 1 when the diagram has errors. You can still run `advise` and `describe` to inspect a collision. If parsing fails, `describe` exits with status 2 because it has no geometry to show.
 
-With `--json`, the three diagnostic commands share a compact report. It includes the minimum slide score, individual scores, findings, shape bounds, title and icon positions, connector points and label boxes. Lines and slide numbers start at one. Zero means the issue has no associated line or slide. The report may suggest `overlap=allow` for an intentional overlap. You must make that edit by hand. Studio only applies position changes that pass review.
+Use `--json` for each command’s full report. With `--compact`, the three diagnostic commands share Studio’s report. It includes the minimum slide score, individual scores, findings, shape bounds, title and icon positions, connector points and label boxes. Lines and slide numbers start at one. Zero means the issue has no associated line or slide. The report may suggest `overlap=allow` for an intentional overlap. You must make that edit by hand. Studio only applies position changes that pass review.
 
 ## Write a component
 
 KDL stays declarative. Only the explicit **Generate KDL** action or `expand` command runs Morrow.
 
 ```sh
-rust/target/release/sceno-rs expand -i rust/examples/deploy-flow.mr \
+./sceno expand -i rust/examples/deploy-flow.mr \
   --data rust/examples/deploy-flow.input > rust/target/deploy.kdl
 ./sceno validate -i rust/target/deploy.kdl --json
 ```
 
 [The example component](examples/deploy-flow.mr) reads [a list of stages](examples/deploy-flow.input) and returns [ordinary KDL](examples/deploy-flow.kdl). Each component exports `pub fn expand(input: String) -> Result<String, String>` or returns a plain `String`. Expansion rejects host calls. The VM has a 16 MiB memory budget, five million fuel units and a call depth of 64. Script, input and output limits are 64, 32 and 256 KiB. These VM limits do not bound total compiler or browser memory.
 
-A plain Cargo build leaves Morrow, PNG and PDF out. `mask rust-build` enables both Cargo features, `morrow` and `export`. Studio enables Morrow and uses browser rasterization for PNG.
+The CLI enables the `morrow` and `export` features by default. Studio enables Morrow and uses browser rasterization for PNG.
 
 ## Check compatibility
 
@@ -63,11 +63,12 @@ Run `mask rust-check` from the repository root with the usual Go build prerequis
 
 The [reference data](tests/contract.json) covers the repository examples, starter files and ten focused cases. [The comparison](tools/compare.mjs) records diagnostic codes, slide numbers, repair targets and properties, scores, node IDs, kinds, labels, bounds, interior measurements, routes, label boxes, SVG viewports and the text and position of each visible SVG text run. It normalizes line breaks for Go's display labels, rounds geometry to six decimal places and allows half a pixel for node bounds. Use `node rust/tools/compare.mjs --record` only after reviewing an intentional Go change. Review the fixture diff before committing it.
 
-### What still needs Go
+### Compatibility notes
 
-- The prototype covers a subset of the CLI. Keep using Go for `init`, `docs`, `preview`, explicit sketch painting, existing automation and the full scene stack, ASCII map and repair catalog. KDL `style=sketch` controls routing in both engines. Both default to polished painting. The Rust CLI prints a reminder when rendering a file that requests sketch styling.
-- Studio can repair node collisions. Go also checks and offers repairs for other findings. The Rust parser rejects some ambiguous inputs Go accepts, including shapes outside slide blocks in a deck.
-- Matching geometry does not guarantee identical pixels. SVG text sizes may be fractional. Rust PDF keeps text selectable and omits the soft SVG shadow. Its font subsets are per page. The browser and native PNG renderers differ.
-- The router limits repeated work on very crowded diagrams. A stress test with 144 nodes and 200 edges produced different routes and collision counts after Rust reached its cap. Test dense diagrams with Go before relying on them.
+- The CLI paints polished diagrams by default. Pass `--style sketch` to render a hand-drawn diagram. The KDL property `style=sketch` controls connector routing.
+- Studio can repair node collisions. Put each shape on its own line so the editor can update it safely.
+- Each source file can contain up to 2 MiB of KDL and 1,000 slides. The parser rejects ambiguous input such as shapes outside slide blocks in a deck. Move those shapes into the slides where they belong.
+- On very dense diagrams, the router can stop searching for detours and report `routing_budget_exhausted`. Inspect the remaining crossing reports or split the diagram into slides.
+- SVG text sizes may be fractional. PDF keeps text selectable and omits the soft SVG shadow. Its font subsets are per page. Browser and native PNG rendering can differ slightly.
 
-The [evaluation decision](../decisions/2026-12-20_225348386_evaluate-rust-alongside-go.md) keeps Go as the release reference. See the [local comparison](measurements.md) for what the prototype has demonstrated.
+See [the migration decision](../decisions/2026-12-20_233236727_switch-sceno-to-rust.md) and [the local comparison](measurements.md). To reproduce a result with Go, follow the [reference build instructions](../README.md#upgrading-from-go).
