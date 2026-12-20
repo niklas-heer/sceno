@@ -373,12 +373,11 @@ func checkEdgeLabel(d *model.Diagram, re model.RoutedEdge) []Finding {
 			}},
 		})
 	}
-	_, pathY, horiz := geom.LabelPlacement(gpts)
-	if horiz && math.Abs(layout.CenterY-pathY) > maxLabelAxisDrift {
+	if drift := geom.LabelDistance(gpts, layout); drift > maxLabelAxisDrift {
 		out = append(out, Finding{
 			RuleID: "edge_clarity", Severity: "warning", Plane: PlaneLabel,
 			Code:    string(diag.CodeEdgeLabelOffAxis),
-			Message: fmt.Sprintf("edge label %q on %s sits %.0fpx off the connector — use on-line placement", label, key, math.Abs(layout.CenterY-pathY)),
+			Message: fmt.Sprintf("edge label %q on %s sits %.0fpx off the connector", label, key, drift),
 			Fix:     "Labels should center on the connector in the node gap (opaque box over the stroke).",
 			Items:   []string{re.Edge.From, re.Edge.To},
 		})

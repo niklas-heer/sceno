@@ -130,7 +130,7 @@ func TestLayoutEdgeLabelSlidesAwayFromChrome(t *testing.T) {
 	layout := LayoutEdgeLabel(pts, "merge", &EdgeLabelContext{Avoid: []EdgeLabelObstacle{{ID: "lane:title", Kind: "chrome", Bounds: chrome}}})
 	x, y, w, h := layout.LabelRect()
 	label := model.Rect{X: x, Y: y, W: w, H: h}
-	if labelRectTooClose(label, chrome, EdgeLabelObstacleClearance) {
+	if LabelRectTooClose(label, chrome, EdgeLabelObstacleClearance) {
 		t.Fatalf("label did not slide away from chrome: label=%+v chrome=%+v", label, chrome)
 	}
 	if len(layout.BlockedBy) != 0 {
@@ -154,7 +154,7 @@ func TestLayoutEdgeLabelKeepsSixPixelsFromNodeBorder(t *testing.T) {
 	layout := LayoutEdgeLabel(pts, "REST", &EdgeLabelContext{From: from, To: to})
 	x, y, w, h := layout.LabelRect()
 	label := model.Rect{X: x, Y: y, W: w, H: h}
-	if labelRectTooClose(label, from, EdgeLabelObstacleClearance) || labelRectTooClose(label, to, EdgeLabelObstacleClearance) {
+	if LabelRectTooClose(label, from, EdgeLabelObstacleClearance) || LabelRectTooClose(label, to, EdgeLabelObstacleClearance) {
 		t.Fatalf("label violates endpoint clearance: %+v", label)
 	}
 }
@@ -171,5 +171,14 @@ func TestSplitPathForLabel(t *testing.T) {
 	}
 	if len(parts[1]) != 2 || parts[1][0].X <= box.Right() {
 		t.Fatalf("right segment should start after label: %+v", parts[1])
+	}
+}
+
+func TestLabelDistanceUsesTheNearestSegment(t *testing.T) {
+	pts := []Point{{0, 0}, {300, 0}, {300, 100}, {150, 100}}
+	for _, tc := range []struct{ x, y, want float64 }{{210, 100, 0}, {300, 50, 0}, {210, 88, 12}, {303, 104, 5}} {
+		if got := LabelDistance(pts, EdgeLabelLayout{CenterX: tc.x, CenterY: tc.y}); got != tc.want {
+			t.Fatalf("distance from (%g,%g) = %g, want %g", tc.x, tc.y, got, tc.want)
+		}
 	}
 }

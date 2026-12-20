@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/niklas-heer/sceno/internal/collision"
+	"github.com/niklas-heer/sceno/internal/composition"
 	"github.com/niklas-heer/sceno/internal/layout"
 	"github.com/niklas-heer/sceno/internal/measure"
 	"github.com/niklas-heer/sceno/internal/model"
@@ -134,6 +135,7 @@ func BuildFromSpec(s model.Spec, opt Options) (model.Diagram, []model.Collision,
 			break
 		}
 	}
+	composition.PlaceLabels(&d)
 	return d, collision.Find(d.Nodes, margin), nil
 }
 

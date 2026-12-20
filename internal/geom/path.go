@@ -192,14 +192,10 @@ func LabelPlacement(pts []Point) (x, y float64, horizontal bool) {
 type EdgeLabelContext struct {
 	From, To model.Rect
 	Avoid    []EdgeLabelObstacle
+	Placed   *EdgeLabelLayout
 }
 
-// EdgeLabelObstacle is chrome or node geometry that a label pill must clear.
-type EdgeLabelObstacle struct {
-	ID     string
-	Kind   string
-	Bounds model.Rect
-}
+type EdgeLabelObstacle = model.EdgeLabelObstacle
 
 // EdgeLabelBox returns the label center and size on the best edge segment.
 // Prefer LayoutEdgeLabel — this wrapper keeps legacy call sites working.

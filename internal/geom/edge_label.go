@@ -20,19 +20,13 @@ const (
 	EdgeLabelObstacleClearance = 6.0
 )
 
-// EdgeLabelLayout is the computed label box used for draw and validate.
-type EdgeLabelLayout struct {
-	CenterX, CenterY float64
-	BoxW, BoxH       float64
-	Horizontal       bool
-	FontSize         float64
-	LineH            float64
-	Lines            []string
-	BlockedBy        []EdgeLabelObstacle
-}
+type EdgeLabelLayout = model.EdgeLabelLayout
 
 // LayoutEdgeLabel computes label geometry from a routed path (render + engine SoT).
 func LayoutEdgeLabel(pts []Point, label string, ctx *EdgeLabelContext) EdgeLabelLayout {
+	if ctx != nil && ctx.Placed != nil {
+		return *ctx.Placed
+	}
 	lines := splitLabelLines(label)
 	if len(lines) == 0 || len(pts) < 2 {
 		return EdgeLabelLayout{}
@@ -168,7 +162,7 @@ func bestLabelPosition(pts []Point, boxW, boxH float64, obstacles []EdgeLabelObs
 			box := LabelBoxRect(candidate.x, candidate.y, boxW, boxH)
 			overlapArea := 0.0
 			for _, obstacle := range obstacles {
-				if labelRectTooClose(box, obstacle.Bounds, EdgeLabelObstacleClearance) {
+				if LabelRectTooClose(box, obstacle.Bounds, EdgeLabelObstacleClearance) {
 					candidate.blocked = append(candidate.blocked, obstacle)
 					overlapArea += expandedOverlapArea(box, obstacle.Bounds, EdgeLabelObstacleClearance)
 				}
@@ -194,7 +188,8 @@ func clamp(v, lo, hi float64) float64 {
 	return math.Max(lo, math.Min(v, hi))
 }
 
-func labelRectTooClose(label, obstacle model.Rect, clearance float64) bool {
+// LabelRectTooClose reports whether a pill violates the requested clearance.
+func LabelRectTooClose(label, obstacle model.Rect, clearance float64) bool {
 	expanded := model.Rect{X: obstacle.X - clearance, Y: obstacle.Y - clearance, W: obstacle.W + clearance*2, H: obstacle.H + clearance*2}
 	return label.X < expanded.Right() && label.Right() > expanded.X && label.Y < expanded.Bottom() && label.Bottom() > expanded.Y
 }
@@ -206,24 +201,19 @@ func expandedOverlapArea(label, obstacle model.Rect, clearance float64) float64 
 	return w * h
 }
 
-// LabelRect returns axis-aligned bounds for a layout.
-func (l EdgeLabelLayout) LabelRect() (x, y, w, h float64) {
-	if l.BoxW <= 0 {
-		return 0, 0, 0, 0
+// LabelDistance measures drift from the nearest segment. Placement may use
+// a shorter segment when the longest one is blocked.
+func LabelDistance(pts []Point, label EdgeLabelLayout) float64 {
+	best := math.Inf(1)
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		dx, dy := b.X-a.X, b.Y-a.Y
+		x, y := label.CenterX-a.X, label.CenterY-a.Y
+		t := 0.0
+		if lengthSq := dx*dx + dy*dy; lengthSq > 0 {
+			t = clamp((x*dx+y*dy)/lengthSq, 0, 1)
+		}
+		best = math.Min(best, math.Hypot(x-t*dx, y-t*dy))
 	}
-	r := LabelBoxRect(l.CenterX, l.CenterY, l.BoxW, l.BoxH)
-	return r.X, r.Y, r.W, r.H
-}
-
-// TextBaselineY returns the SVG/gg baseline for line index i (vertically centered block).
-func (l EdgeLabelLayout) TextBaselineY(lineIndex int) float64 {
-	if len(l.Lines) == 0 {
-		return l.CenterY
-	}
-	blockH := l.FontSize
-	if len(l.Lines) > 1 {
-		blockH = l.FontSize*float64(len(l.Lines)) + (l.LineH-l.FontSize)*float64(len(l.Lines)-1)
-	}
-	top := l.CenterY - blockH/2
-	return top + l.FontSize*0.82 + float64(lineIndex)*l.LineH
+	return best
 }

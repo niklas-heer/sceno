@@ -111,6 +111,7 @@ type Edge struct {
 	FromSide, ToSide Side
 	Dashed           bool
 	Color            string
+	LabelLayout      *EdgeLabelLayout `json:"-"` // resolved only on routed edges
 }
 
 // RoutedEdge is a laid-out connector.
