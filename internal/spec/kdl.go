@@ -1,7 +1,9 @@
 package spec
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -26,6 +28,8 @@ type kdlBlock struct {
 	lines      []string
 	isSlide    bool
 	slideTitle string
+	// implicit holds bare statements outside any braces (a fragment).
+	implicit bool
 }
 
 func parseKDL(src string) (model.Spec, error) {
@@ -51,11 +55,13 @@ func parseKDL(src string) (model.Spec, error) {
 			continue
 		}
 		if line == "{" {
+			// Brace on its own line (diagram header above it).
+			stack = append(stack, kdlBlock{})
 			continue
 		}
 		if line == "}" {
-			if len(stack) == 0 {
-				continue
+			if len(stack) == 0 || stack[len(stack)-1].implicit {
+				return s, fmt.Errorf("unmatched \"}\" with no open block")
 			}
 			b := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
@@ -78,17 +84,23 @@ func parseKDL(src string) (model.Spec, error) {
 				if err := applyKDLLine(&s, hdr); err != nil {
 					return s, err
 				}
+			} else if hdr != "" {
+				// A shape or edge header would otherwise vanish with its block.
+				return s, fmt.Errorf("unsupported block %q: only diagram and slide take { }; declare children with parent=ID", hdr+" {")
 			}
 			stack = append(stack, kdlBlock{})
 			continue
 		}
 		if len(stack) == 0 {
-			stack = append(stack, kdlBlock{})
+			stack = append(stack, kdlBlock{implicit: true})
 		}
 		stack[len(stack)-1].lines = append(stack[len(stack)-1].lines, line)
 	}
 	for len(stack) > 0 {
 		b := stack[len(stack)-1]
+		if !b.implicit {
+			return s, fmt.Errorf("unclosed block: add the missing \"}\"")
+		}
 		stack = stack[:len(stack)-1]
 		if err := applyPopped(b); err != nil {
 			return s, err
@@ -166,28 +178,28 @@ func applyKDLLine(s *model.Spec, line string) error {
 		return nil
 	}
 	// diagram title="..." layout=auto { ... }  — header line on open block
-	if len(toks) >= 1 && toks[0].str == "diagram" {
-		i := 1
-		for i < len(toks) {
-			if toks[i].typ == kdProp {
-				applyKDLProp(s, toks[i])
-				i++
-				continue
+	if len(toks) >= 1 && toks[0].typ == kdWord && toks[0].str == "diagram" {
+		for _, tok := range toks[1:] {
+			if tok.typ != kdProp {
+				return fmt.Errorf("diagram: unexpected %s; use key=value properties such as title=\"My Diagram\"", tokText(tok))
 			}
-			break
+			if err := applyKDLProp(s, tok); err != nil {
+				return err
+			}
 		}
 		return nil
 	}
 
 	for i := 0; i < len(toks); {
 		if toks[i].typ == kdProp {
-			applyKDLProp(s, toks[i])
+			if err := applyKDLProp(s, toks[i]); err != nil {
+				return err
+			}
 			i++
 			continue
 		}
 		if toks[i].typ != kdWord {
-			i++
-			continue
+			return fmt.Errorf("unexpected %s at start of statement; use shape, edge, title, layout, gap, or padding", tokText(toks[i]))
 		}
 		kw := toks[i].str
 		i++
@@ -202,8 +214,12 @@ func applyKDLLine(s *model.Spec, line string) error {
 				s.Subtitle = kdlTokStr(toks[i])
 				i++
 			}
-		case "layout", "style", "gap", "padding":
-			i = applyKDLKeyword(s, kw, toks, i)
+		case "layout", "style", "gap", "padding", "theme":
+			next, err := applyKDLKeyword(s, kw, toks, i)
+			if err != nil {
+				return err
+			}
+			i = next
 		case "shape", "node", "code":
 			ns, ni, err := parseKDLShapeAt(toks, i)
 			if kw == "code" && ns.Kind == model.ShapeBox {
@@ -221,35 +237,48 @@ func applyKDLLine(s *model.Spec, line string) error {
 			}
 			s.Edges = append(s.Edges, es)
 			i = ni
+		case "slide":
+			return fmt.Errorf("slide needs its block on the same line: slide \"Title\" { ... }")
 		default:
-			i++
+			return fmt.Errorf("unknown statement %q; use shape, edge, title, layout, gap, or padding", kw)
 		}
 	}
 	return nil
 }
 
-func applyKDLKeyword(s *model.Spec, kw string, toks []kdlTok, i int) int {
-	if i >= len(toks) {
-		return i
+func applyKDLKeyword(s *model.Spec, kw string, toks []kdlTok, i int) (int, error) {
+	if i >= len(toks) || toks[i].typ == kdProp || toks[i].typ == kdArrow {
+		return i, fmt.Errorf("%s needs a value, e.g. %s", kw, keywordExample(kw))
 	}
+	value := toks[i]
+	value.key = kw
+	value.vtyp = value.typ
+	value.typ = kdProp
+	if err := applyKDLProp(s, value); err != nil {
+		return i, err
+	}
+	return i + 1, nil
+}
+
+func keywordExample(kw string) string {
 	switch kw {
 	case "layout":
-		s.Layout = model.LayoutMode(kdlTokStr(toks[i]))
+		return "layout auto"
 	case "style":
-		s.Style = model.RenderStyle(kdlTokStr(toks[i]))
-	case "gap":
-		s.Gap = kdlTokNum(toks[i])
+		return "style polished"
+	case "theme":
+		return "theme dark"
 	case "padding":
-		s.Padding = kdlTokNum(toks[i])
+		return "padding 24"
 	}
-	return i + 1
+	return "gap 32"
 }
 
 // shape box api "Label" icon=server layer=1
 // shape api "Label"   (kind omitted → box)
 func parseKDLShapeAt(toks []kdlTok, start int) (model.NodeSpec, int, error) {
 	ns := model.NodeSpec{Kind: model.ShapeBox}
-	props := map[string]kdlTok{}
+	var props []kdlTok
 	i := start
 
 	// Optional kind as first word
@@ -273,12 +302,20 @@ func parseKDLShapeAt(toks []kdlTok, start int) (model.NodeSpec, int, error) {
 			continue
 		}
 		if toks[i].typ == kdProp {
-			props[toks[i].key] = toks[i]
-		} else if toks[i].typ == kdWord && isKDLStmt(toks[i].str) {
+			props = append(props, toks[i])
+			continue
+		}
+		if toks[i].typ == kdWord && isKDLStmt(toks[i].str) {
 			break
 		}
+		return ns, i, unexpectedShapeToken(ns, rawKind, toks[i])
 	}
-	applyNodeProps(&ns, props)
+	if err := applyNodeProps(&ns, props); err != nil {
+		if ns.ID != "" {
+			return ns, i, fmt.Errorf("shape %q: %w", ns.ID, err)
+		}
+		return ns, i, err
+	}
 	applyShapeVariantDefaults(&ns, rawKind)
 	if ns.ID == "" {
 		return ns, i, fmt.Errorf("shape missing id")
@@ -289,8 +326,24 @@ func parseKDLShapeAt(toks []kdlTok, start int) (model.NodeSpec, int, error) {
 	return ns, i, nil
 }
 
-func applyNodeProps(ns *model.NodeSpec, props map[string]kdlTok) {
-	for k, v := range props {
+// unexpectedShapeToken explains a positional value that does not fit
+// shape KIND ID "Label". An unknown kind otherwise silently becomes the ID.
+func unexpectedShapeToken(ns model.NodeSpec, rawKind string, tok kdlTok) error {
+	if rawKind == "" && ns.ID != "" && ns.Label == "" && tok.typ == kdWord {
+		return fmt.Errorf("unknown shape kind %q before id %q; use one of: %s", ns.ID, tok.str, strings.Join(model.AllShapes(), ", "))
+	}
+	if ns.ID == "" {
+		return fmt.Errorf("shape: unexpected %s; use shape KIND ID \"Label\" key=value", tokText(tok))
+	}
+	return fmt.Errorf("shape %q: unexpected %s; use shape KIND ID \"Label\" key=value (subtitle=\"...\" for a second line)", ns.ID, tokText(tok))
+}
+
+// applyNodeProps applies properties in source order, so a repeated or
+// aliased property (layer then at, kind then shape) resolves like KDL: the
+// last one wins.
+func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
+	for _, v := range props {
+		k := v.key
 		switch k {
 		case "id":
 			ns.ID = v.str
@@ -303,6 +356,9 @@ func applyNodeProps(ns *model.NodeSpec, props map[string]kdlTok) {
 		case "icon":
 			ns.Icon = v.str
 		case "iconPos", "icon-pos", "iconpos":
+			if !knownIconPosition(v.str) {
+				return fmt.Errorf("%s must be one of %s, got %s", k, strings.Join(iconPositionNames, ", "), tokText(v))
+			}
 			ns.IconPos = model.ParseIconPosition(v.str)
 		case "fill":
 			ns.Fill = v.str
@@ -313,47 +369,62 @@ func applyNodeProps(ns *model.NodeSpec, props map[string]kdlTok) {
 		case "parent":
 			ns.Parent = v.str
 		case "layer", "col", "column":
-			ns.Layer = int(v.num)
+			n, err := propGrid(v)
+			if err != nil {
+				return err
+			}
+			ns.Layer = n
 		case "row":
-			ns.Row = int(v.num)
+			n, err := propGrid(v)
+			if err != nil {
+				return err
+			}
+			ns.Row = n
 		case "at":
 			// at=layer,row — explicit grid slot (layer 0 is valid)
+			layer, row, hasRow, err := parseGridSlot(v)
+			if err != nil {
+				return err
+			}
 			ns.AtSet = true
-			parts := strings.Split(v.str, ",")
-			if len(parts) >= 1 {
-				if n, err := strconv.Atoi(strings.TrimSpace(parts[0])); err == nil {
-					ns.Layer = n
-				}
+			ns.Layer = layer
+			if hasRow {
+				ns.Row = row
 			}
-			if len(parts) >= 2 {
-				if n, err := strconv.Atoi(strings.TrimSpace(parts[1])); err == nil {
-					ns.Row = n
-				}
+		case "w", "h", "fontSize", "x", "y", "dx", "dy":
+			n, err := propNumber(v)
+			if err != nil {
+				return err
 			}
-		case "w":
-			ns.W = v.num
-		case "h":
-			ns.H = v.num
-		case "fontSize":
-			ns.FontSize = v.num
-		case "x":
-			x := v.num
-			ns.X = &x
-		case "y":
-			y := v.num
-			ns.Y = &y
-		case "dx":
-			ns.DX = v.num
-		case "dy":
-			ns.DY = v.num
+			switch k {
+			case "w":
+				ns.W = n
+			case "h":
+				ns.H = n
+			case "fontSize":
+				ns.FontSize = n
+			case "x":
+				ns.X = &n
+			case "y":
+				ns.Y = &n
+			case "dx":
+				ns.DX = n
+			case "dy":
+				ns.DY = n
+			}
 		case "allowOverlap", "allow-overlap", "overlap":
-			ns.AllowOverlap = v.bool || strings.EqualFold(v.str, "true") || strings.EqualFold(v.str, "allow")
+			allow, err := propOverlap(v)
+			if err != nil {
+				return err
+			}
+			ns.AllowOverlap = allow
 		case "lang", "language":
 			ns.CodeLang = v.str
 		case "source", "body":
 			ns.Code = v.str
 		}
 	}
+	return nil
 }
 
 func applyShapeVariantDefaults(ns *model.NodeSpec, rawKind string) {
@@ -387,15 +458,17 @@ var shapeNames = func() map[string]bool {
 func parseKDLEdgeAt(toks []kdlTok, start int) (model.EdgeSpec, int, error) {
 	es := model.EdgeSpec{}
 	props := map[string]kdlTok{}
+	labelSet := false
 	i := start
 	for ; i < len(toks); i++ {
 		switch toks[i].typ {
 		case kdProp:
 			props[toks[i].key] = toks[i]
 		case kdString:
-			if es.Label == "" {
-				es.Label = toks[i].str
+			if labelSet {
+				return es, i, fmt.Errorf("edge %s -> %s: unexpected second label %s", es.From, es.To, tokText(toks[i]))
 			}
+			es.Label, labelSet = toks[i].str, true
 		case kdArrow:
 			// from -> to already captured
 			continue
@@ -407,7 +480,11 @@ func parseKDLEdgeAt(toks []kdlTok, start int) (model.EdgeSpec, int, error) {
 				es.From = toks[i].str
 			} else if es.To == "" {
 				es.To = toks[i].str
+			} else {
+				return es, i, fmt.Errorf("edge %s -> %s: unexpected %q; write one edge statement per connection", es.From, es.To, toks[i].str)
 			}
+		default:
+			return es, i, fmt.Errorf("edge: unexpected %s; use edge FROM -> TO \"Label\" key=value", tokText(toks[i]))
 		}
 	}
 done:
@@ -430,7 +507,11 @@ done:
 		es.Color = v.str
 	}
 	if v, ok := props["dashed"]; ok {
-		es.Dashed = v.bool
+		dashed, err := propBool(v)
+		if err != nil {
+			return es, i, fmt.Errorf("edge %s -> %s: %w", es.From, es.To, err)
+		}
+		es.Dashed = dashed
 	}
 	if es.From == "" || es.To == "" {
 		return es, i, fmt.Errorf("edge needs from and to (use: edge api -> queue)")
@@ -446,7 +527,7 @@ func isKDLStmt(w string) bool {
 	return false
 }
 
-func applyKDLProp(s *model.Spec, p kdlTok) {
+func applyKDLProp(s *model.Spec, p kdlTok) error {
 	switch p.key {
 	case "title":
 		s.Title = p.str
@@ -456,10 +537,16 @@ func applyKDLProp(s *model.Spec, p kdlTok) {
 		s.Layout = model.LayoutMode(p.str)
 	case "style":
 		s.Style = model.RenderStyle(p.str)
-	case "gap":
-		s.Gap = p.num
-	case "padding":
-		s.Padding = p.num
+	case "gap", "padding":
+		n, err := propNumber(p)
+		if err != nil {
+			return fmt.Errorf("diagram %w", err)
+		}
+		if p.key == "gap" {
+			s.Gap = n
+		} else {
+			s.Padding = n
+		}
 	case "slide":
 		s.SlideAspect = p.str
 	case "theme":
@@ -490,6 +577,7 @@ func applyKDLProp(s *model.Spec, p kdlTok) {
 			setThemeVar(s, strings.TrimPrefix(p.key, "var."), p.str)
 		}
 	}
+	return nil
 }
 
 func setThemeVar(s *model.Spec, key, val string) {
@@ -509,13 +597,6 @@ func kdlTokStr(t kdlTok) string {
 	return ""
 }
 
-func kdlTokNum(t kdlTok) float64 {
-	if t.typ == kdNumber {
-		return t.num
-	}
-	return 0
-}
-
 type kdKind int
 
 const (
@@ -533,6 +614,8 @@ type kdlTok struct {
 	num  float64
 	bool bool
 	key  string
+	// vtyp is the value kind of a key=value property (typ is kdProp).
+	vtyp kdKind
 }
 
 // readKDLQuoted decodes a string once, for both positional and property values.
@@ -608,7 +691,7 @@ func tokenizeKDLine(line string) ([]kdlTok, error) {
 				if err != nil {
 					return nil, err
 				}
-				out = append(out, kdlTok{typ: kdProp, key: word, str: value})
+				out = append(out, kdlTok{typ: kdProp, key: word, str: value, vtyp: kdString})
 				i = next
 				continue
 			}
@@ -620,7 +703,7 @@ func tokenizeKDLine(line string) ([]kdlTok, error) {
 			if err != nil {
 				return nil, err
 			}
-			tok.key, tok.typ = word, kdProp
+			tok.key, tok.vtyp, tok.typ = word, tok.typ, kdProp
 			out = append(out, tok)
 			continue
 		}
@@ -643,8 +726,145 @@ func parseKDLValue(s string) (kdlTok, error) {
 	if s == "false" {
 		return kdlTok{typ: kdBool, bool: false}, nil
 	}
-	if n, err := strconv.ParseFloat(s, 64); err == nil {
+	// Out-of-range literals keep their ±Inf value so validation rejects them
+	// instead of the property silently falling back to zero.
+	if n, err := strconv.ParseFloat(s, 64); err == nil || errors.Is(err, strconv.ErrRange) {
 		return kdlTok{typ: kdNumber, num: n, str: s}, nil
 	}
 	return kdlTok{typ: kdWord, str: s}, nil
+}
+
+// tokText renders a token for error messages.
+func tokText(t kdlTok) string {
+	kind := t.typ
+	if kind == kdProp {
+		if t.key == "" {
+			return "property"
+		}
+		kind = t.vtyp
+	}
+	switch kind {
+	case kdString:
+		return fmt.Sprintf("string %q", t.str)
+	case kdNumber:
+		return fmt.Sprintf("number %s", t.str)
+	case kdBool:
+		return fmt.Sprintf("%t", t.bool)
+	case kdArrow:
+		return `"->"`
+	}
+	return fmt.Sprintf("%q", t.str)
+}
+
+// propNumber reads a numeric property. Quoted numerals are accepted; any other
+// value is an error rather than a silent zero.
+func propNumber(p kdlTok) (float64, error) {
+	switch p.vtyp {
+	case kdNumber:
+		return p.num, nil
+	case kdString:
+		if n, err := strconv.ParseFloat(strings.TrimSpace(p.str), 64); err == nil || errors.Is(err, strconv.ErrRange) {
+			return n, nil
+		}
+	}
+	return 0, fmt.Errorf("%s must be a number, got %s", p.key, tokText(p))
+}
+
+// propGrid reads an integer grid index (layer, column, or row).
+func propGrid(p kdlTok) (int, error) {
+	n, err := propNumber(p)
+	if err == nil {
+		if index, ok := gridIndex(n); ok {
+			return index, nil
+		}
+	}
+	return 0, fmt.Errorf("%s must be an integer from 0 through %d, got %s", p.key, MaxGridCoordinate, tokText(p))
+}
+
+// gridIndex converts an integral value; out-of-range values are clamped just
+// past the valid range so Validate reports them without integer overflow.
+func gridIndex(n float64) (int, bool) {
+	if math.IsNaN(n) || n != math.Trunc(n) {
+		return 0, false
+	}
+	switch {
+	case n < 0:
+		return -1, true
+	case n > MaxGridCoordinate:
+		return MaxGridCoordinate + 1, true
+	}
+	return int(n), true
+}
+
+// parseGridSlot reads at=LAYER or at=LAYER,ROW.
+func parseGridSlot(p kdlTok) (layer, row int, hasRow bool, err error) {
+	text := p.str
+	if p.vtyp == kdBool {
+		text = ""
+	}
+	parts := strings.Split(text, ",")
+	bad := fmt.Errorf("at must be LAYER,ROW with integers from 0 through %d, got %s", MaxGridCoordinate, tokText(p))
+	if len(parts) > 2 {
+		return 0, 0, false, bad
+	}
+	values := make([]int, len(parts))
+	for i, part := range parts {
+		n, perr := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if perr != nil && !errors.Is(perr, strconv.ErrRange) {
+			return 0, 0, false, bad
+		}
+		index, ok := gridIndex(n)
+		if !ok {
+			return 0, 0, false, bad
+		}
+		values[i] = index
+	}
+	if len(values) == 2 {
+		return values[0], values[1], true, nil
+	}
+	return values[0], 0, false, nil
+}
+
+// propBool reads true/false, quoted or not.
+func propBool(p kdlTok) (bool, error) {
+	if p.vtyp == kdBool {
+		return p.bool, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(p.str)) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	}
+	return false, fmt.Errorf("%s must be true or false, got %s", p.key, tokText(p))
+}
+
+// propOverlap reads overlap=allow (or a boolean).
+func propOverlap(p kdlTok) (bool, error) {
+	if p.vtyp != kdBool && strings.EqualFold(strings.TrimSpace(p.str), "allow") {
+		return true, nil
+	}
+	allow, err := propBool(p)
+	if err != nil {
+		return false, fmt.Errorf("%s must be allow, true, or false, got %s", p.key, tokText(p))
+	}
+	return allow, nil
+}
+
+var iconPositionNames = []string{
+	string(model.IconTopLeft), string(model.IconTop), string(model.IconTopRight), string(model.IconCenter),
+	string(model.IconBottomLeft), string(model.IconBottom), string(model.IconBottomRight),
+}
+
+// knownIconPosition reports whether ParseIconPosition recognizes s, which
+// otherwise silently falls back to top-left.
+func knownIconPosition(s string) bool {
+	if model.ParseIconPosition(s) != model.IconTopLeft {
+		return true
+	}
+	switch s {
+	case "", "top-left", "topleft", "tl", "left-top":
+		return true
+	}
+	return false
 }

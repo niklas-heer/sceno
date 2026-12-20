@@ -38,6 +38,9 @@ func Validate(s model.Spec) []diag.Issue {
 			Fix:     "Use layout=auto, layout=hybrid, or layout=free.",
 		}}
 	}
+	if issue, ok := validateDiagramEnums(s); !ok {
+		return []diag.Issue{issue}
+	}
 	if len(s.Slides) == 0 && len(s.Nodes) == 0 {
 		if len(s.Edges) > 0 {
 			return validateBody(nil, s.Edges, "", s.Layout)
@@ -187,6 +190,21 @@ func validateBody(nodes []model.NodeSpec, edges []model.EdgeSpec, pathPrefix str
 				Example: fmt.Sprintf("shape box %s \"%s\"\nedge %s -> %s", e.From, e.From, e.From, e.To),
 			})
 		}
+		for _, side := range []struct {
+			name  string
+			value model.Side
+		}{{"fromSide", e.FromSide}, {"toSide", e.ToSide}} {
+			if !knownSide(side.value) {
+				issues = append(issues, diag.Issue{
+					Code:    diag.CodeParse,
+					Message: fmt.Sprintf("edge %s -> %s %s %q is not a side", e.From, e.To, side.name, side.value),
+					Edge:    []string{e.From, e.To},
+					Path:    path(fmt.Sprintf("edges[%d]", i)),
+					Fix:     "Use top, right, bottom, left, or auto, or remove the property to let routing choose.",
+					Example: fmt.Sprintf("edge %s -> %s fromSide=right toSide=left", e.From, e.To),
+				})
+			}
+		}
 		if _, ok := ids[e.To]; !ok {
 			issues = append(issues, diag.Issue{
 				Code:    diag.CodeMissingNode,
@@ -260,6 +278,35 @@ func validateBody(nodes []model.NodeSpec, edges []model.EdgeSpec, pathPrefix str
 	}
 
 	return issues
+}
+
+func knownSide(side model.Side) bool {
+	switch side {
+	case "", model.SideTop, model.SideRight, model.SideBottom, model.SideLeft, model.SideAuto:
+		return true
+	}
+	return false
+}
+
+// validateDiagramEnums rejects diagram-level values that rendering would
+// otherwise silently replace with a default.
+func validateDiagramEnums(s model.Spec) (diag.Issue, bool) {
+	switch s.Style {
+	case "", model.StylePolished, model.StyleSketch:
+	default:
+		return diag.Issue{Code: diag.CodeParse, Message: fmt.Sprintf("unknown style %q", s.Style), Fix: "Use style=polished or style=sketch."}, false
+	}
+	switch s.SlideAspect {
+	case "", "16x9", "4x3":
+	default:
+		return diag.Issue{Code: diag.CodeParse, Message: fmt.Sprintf("unknown slide aspect %q", s.SlideAspect), Fix: "Use slide=16x9 or slide=4x3, or remove slide= for a plain canvas."}, false
+	}
+	switch strings.ToLower(strings.TrimSpace(s.Theme.Mode)) {
+	case "", "light", "dark":
+	default:
+		return diag.Issue{Code: diag.CodeParse, Message: fmt.Sprintf("unknown theme %q", s.Theme.Mode), Fix: "Use theme=light or theme=dark; override individual colors with foreground=, card=, or var.NAME=."}, false
+	}
+	return diag.Issue{}, true
 }
 
 func finiteGeometry(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
