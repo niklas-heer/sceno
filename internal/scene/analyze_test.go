@@ -60,3 +60,19 @@ func TestContainerContainmentIsNotOcclusion(t *testing.T) {
 		t.Fatalf("legitimate containment reported as occlusion: %+v", got)
 	}
 }
+
+func TestColumnSpacingUsesGridColumnsAndSkipsIntentionalOverlap(t *testing.T) {
+	d := &model.Diagram{Gap: 40, Nodes: []model.Node{
+		{ID: "a", Column: 0, Layer: 5, Rect: model.Rect{W: 80, H: 60}},
+		{ID: "b", Column: 1, Rect: model.Rect{X: 100, W: 80, H: 60}},
+		{ID: "c", Column: 2, Rect: model.Rect{X: 190, W: 80, H: 60}},
+	}}
+	r := Analyze(d)
+	if r.Aesthetics.GroupSpacing != 0.5 || r.Groups[0].Label != "column 0" {
+		t.Fatalf("expected one of two gaps to meet clearance, got %+v, %+v", r.Aesthetics, r.Groups)
+	}
+	d.Nodes[2].AllowOverlap = true
+	if got := Analyze(d).Aesthetics.GroupSpacing; got != 1 {
+		t.Errorf("exempt node reduced spacing to %v", got)
+	}
+}

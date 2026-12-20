@@ -4,7 +4,9 @@ package scene
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -66,7 +68,7 @@ type AestheticScore struct {
 	Overall      int      `json:"overall"` // 0–100
 	Density      float64  `json:"density"` // content / canvas
 	EdgeClarity  float64  `json:"edge_clarity_avg"`
-	GroupSpacing float64  `json:"group_spacing_ok"`
+	GroupSpacing float64  `json:"group_spacing_ok"` // fraction of adjacent columns with the required clearance
 	Notes        []string `json:"notes,omitempty"`
 }
 
@@ -93,7 +95,6 @@ func analyzeCore(d *model.Diagram) Report {
 	r.EdgeVis = edgeVisibility(d)
 	r.Alignment = alignmentIssues(d)
 	r.Aesthetics = scoreAesthetics(d, r)
-	r.Stack = BuildStack(d).Summary()
 	return r
 }
 
@@ -104,7 +105,7 @@ func findGroups(d *model.Diagram) []Group {
 			continue
 		}
 		col := n.Column
-		if col == 0 {
+		if col < 0 {
 			col = n.Layer
 		}
 		byCol[col] = append(byCol[col], n)
@@ -259,12 +260,13 @@ func alignmentIssues(d *model.Diagram) []AlignIssue {
 			continue
 		}
 		col := n.Column
-		if col == 0 {
+		if col < 0 {
 			col = n.Layer
 		}
 		byCol[col] = append(byCol[col], n)
 	}
-	for col, ns := range byCol {
+	for _, col := range slices.Sorted(maps.Keys(byCol)) {
+		ns := byCol[col]
 		if len(ns) < 2 {
 			continue
 		}
@@ -287,20 +289,7 @@ func alignmentIssues(d *model.Diagram) []AlignIssue {
 		}
 	}
 
-	for _, n := range d.Nodes {
-		if n.Icon == "" || n.Label == "" || model.IsContainer(n.Kind) {
-			continue
-		}
-		// Icon sits left; label should not be centered on full box when icon present.
-		centerOff := math.Abs(n.Rect.CX() - (n.Rect.X + n.Rect.W*0.58))
-		if centerOff > n.Rect.W*0.22 {
-			out = append(out, AlignIssue{
-				Code:    "label_icon_balance",
-				Message: fmt.Sprintf("node %q label may not balance with icon column", n.ID),
-				Nodes:   []string{n.ID},
-			})
-		}
-	}
+	// ruleIcons compares actual icon and label bounds.
 	return out
 }
 
@@ -329,21 +318,6 @@ func scoreAesthetics(d *model.Diagram, r Report) AestheticScore {
 	edgeAvg := 1.0
 	if len(r.EdgeVis) > 0 {
 		edgeAvg = edgeSum / float64(len(r.EdgeVis))
-	}
-
-	groupOK := 1.0
-	if len(r.Groups) > 1 {
-		gap := d.Gap
-		if gap < 16 {
-			gap = 16
-		}
-		// penalize if column groups are too tight
-		for i := 1; i < len(r.Groups); i++ {
-			if r.Groups[i].Kind != "column" {
-				continue
-			}
-		}
-		_ = groupOK
 	}
 
 	score := 100
@@ -378,10 +352,11 @@ func scoreAesthetics(d *model.Diagram, r Report) AestheticScore {
 	}
 
 	return AestheticScore{
-		Overall:     score,
-		Density:     math.Round(density*1000) / 1000,
-		EdgeClarity: math.Round(edgeAvg*100) / 100,
-		Notes:       notes,
+		Overall:      score,
+		Density:      math.Round(density*1000) / 1000,
+		EdgeClarity:  math.Round(edgeAvg*100) / 100,
+		GroupSpacing: columnSpacing(d),
+		Notes:        notes,
 	}
 }
 
@@ -480,4 +455,37 @@ func NarrativeSummary(r Report) string {
 	}
 	parts = append(parts, fmt.Sprintf("aesthetic score %d/100", r.Aesthetics.Overall))
 	return strings.Join(parts, "; ")
+}
+
+// columnSpacing measures the clearance between adjacent automatic columns.
+// No pair means there is no spacing violation.
+func columnSpacing(d *model.Diagram) float64 {
+	columns := map[int]model.Rect{}
+	for _, n := range d.Nodes {
+		if n.Fixed || model.IsContainer(n.Kind) || n.AllowOverlap {
+			continue
+		}
+		col := n.Column
+		if col < 0 {
+			col = n.Layer
+		}
+		r, ok := columns[col]
+		if !ok {
+			columns[col] = n.Rect
+			continue
+		}
+		left := min(r.X, n.Rect.X)
+		columns[col] = model.Rect{X: left, W: max(r.Right(), n.Rect.Right()) - left}
+	}
+	if len(columns) < 2 {
+		return 1
+	}
+	keys := slices.Sorted(maps.Keys(columns))
+	clear := 0
+	for i, col := range keys[1:] {
+		if columns[col].X-columns[keys[i]].Right() >= d.Gap/2 {
+			clear++
+		}
+	}
+	return float64(clear) / float64(len(keys)-1)
 }

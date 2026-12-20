@@ -51,33 +51,9 @@ func arrowMarkerID(color string) string {
 	return "arrow-" + strings.ToLower(s)
 }
 
-// LabelContext returns endpoint rects for edge label placement.
+// LabelContext uses the same obstacles as scene validation.
 func LabelContext(d model.Diagram, e model.Edge) *geom.EdgeLabelContext {
-	byID := map[string]model.Node{}
-	for _, n := range d.Nodes {
-		byID[n.ID] = n
-	}
-	a, okA := byID[e.From]
-	b, okB := byID[e.To]
-	if !okA || !okB {
-		return nil
-	}
-	ctx := &geom.EdgeLabelContext{From: a.Rect, To: b.Rect}
-	for _, n := range d.Nodes {
-		if model.IsContainer(n.Kind) {
-			if bounds := measure.ContainerLabelBounds(n); bounds.W > 0 {
-				ctx.Avoid = append(ctx.Avoid, geom.EdgeLabelObstacle{ID: n.ID + ":title", Kind: "chrome", Bounds: bounds})
-			}
-			continue
-		}
-		if n.ID != e.From && n.ID != e.To {
-			ctx.Avoid = append(ctx.Avoid, geom.EdgeLabelObstacle{ID: n.ID, Kind: "node", Bounds: n.Rect})
-		}
-	}
-	if bounds, ok := composition.ChromeBounds(d); ok {
-		ctx.Avoid = append(ctx.Avoid, geom.EdgeLabelObstacle{ID: "diagram:title", Kind: "chrome", Bounds: bounds})
-	}
-	return ctx
+	return composition.LabelContext(d, e)
 }
 
 func polishedPath(pts [][]float64, e model.Edge, ctx *geom.EdgeLabelContext) string {

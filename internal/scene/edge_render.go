@@ -11,7 +11,6 @@ import (
 	"github.com/niklas-heer/sceno/internal/composition"
 	"github.com/niklas-heer/sceno/internal/diag"
 	"github.com/niklas-heer/sceno/internal/geom"
-	"github.com/niklas-heer/sceno/internal/measure"
 	"github.com/niklas-heer/sceno/internal/model"
 )
 
@@ -417,31 +416,7 @@ func checkEdgeLabel(d *model.Diagram, re model.RoutedEdge) []Finding {
 }
 
 func edgeLabelContext(d *model.Diagram, e model.Edge) *geom.EdgeLabelContext {
-	byID := map[string]model.Node{}
-	for _, n := range d.Nodes {
-		byID[n.ID] = n
-	}
-	a, okA := byID[e.From]
-	b, okB := byID[e.To]
-	if !okA || !okB {
-		return nil
-	}
-	ctx := &geom.EdgeLabelContext{From: a.Rect, To: b.Rect}
-	for _, n := range d.Nodes {
-		if model.IsContainer(n.Kind) {
-			if bounds := measure.ContainerLabelBounds(n); bounds.W > 0 {
-				ctx.Avoid = append(ctx.Avoid, geom.EdgeLabelObstacle{ID: n.ID + ":title", Kind: "chrome", Bounds: bounds})
-			}
-			continue
-		}
-		if n.ID != e.From && n.ID != e.To {
-			ctx.Avoid = append(ctx.Avoid, geom.EdgeLabelObstacle{ID: n.ID, Kind: "node", Bounds: n.Rect})
-		}
-	}
-	if bounds, ok := diagramChromeBand(d); ok {
-		ctx.Avoid = append(ctx.Avoid, geom.EdgeLabelObstacle{ID: "diagram:title", Kind: "chrome", Bounds: bounds})
-	}
-	return ctx
+	return composition.LabelContext(*d, e)
 }
 
 func diagramChromeBand(d *model.Diagram) (model.Rect, bool) {

@@ -105,7 +105,6 @@ func BuildFromSpec(s model.Spec, opt Options) (model.Diagram, []model.Collision,
 	layout.AlignRows(&d, s.Gap)
 
 	margin := s.Gap / 2
-	colls := collision.Find(d.Nodes, margin)
 	preserveRow := layout.DiagramSingleRow(d.Nodes)
 	if opt.ResolveCollision {
 		resolveOpt := collision.ResolveOptions{PreserveSingleRowAlignment: preserveRow}
@@ -115,30 +114,13 @@ func BuildFromSpec(s model.Spec, opt Options) (model.Diagram, []model.Collision,
 			layout.FitParents(&d, s.Padding)
 			layout.AlignRows(&d, s.Gap)
 		}
-		colls = collision.Find(d.Nodes, margin)
 	}
 
 	measure.FitAllNodes(d.Nodes)
 	layout.AlignRows(&d, s.Gap)
 	layout.FitParents(&d, s.Padding)
 
-	layout.RouteEdges(&d)
-	for i := 0; i < 16; i++ {
-		layout.RerouteCollidingEdges(&d)
-		cross := layout.FindEdgeCollisions(&d)
-		hasNode := false
-		for _, c := range cross {
-			if c.Kind == "node_crossing" {
-				hasNode = true
-				break
-			}
-		}
-		if !hasNode {
-			break
-		}
-	}
-
-	colls = collision.Find(d.Nodes, margin)
+	// Only route once the final node dimensions and nudges are known.
 	measure.ApplyInteriors(d.Nodes)
 	measure.TightenToInterior(d.Nodes)
 	measure.ApplyInteriors(d.Nodes)
@@ -148,10 +130,11 @@ func BuildFromSpec(s model.Spec, opt Options) (model.Diagram, []model.Collision,
 	layout.FitParents(&d, s.Padding)
 	layout.RouteEdges(&d)
 	for i := 0; i < 8; i++ {
-		layout.RerouteCollidingEdges(&d)
+		if layout.RerouteCollidingEdges(&d) == 0 {
+			break
+		}
 	}
-	colls = collision.Find(d.Nodes, margin)
-	return d, colls, nil
+	return d, collision.Find(d.Nodes, margin), nil
 }
 
 // applyNudges runs after collision-safe auto layout. A nudge is an explicit
