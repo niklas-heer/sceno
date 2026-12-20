@@ -92,7 +92,13 @@ func SlidesHTML(deck model.Deck) string {
     }
     e.preventDefault();
   };
-  deck.onscroll=()=>show(Math.max(0,Math.min(slides.length-1,Math.round(deck.scrollTop/deck.clientHeight))));
+  // Scroll frames between slides must not replace the target of rapid key presses.
+  const syncPosition=()=>show(Math.max(0,Math.min(slides.length-1,Math.round(deck.scrollTop/deck.clientHeight))));
+  if('onscrollend' in deck)deck.onscrollend=syncPosition;
+  else {
+    let timer;
+    deck.onscroll=()=>{clearTimeout(timer);timer=setTimeout(syncPosition,120);};
+  }
   show(0);
 })();
 </script></body></html>`)

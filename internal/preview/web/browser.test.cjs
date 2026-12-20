@@ -73,6 +73,16 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   assert.equal(await deck.textContent("#position"), "3 / 3");
   await deck.locator("#prev").press("Space");
   assert.equal(await deck.textContent("#position"), "2 / 3");
+  await deck.keyboard.press("Home");
+  await deck.emulateMedia({ reducedMotion: "no-preference" });
+  await deck.keyboard.press("ArrowRight");
+  await deck.waitForFunction(() => document.getElementById("deck").scrollTop > 0);
+  await deck.keyboard.press("ArrowRight");
+  assert.equal(await deck.textContent("#position"), "3 / 3");
+  await deck.waitForFunction(() => {
+    const viewport = document.getElementById("deck");
+    return viewport.scrollTop === viewport.clientHeight * 2;
+  });
   await deck.setViewportSize({ width: 360, height: 740 });
   assert.ok(await deck.evaluate(() => document.getElementById("deck").scrollWidth <= innerWidth));
   await deck.close();
