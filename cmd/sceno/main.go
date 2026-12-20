@@ -125,6 +125,10 @@ func cmdRender(args []string) {
 		fmt.Fprintln(os.Stderr, "render: -i required (.kdl)")
 		os.Exit(2)
 	}
+	if err := checkRenderStyle(*style); err != nil {
+		fmt.Fprintln(os.Stderr, "render:", err)
+		os.Exit(2)
+	}
 	if *out != "" {
 		if err := export.CheckOutputPath(*out, *in); err != nil {
 			fmt.Fprintln(os.Stderr, "render:", err)
@@ -186,6 +190,16 @@ func cmdRender(args []string) {
 	for _, p := range paths {
 		fmt.Println("wrote", p)
 	}
+}
+
+// checkRenderStyle rejects typos that would otherwise fall back to the sketch
+// renderer silently.
+func checkRenderStyle(style string) error {
+	switch export.RenderStyle(style) {
+	case export.StylePolished, export.StyleSketch:
+		return nil
+	}
+	return fmt.Errorf("unknown -style %q (allowed: polished, sketch)", style)
 }
 
 func cmdValidate(args []string) {
