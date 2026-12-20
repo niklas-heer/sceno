@@ -15,6 +15,12 @@ const files = ['examples', 'internal/starter/templates']
   .sort()
 const cases = {
   collision: 'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20\n}',
+  overlapOrder:
+    'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20 overlap=allow allowOverlap=false\n}',
+  independent:
+    'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20\n shape box c "C" x=400 y=10\n shape box d "D" x=410 y=20\n}',
+  tokens:
+    'diagram {\n subtitle "Multiple styles and spaces stay aligned when text is measured in fractional pixels"\n code c "main.go" lang=go source="func f() { var a = 1; var b = 2; var c = 3; var d = 4; var e = 5; return \\"ok\\" } // end"\n shape box a "A" subtitle="Multiple styles and spaces" below=c\n}\n',
   cycle: 'diagram {\n shape box a "A" rightOf=b\n shape box b "B" below=a\n}',
   unknown: 'diagram {\n shape box a "A" rigtOf=b\n}',
   limit: 'diagram {\n shape box a "A" at=10001,0\n}',
@@ -72,15 +78,23 @@ function rustGeometry(slide) {
 // Preserve subpixel positions without recording floating-point roundoff.
 const precision = (_, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)
 function capture(bin) {
-  const geometry =
-    bin === go
-      ? JSON.parse(execFileSync('go', ['run', 'rust/tools/geometry.go', ...files], { encoding: 'utf8' }))
-      : null
-  const out = {}
-  for (const id of [...files, ...Object.keys(cases)]) {
+  const inputs = [...files, ...Object.keys(cases)].map((id) => {
     const file = cases[id] ? tmp + '/' + id + '.kdl' : id
     if (cases[id]) writeFileSync(file, cases[id])
-    const v = run(bin, 'validate', file, '--json')
+    return { id, file, v: run(bin, 'validate', file, '--json') }
+  })
+  const geometry =
+    bin === go
+      ? JSON.parse(
+          execFileSync(
+            'go',
+            ['run', 'rust/tools/geometry.go', ...inputs.filter(({ v }) => v.ok).map(({ file }) => file)],
+            { encoding: 'utf8' },
+          ),
+        )
+      : null
+  const out = {}
+  for (const { id, file, v } of inputs) {
     const issues = (arr) =>
       (arr ?? []).map((i) => [
         i.code,
@@ -88,12 +102,13 @@ function capture(bin) {
         ...(i.repairs ?? []).map((r) => [r.target, r.properties]),
       ])
     const entry = (out[id] = {
+      source: cases[id],
       ok: v.ok,
       exit: v.exit,
       errors: issues(v.errors),
       warnings: issues(v.warnings),
     })
-    if (!v.ok || cases[id]) continue
+    if (!v.ok) continue
     const a = run(bin, 'advise', file, '--json')
     entry.score = a.visual_score ?? null
     const d = run(bin, 'describe', file, '--json')
@@ -113,8 +128,15 @@ function capture(bin) {
       )
       return {
         canvas,
+        text: [...svg.matchAll(/<text x="([^"]+)" y="([^"]+)"[^>]*>([^<]*)<\/text>/g)]
+          .filter(([, , , value]) => value.trim())
+          .map(([, x, y, value]) => [
+            Number(x),
+            Number(y),
+            value.replaceAll('&#34;', '&quot;').replaceAll('&#39;', '&apos;'),
+          ]),
         nodes,
-        ...(geometry ? geometry[id][i] : rustGeometry(s)),
+        ...(geometry ? geometry[file][i] : rustGeometry(s)),
         edges: (s.edges ?? []).map((e) => [e.from, e.to, e.label ?? '']),
       }
     })
@@ -139,6 +161,7 @@ try {
     if (mode === '--check') assert.deepEqual(capture(go), expected)
     else {
       const actual = capture(rust)
+      assert.deepEqual(Object.keys(actual), Object.keys(expected))
       let matched = 0,
         total = 0,
         same = 0,
@@ -149,7 +172,7 @@ try {
         const e = expected[f],
           diffs = new Set()
         if (a.ok && files.includes(f)) valid++
-        for (const key of ['ok', 'exit', 'errors', 'warnings', 'score']) {
+        for (const key of ['source', 'ok', 'exit', 'errors', 'warnings', 'score']) {
           if (JSON.stringify(a[key]) !== JSON.stringify(e[key])) diffs.add(key)
         }
         if (a.slides?.length !== e.slides?.length) diffs.add('slides')
@@ -159,7 +182,7 @@ try {
           if (JSON.stringify(t?.canvas) === JSON.stringify(s.canvas)) frames++
           else diffs.add('canvas')
           if (JSON.stringify(t?.edges) !== JSON.stringify(s.edges)) diffs.add('edges')
-          for (const key of ['routes', 'interiors']) {
+          for (const key of ['routes', 'interiors', 'text']) {
             if (JSON.stringify(t?.[key]) !== JSON.stringify(s[key])) diffs.add(key)
           }
           if (Object.keys(t?.nodes ?? {}).length !== Object.keys(s.nodes).length) diffs.add('nodes')

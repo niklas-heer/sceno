@@ -11,8 +11,8 @@ mod geom;
 mod highlight;
 mod icons;
 
-use crate::layout::text_width;
 use crate::layout::{ContentLayout, content_layout};
+use crate::layout::{Weight, text_advance, text_width, text_width_weight};
 use crate::model::{Diagram, Edge, Node, Point, Props, Rect};
 use std::fmt::Write as _;
 
@@ -302,7 +302,11 @@ fn viewport(d: &Diagram) -> Rect {
         text_w = text_width(&d.title, TITLE_SIZE, true);
     }
     if !d.subtitle.is_empty() {
-        text_w = text_w.max(text_width(&d.subtitle, SUBTITLE_SIZE, false));
+        text_w = text_w.max(text_width_weight(
+            &d.subtitle,
+            SUBTITLE_SIZE,
+            Weight::Regular,
+        ));
     }
     let required = text_w + CANVAS_TEXT_INSET * 2.0;
     if required > max_x - min_x {
@@ -561,7 +565,9 @@ fn node_label(b: &mut String, n: &Node, cl: &ContentLayout, paint: &Palette) {
         let sx = if cl.inline_icon {
             n.rect.x + cl.title_x
         } else {
-            n.rect.x + cl.writable_x + (cl.writable_w - text_width(&n.subtitle, size, false)) / 2.0
+            n.rect.x
+                + cl.writable_x
+                + (cl.writable_w - text_width_weight(&n.subtitle, size, Weight::Regular)) / 2.0
         };
         text_el(
             b,
@@ -904,7 +910,7 @@ fn code_block(b: &mut String, v: &NodeView, paint: &Palette) {
                 if !text.trim().is_empty() {
                     text_el(b, &text, lx, line_y, CODE_FONT_SIZE, color, "");
                 }
-                lx += text_width(&text, CODE_FONT_SIZE, false);
+                lx += text_advance(&text, CODE_FONT_SIZE, Weight::Regular);
             }
         }
         line_y += CODE_LINE_H;
