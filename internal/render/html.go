@@ -22,7 +22,12 @@ func HTML(d model.Diagram) string {
 	b.WriteString(`}.diagram{width:min(100%,1600px)}.diagram svg{display:block;width:100%;height:auto;filter:drop-shadow(0 20px 50px rgb(9 9 11 / 5%))}</style></head><body><main class="diagram" aria-label="`)
 	b.WriteString(xmlEsc(d.Title))
 	b.WriteString(`">`)
-	b.WriteString(PolishedSVG(d))
+	// Slides keep the framed 16:9 or 4:3 canvas their SVG, PNG and PDF use.
+	if d.SlideAspect != "" {
+		b.WriteString(PolishedSVGSlide(d))
+	} else {
+		b.WriteString(PolishedSVG(d))
+	}
 	b.WriteString(`</main></body></html>`)
 	return b.String()
 }

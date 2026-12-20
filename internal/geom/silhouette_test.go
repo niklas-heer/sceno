@@ -72,3 +72,16 @@ func pointInPolygon(p Point, polygon []Point) bool {
 	}
 	return inside
 }
+
+func TestActorLegsMeetTorsoAboveLabel(t *testing.T) {
+	n := model.Node{Kind: model.ShapeActor, Label: "Customer", Rect: model.Rect{W: 180, H: 120}}
+	lines := ShapeInternalLines(n)
+	hip := lines[0][1]
+	left, right := lines[2], lines[3]
+	if left[0] != hip || right[0] != hip || hip.Y <= lines[1][0].Y || hip.Y >= left[1].Y || left[1].Y != right[1].Y {
+		t.Fatalf("legs should slope from the torso to the feet: %+v", lines[:4])
+	}
+	if left[1].X >= hip.X || right[1].X <= hip.X || left[1].Y >= WritableRect(n, 2).Y {
+		t.Fatalf("feet must straddle the torso above the label: %+v", lines[:4])
+	}
+}

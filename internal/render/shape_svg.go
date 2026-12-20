@@ -226,10 +226,10 @@ func actorSVG(n model.Node, fill, stroke string) string {
 			`<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="%.1f" stroke-linecap="round"/>`+
 			`<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="%.1f" stroke-linecap="round"/>`,
 		g.CenterX, g.HeadY, g.HeadRadius, fill, stroke, sw,
-		g.CenterX, g.ShoulderY, g.CenterX, g.FootY, stroke, sw,
+		g.CenterX, g.ShoulderY, g.CenterX, g.HipY, stroke, sw,
 		g.ArmLeft, g.ArmY, g.ArmRight, g.ArmY, stroke, sw,
-		g.CenterX, g.FootY, g.LegLeft, g.FootY, stroke, sw,
-		g.CenterX, g.FootY, g.LegRight, g.FootY, stroke, sw,
+		g.CenterX, g.HipY, g.LegLeft, g.FootY, stroke, sw,
+		g.CenterX, g.HipY, g.LegRight, g.FootY, stroke, sw,
 	)
 	return body
 }

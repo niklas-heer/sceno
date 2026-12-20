@@ -23,10 +23,10 @@ type CubicCurve struct {
 
 // ActorGeometry is the shared line geometry for the UML actor backends.
 type ActorGeometry struct {
-	CenterX, HeadY, HeadRadius float64
-	ShoulderY, ArmY, FootY     float64
-	ArmLeft, ArmRight          float64
-	LegLeft, LegRight          float64
+	CenterX, HeadY, HeadRadius   float64
+	ShoulderY, ArmY, HipY, FootY float64
+	ArmLeft, ArmRight            float64
+	LegLeft, LegRight            float64
 }
 
 // ActorFigure computes the stick figure and optionally reserves the lower
@@ -41,11 +41,11 @@ func ActorFigure(r model.Rect, reserveLabel bool, unit float64) ActorGeometry {
 	cx := r.CX()
 	headY := r.Y + headR + 4*unit
 	shoulderY := math.Min(figureBottom-8*unit, headY+headR+3*unit)
-	arm := r.W * .32
-	leg := r.W * .22
+	arm := math.Min(r.W*.32, figureH*.31)
+	leg := math.Min(r.W*.22, figureH*.2)
 	return ActorGeometry{
 		CenterX: cx, HeadY: headY, HeadRadius: headR,
-		ShoulderY: shoulderY, ArmY: shoulderY + 3*unit, FootY: figureBottom,
+		ShoulderY: shoulderY, ArmY: shoulderY + 3*unit, HipY: (shoulderY + figureBottom) / 2, FootY: figureBottom,
 		ArmLeft: cx - arm, ArmRight: cx + arm, LegLeft: cx - leg, LegRight: cx + leg,
 	}
 }
@@ -219,10 +219,10 @@ func ShapeInternalLines(n model.Node) [][2]Point {
 		}
 		g := ActorFigure(r, n.Label != "" || n.Subtitle != "", 1)
 		lines := [][2]Point{
-			{{X: g.CenterX, Y: g.ShoulderY}, {X: g.CenterX, Y: g.FootY}},
+			{{X: g.CenterX, Y: g.ShoulderY}, {X: g.CenterX, Y: g.HipY}},
 			{{X: g.ArmLeft, Y: g.ArmY}, {X: g.ArmRight, Y: g.ArmY}},
-			{{X: g.CenterX, Y: g.FootY}, {X: g.LegLeft, Y: g.FootY}},
-			{{X: g.CenterX, Y: g.FootY}, {X: g.LegRight, Y: g.FootY}},
+			{{X: g.CenterX, Y: g.HipY}, {X: g.LegLeft, Y: g.FootY}},
+			{{X: g.CenterX, Y: g.HipY}, {X: g.LegRight, Y: g.FootY}},
 		}
 		head := ellipseOutline(g.CenterX, g.HeadY, g.HeadRadius, g.HeadRadius, 24)
 		for i, point := range head {

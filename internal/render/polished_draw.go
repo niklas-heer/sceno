@@ -2,8 +2,8 @@ package render
 
 import (
 	"bytes"
-	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/niklas-heer/sceno/internal/fonts"
@@ -79,7 +79,37 @@ func DrawPolishedPDF(pdf *gofpdf.Fpdf, d model.Diagram, minX, minY float64) {
 	w, h := pdf.GetPageSize()
 	setPDFFillColor(pdf, paint.BgCanvas)
 	pdf.Rect(0, 0, w, h, "F")
+	drawPolishedPDFContent(pdf, d, minX, minY)
+}
 
+// DrawPolishedPDFSlide renders d on a page the size of frame, with the scene
+// scaled and centered exactly as PolishedSVGSlide places it, so slide PDF
+// pages match slide SVG, PNG, and HTML decks.
+func DrawPolishedPDFSlide(pdf *gofpdf.Fpdf, d model.Diagram, frame SlideFrame) {
+	useDiagramPalette(d)
+	registerPDFFonts(pdf)
+	setPDFFillColor(pdf, paint.BgCanvas)
+	pdf.Rect(0, 0, frame.Width, frame.Height, "F")
+	vp := frame.Content
+	// Content is drawn relative to the viewport origin; fold that origin into
+	// the slide translation (slide = world*scale + offset).
+	pdf.TransformBegin()
+	pdf.TransformTranslate(frame.OffsetX+vp.MinX*frame.Scale, frame.OffsetY+vp.MinY*frame.Scale)
+	pdf.TransformScale(frame.Scale*100, frame.Scale*100, 0, 0)
+	drawPolishedPDFContent(pdf, d, vp.MinX, vp.MinY)
+	pdf.TransformEnd()
+}
+
+// SlideFrameOf returns the slide frame PolishedSVGSlide uses for d.
+func SlideFrameOf(d model.Diagram) SlideFrame {
+	aspect := d.SlideAspect
+	if aspect == "" {
+		aspect = Aspect16x9
+	}
+	return SlideFrameFrom(d, aspect)
+}
+
+func drawPolishedPDFContent(pdf *gofpdf.Fpdf, d model.Diagram, minX, minY float64) {
 	if d.Title != "" {
 		setPDFFont(pdf, "B", theme.TitleSize)
 		setPDFTextColor(pdf, paint.FgPrimary)
@@ -392,100 +422,14 @@ func drawPolishedNodePDF(pdf *gofpdf.Fpdf, n model.Node, minX, minY float64) {
 	y := n.Rect.Y - minY
 	w := n.Rect.W
 	h := n.Rect.H
-	if model.NormalizeShape(n.Kind) == model.ShapeCode {
+	kind := model.NormalizeShape(n.Kind)
+	if kind == model.ShapeCode {
 		drawCodeBlockPDF(pdf, n, x, y, w, h)
 		return
 	}
-	fill := n.Fill
-	if fill == "" {
-		fill = paint.BgCard
-	}
-	stroke := n.Stroke
-	if stroke == "" {
-		stroke = paint.Border
-	}
-	fr, fg, fb := hexRGBInt(fill, 255, 255, 255)
-	sr, sg, sb := hexRGBInt(stroke, 226, 232, 240)
-	pdf.SetFillColor(fr, fg, fb)
-	pdf.SetDrawColor(sr, sg, sb)
-	pdf.SetLineWidth(0.75)
-
-	switch model.NormalizeShape(n.Kind) {
-	case model.ShapeActor:
-		if n.Icon != "" {
-			pdf.RoundedRect(x, y, w, h, 7, "1234", "FD")
-		} else {
-			drawActorPDF(pdf, n, x, y, w, h, sr, sg, sb)
-		}
-	case model.ShapeEllipse, model.ShapeCircle:
-		pdf.Ellipse(x+w/2, y+h/2, w/2, h/2, 0, "FD")
-	case model.ShapeDiamond:
-		cx, cy := x+w/2, y+h/2
-		pts := []gofpdf.PointType{
-			{X: cx, Y: y},
-			{X: x + w, Y: cy},
-			{X: cx, Y: y + h},
-			{X: x, Y: cy},
-		}
-		pdf.Polygon(pts, "FD")
-	case model.ShapeHexagon:
-		pdf.Polygon(regularPolygonPDF(x+w/2, y+h/2, w/2, h/2, 6, math.Pi/6), "FD")
-	case model.ShapeOctagon:
-		pdf.Polygon(regularPolygonPDF(x+w/2, y+h/2, w/2, h/2, 8, math.Pi/8), "FD")
-	case model.ShapeTriangle:
-		pdf.Polygon([]gofpdf.PointType{{X: x + w/2, Y: y}, {X: x + w, Y: y + h}, {X: x, Y: y + h}}, "FD")
-	case model.ShapeParallelogram:
-		skew := w * 0.15
-		pdf.Polygon([]gofpdf.PointType{{X: x + skew, Y: y}, {X: x + w, Y: y}, {X: x + w - skew, Y: y + h}, {X: x, Y: y + h}}, "FD")
-	case model.ShapeCylinder:
-		ry := CylinderRimRY(w, h)
-		// Body fill without stroking seams; sides and bottom bulge stroked
-		// separately so no line crosses the interior (parity with SVG).
-		pdf.Rect(x, y+ry, w, h-2*ry, "F")
-		pdf.Arc(x+w/2, y+h-ry, w/2, ry, 0, 180, 360, "FD")
-		pdf.Line(x, y+ry, x, y+h-ry)
-		pdf.Line(x+w, y+ry, x+w, y+h-ry)
-		pdf.Ellipse(x+w/2, y+ry, w/2, ry, 0, "FD")
-	case model.ShapeCloud:
-		start, curves := cloudPath(model.Rect{X: x, Y: y, W: w, H: h})
-		pdf.MoveTo(start[0], start[1])
-		for _, c := range curves {
-			pdf.CurveBezierCubicTo(c[0], c[1], c[2], c[3], c[4], c[5])
-		}
-		pdf.ClosePath()
-		pdf.DrawPath("FD")
-	case model.ShapeDocument:
-		fold := math.Min(w*0.22, 22)
-		pdf.Polygon([]gofpdf.PointType{{X: x, Y: y}, {X: x + w - fold, Y: y}, {X: x + w, Y: y + fold}, {X: x + w, Y: y + h}, {X: x, Y: y + h}}, "FD")
-		pdf.Line(x+w-fold, y, x+w-fold, y+fold)
-		pdf.Line(x+w-fold, y+fold, x+w, y+fold)
-	case model.ShapePill:
-		pdf.RoundedRect(x, y, w, h, h/2, "1234", "FD")
-	case model.ShapeTextbox:
-		pdf.RoundedRect(x, y, w, h, 3, "1234", "FD")
-	case model.ShapeInfobox:
-		pdf.RoundedRect(x, y, w, h, 5, "1234", "FD")
-		accent := n.Accent
-		if accent == "" {
-			accent = theme.Accent
-		}
-		ar, ag, ab := hexRGBInt(accent, 124, 58, 237)
-		pdf.SetFillColor(ar, ag, ab)
-		pdf.Rect(x, y, 1.5, h, "F")
-		pdf.SetFillColor(fr, fg, fb)
-	case model.ShapeNote:
-		pdf.RoundedRect(x, y, w, h, 2, "1234", "FD")
-		fold := math.Min(18.0, math.Min(w, h)*0.28)
-		pdf.Polygon([]gofpdf.PointType{{X: x + w - fold, Y: y + h}, {X: x + w, Y: y + h - fold}, {X: x + w, Y: y + h}}, "FD")
-	case model.ShapeLane:
-		lr, lg, lb := hexRGBInt(paint.BgLane, 248, 250, 252)
-		pdf.SetFillColor(lr, lg, lb)
-		pdf.SetDashPattern([]float64{4, 3}, 0)
-		pdf.RoundedRect(x, y, w, h, 6, "1234", "FD")
-		pdf.SetDashPattern(nil, 0)
-	default:
-		pdf.RoundedRect(x, y, w, h, 6, "1234", "FD")
-	}
+	paintPDFShape(pdf, pdfNodeStyleFor(n), func(op string) {
+		drawNodeShapePDF(pdf, n, kind, x, y, w, h, op)
+	})
 
 	if model.IsContainer(n.Kind) {
 		if n.Label != "" {
@@ -517,14 +461,192 @@ func regularPolygonPDF(cx, cy, rx, ry float64, sides int, offset float64) []gofp
 	return points
 }
 
-func drawActorPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64, sr, sg, sb int) {
-	g := geom.ActorFigure(model.Rect{X: x, Y: y, W: w, H: h}, n.Label != "" || n.Subtitle != "", 1)
-	pdf.SetDrawColor(sr, sg, sb)
-	pdf.Ellipse(g.CenterX, g.HeadY, g.HeadRadius, g.HeadRadius, 0, "D")
-	pdf.Line(g.CenterX, g.ShoulderY, g.CenterX, g.FootY)
-	pdf.Line(g.ArmLeft, g.ArmY, g.ArmRight, g.ArmY)
-	pdf.Line(g.CenterX, g.FootY, g.LegLeft, g.FootY)
-	pdf.Line(g.CenterX, g.FootY, g.LegRight, g.FootY)
+// pdfPaint is a resolved PDF color; a is its alpha, and 0 paints nothing.
+type pdfPaint struct {
+	r, g, b int
+	a       float64
+}
+
+// resolvePDFPaint resolves any CSS color SVG accepts, using fallback when the
+// value cannot be resolved. Standalone SVG inherits black by default.
+func resolvePDFPaint(color, fallback string) pdfPaint {
+	if strings.EqualFold(strings.TrimSpace(color), "currentcolor") {
+		return pdfPaint{a: 1}
+	}
+	c, ok := theme.ParseColor(color)
+	if !ok {
+		c, ok = theme.ParseColor(fallback)
+	}
+	if !ok {
+		return pdfPaint{}
+	}
+	return pdfPaint{r: int(c.R), g: int(c.G), b: int(c.B), a: c.A}
+}
+
+// pdfShapeStyle carries the paint attributes shapeSVG gives a shape.
+type pdfShapeStyle struct {
+	fill, stroke   pdfPaint
+	width, opacity float64
+	dash           []float64
+}
+
+func pdfNodeStyleFor(n model.Node) pdfShapeStyle {
+	fill := n.Fill
+	if fill == "" {
+		fill = defaultFill(n.Kind)
+	}
+	stroke := n.Stroke
+	if stroke == "" {
+		stroke = paint.Border
+	}
+	s := pdfShapeStyle{width: 1.5, opacity: 1}
+	switch model.NormalizeShape(n.Kind) {
+	case model.ShapeTextbox, model.ShapeNote, model.ShapeInfobox:
+		s.width = 1
+	case model.ShapeLane:
+		fill, s.width, s.opacity, s.dash = paint.BgLane, 1, 0.95, []float64{6, 4}
+	case model.ShapeFrame:
+		fill, s.opacity = paint.BgLane, 0.92
+	}
+	s.fill = resolvePDFPaint(fill, paint.BgCard)
+	s.stroke = resolvePDFPaint(stroke, paint.Border)
+	return s
+}
+
+// paintPDFShape calls draw with an fpdf style string. Fill and stroke share one
+// pass when their alpha matches; otherwise each gets its own pass, because
+// fpdf applies a single alpha to both.
+func paintPDFShape(pdf *gofpdf.Fpdf, s pdfShapeStyle, draw func(op string)) {
+	pdf.SetLineWidth(s.width)
+	pdf.SetFillColor(s.fill.r, s.fill.g, s.fill.b)
+	pdf.SetDrawColor(s.stroke.r, s.stroke.g, s.stroke.b)
+	if s.dash != nil {
+		pdf.SetDashPattern(s.dash, 0)
+		defer pdf.SetDashPattern(nil, 0)
+	}
+	fa, sa := s.fill.a*s.opacity, s.stroke.a*s.opacity
+	if fa > 0 && fa == sa {
+		withPDFAlpha(pdf, fa, func() { draw("FD") })
+		return
+	}
+	if fa > 0 {
+		withPDFAlpha(pdf, fa, func() { draw("F") })
+	}
+	if sa > 0 {
+		withPDFAlpha(pdf, sa, func() { draw("D") })
+	}
+}
+
+func withPDFAlpha(pdf *gofpdf.Fpdf, alpha float64, fn func()) {
+	if alpha >= 1 {
+		fn()
+		return
+	}
+	pdf.SetAlpha(alpha, "Normal")
+	fn()
+	pdf.SetAlpha(1, "Normal")
+}
+
+// drawNodeShapePDF draws the silhouette shapeSVG draws, with op selecting fill
+// ("F"), stroke ("D") or both ("FD").
+func drawNodeShapePDF(pdf *gofpdf.Fpdf, n model.Node, kind model.ShapeKind, x, y, w, h float64, op string) {
+	fills := strings.Contains(op, "F")
+	strokes := strings.Contains(op, "D")
+	switch kind {
+	case model.ShapeActor:
+		if n.Icon != "" {
+			pdf.RoundedRect(x, y, w, h, 14, "1234", op)
+			return
+		}
+		g := geom.ActorFigure(model.Rect{X: x, Y: y, W: w, H: h}, n.Label != "" || n.Subtitle != "", 1)
+		pdf.Circle(g.CenterX, g.HeadY, g.HeadRadius, op)
+		if strokes {
+			pdf.SetLineCapStyle("round")
+			pdf.Line(g.CenterX, g.ShoulderY, g.CenterX, g.HipY)
+			pdf.Line(g.ArmLeft, g.ArmY, g.ArmRight, g.ArmY)
+			pdf.Line(g.CenterX, g.HipY, g.LegLeft, g.FootY)
+			pdf.Line(g.CenterX, g.HipY, g.LegRight, g.FootY)
+			pdf.SetLineCapStyle("butt")
+		}
+	case model.ShapeEllipse, model.ShapeCircle:
+		pdf.Ellipse(x+w/2, y+h/2, w/2, h/2, 0, op)
+	case model.ShapeDiamond:
+		cx, cy := x+w/2, y+h/2
+		pdf.Polygon([]gofpdf.PointType{{X: cx, Y: y}, {X: x + w, Y: cy}, {X: cx, Y: y + h}, {X: x, Y: cy}}, op)
+	case model.ShapeHexagon:
+		pdf.Polygon(regularPolygonPDF(x+w/2, y+h/2, w/2, h/2, 6, math.Pi/6), op)
+	case model.ShapeOctagon:
+		pdf.Polygon(regularPolygonPDF(x+w/2, y+h/2, w/2, h/2, 8, math.Pi/8), op)
+	case model.ShapeTriangle:
+		pdf.Polygon([]gofpdf.PointType{{X: x + w/2, Y: y}, {X: x + w, Y: y + h}, {X: x, Y: y + h}}, op)
+	case model.ShapeParallelogram:
+		skew := w * 0.15
+		pdf.Polygon([]gofpdf.PointType{{X: x + skew, Y: y}, {X: x + w, Y: y}, {X: x + w - skew, Y: y + h}, {X: x, Y: y + h}}, op)
+	case model.ShapeCylinder:
+		ry := CylinderRimRY(w, h)
+		// Fill the body without seams; stroke only the sides and bottom bulge
+		// so no line crosses the interior (parity with SVG).
+		if fills {
+			pdf.Rect(x, y+ry, w, h-2*ry, "F")
+			pdf.Arc(x+w/2, y+h-ry, w/2, ry, 0, 180, 360, "F")
+		}
+		if strokes {
+			pdf.Arc(x+w/2, y+h-ry, w/2, ry, 0, 180, 360, "D")
+			pdf.Line(x, y+ry, x, y+h-ry)
+			pdf.Line(x+w, y+ry, x+w, y+h-ry)
+		}
+		pdf.Ellipse(x+w/2, y+ry, w/2, ry, 0, op)
+	case model.ShapeCloud:
+		start, curves := cloudPath(model.Rect{X: x, Y: y, W: w, H: h})
+		pdf.MoveTo(start[0], start[1])
+		for _, c := range curves {
+			pdf.CurveBezierCubicTo(c[0], c[1], c[2], c[3], c[4], c[5])
+		}
+		pdf.ClosePath()
+		pdf.DrawPath(op)
+	case model.ShapeDocument:
+		fold := math.Min(w*0.22, 22)
+		pdf.Polygon([]gofpdf.PointType{{X: x, Y: y}, {X: x + w - fold, Y: y}, {X: x + w, Y: y + fold}, {X: x + w, Y: y + h}, {X: x, Y: y + h}}, op)
+		corner := []gofpdf.PointType{{X: x + w - fold, Y: y}, {X: x + w, Y: y + fold}, {X: x + w - fold, Y: y + fold}}
+		if fills {
+			c := resolvePDFPaint(paint.BgTextbox, theme.BgTextbox)
+			pdf.SetFillColor(c.r, c.g, c.b)
+			pdf.Polygon(corner, "F")
+			f := pdfNodeStyleFor(n).fill
+			pdf.SetFillColor(f.r, f.g, f.b)
+		}
+		if strokes {
+			pdf.Polygon(corner, "D")
+		}
+	case model.ShapePill:
+		pdf.RoundedRect(x, y, w, h, h/2, "1234", op)
+	case model.ShapeTextbox:
+		pdf.RoundedRect(x, y, w, h, 6, "1234", op)
+	case model.ShapeInfobox:
+		pdf.RoundedRect(x, y, w, h, 10, "1234", op)
+		if fills {
+			accent := n.Accent
+			if accent == "" {
+				accent = paint.AccentBrand
+			}
+			a := resolvePDFPaint(accent, theme.AccentBrand)
+			pdf.SetFillColor(a.r, a.g, a.b)
+			pdf.RoundedRect(x, y, 4, h, 2, "1234", "F")
+			f := pdfNodeStyleFor(n).fill
+			pdf.SetFillColor(f.r, f.g, f.b)
+		}
+	case model.ShapeNote:
+		pdf.RoundedRect(x, y, w, h, 4, "1234", op)
+		if fills {
+			pdf.Polygon([]gofpdf.PointType{{X: x + w - 18, Y: y + h}, {X: x + w, Y: y + h - 18}, {X: x + w, Y: y + h}}, "F")
+		}
+	case model.ShapeLane:
+		pdf.RoundedRect(x, y, w, h, theme.RadiusLane, "1234", op)
+	case model.ShapeFrame:
+		pdf.RoundedRect(x, y, w, h, 14, "1234", op)
+	default:
+		pdf.RoundedRect(x, y, w, h, theme.RadiusCard, "1234", op)
+	}
 }
 
 func drawPolishedLabelPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64) {
@@ -574,9 +696,12 @@ func drawCodeBlockPDF(pdf *gofpdf.Fpdf, n model.Node, x, y, w, h float64) {
 	if stroke == "" {
 		stroke = paint.Border
 	}
-	setPDFFillColor(pdf, fill)
-	setPDFDrawColor(pdf, stroke)
-	pdf.RoundedRect(x, y, w, h, 5, "1234", "FD")
+	paintPDFShape(pdf, pdfShapeStyle{
+		fill:    resolvePDFPaint(fill, paint.BgCode),
+		stroke:  resolvePDFPaint(stroke, paint.Border),
+		width:   1,
+		opacity: 1,
+	}, func(op string) { pdf.RoundedRect(x, y, w, h, 8, "1234", op) })
 
 	body := n.Code
 	if body == "" {
@@ -618,23 +743,80 @@ func drawPolishedEdgePDF(pdf *gofpdf.Fpdf, pts [][]float64, e model.Edge, lctx *
 	if stroke == "" {
 		stroke = paint.EdgeDefault
 	}
-	r, g, b := hexRGBInt(stroke, 100, 116, 139)
-	pdf.SetDrawColor(r, g, b)
+	c := resolvePDFPaint(stroke, theme.EdgeDefault)
+	pdf.SetDrawColor(c.r, c.g, c.b)
+	// Match polishedStrokeSegment: width, opacity, round joins and caps,
+	// dash rhythm, and the same rounded corner geometry.
+	pdf.SetLineWidth(theme.EdgeWidth)
+	pdf.SetLineCapStyle("round")
+	pdf.SetLineJoinStyle("round")
+	alpha := c.a
+	if opacity, err := strconv.ParseFloat(paint.EdgeOpacity, 64); err == nil {
+		alpha *= opacity
+	}
+	if alpha <= 0 {
+		return
+	}
+	if alpha < 1 {
+		pdf.SetAlpha(alpha, "Normal")
+	}
 	if e.Dashed {
-		pdf.SetDashPattern([]float64{4, 3}, 0)
+		pdf.SetDashPattern([]float64{5, 4}, 0)
 	} else {
 		pdf.SetDashPattern(nil, 0)
 	}
-	gpts := geom.SimplifyPath(segments[0])
-	gpts = geom.TrimArrowEnd(gpts)
-	for i := 1; i < len(gpts); i++ {
-		x1 := gpts[i-1].X - minX
-		y1 := gpts[i-1].Y - minY
-		x2 := gpts[i].X - minX
-		y2 := gpts[i].Y - minY
-		pdf.Line(x1, y1, x2, y2)
+	for _, seg := range segments {
+		gpts := geom.TrimArrowEnd(geom.SimplifyPath(seg))
+		if len(gpts) < 2 {
+			continue
+		}
+		pdfPathFromD(pdf, geom.RoundedPathD(gpts, theme.EdgeCorner), minX, minY)
+		pdf.DrawPath("D")
 	}
 	pdf.SetDashPattern(nil, 0)
+	pdf.SetAlpha(1, "Normal")
+	pdf.SetLineCapStyle("butt")
+	pdf.SetLineJoinStyle("miter")
+}
+
+// pdfPathFromD replays the M/L/Q path data produced by geom.RoundedPathD, so
+// PDF connectors use exactly the SVG connector geometry.
+func pdfPathFromD(pdf *gofpdf.Fpdf, d string, minX, minY float64) {
+	fields := strings.Fields(d)
+	num := func(i int) float64 {
+		v, _ := strconv.ParseFloat(fields[i], 64)
+		return v
+	}
+	var x0, y0 float64
+	for i := 0; i < len(fields); {
+		switch fields[i] {
+		case "M", "L":
+			if i+2 >= len(fields) {
+				return
+			}
+			x, y := num(i+1)-minX, num(i+2)-minY
+			if fields[i] == "M" {
+				pdf.MoveTo(x, y)
+			} else {
+				pdf.LineTo(x, y)
+			}
+			x0, y0 = x, y
+			i += 3
+		case "Q":
+			if i+4 >= len(fields) {
+				return
+			}
+			// fpdf's CurveTo emits the PDF "v" operator, which is not a
+			// quadratic Bézier. Elevate the quadratic to its exact cubic.
+			qx, qy := num(i+1)-minX, num(i+2)-minY
+			x, y := num(i+3)-minX, num(i+4)-minY
+			pdf.CurveBezierCubicTo(x0+2*(qx-x0)/3, y0+2*(qy-y0)/3, x+2*(qx-x)/3, y+2*(qy-y)/3, x, y)
+			x0, y0 = x, y
+			i += 5
+		default:
+			return
+		}
+	}
 }
 
 func drawArrowHeadPDF(pdf *gofpdf.Fpdf, pts [][]float64, e model.Edge, minX, minY float64) {
@@ -647,14 +829,16 @@ func drawArrowHeadPDF(pdf *gofpdf.Fpdf, pts [][]float64, e model.Edge, minX, min
 	if stroke == "" {
 		stroke = paint.FgMuted
 	}
-	r, g, b := hexRGBInt(stroke, 113, 113, 122)
-	pdf.SetFillColor(r, g, b)
+	c := resolvePDFPaint(stroke, theme.FgMuted)
+	pdf.SetFillColor(c.r, c.g, c.b)
 	t1, t2, t3 := geom.ArrowHeadPoints(ag.Prev, ag.Tip, theme.ArrowMarkerSize)
-	pdf.Polygon([]gofpdf.PointType{
-		{X: t1.X - minX, Y: t1.Y - minY},
-		{X: t2.X - minX, Y: t2.Y - minY},
-		{X: t3.X - minX, Y: t3.Y - minY},
-	}, "F")
+	withPDFAlpha(pdf, c.a, func() {
+		pdf.Polygon([]gofpdf.PointType{
+			{X: t1.X - minX, Y: t1.Y - minY},
+			{X: t2.X - minX, Y: t2.Y - minY},
+			{X: t3.X - minX, Y: t3.Y - minY},
+		}, "F")
+	})
 }
 
 func drawEdgeLabelGG(dc *gg.Context, pts [][]float64, e model.Edge, lctx *geom.EdgeLabelContext, vp Viewport, ox, oy, scale float64) {
@@ -673,7 +857,7 @@ func drawEdgeLabelGG(dc *gg.Context, pts [][]float64, e model.Edge, lctx *geom.E
 	boxH := layout.BoxH * scale
 	fontSize := layout.FontSize * scale
 	lineH := layout.LineH * scale
-	dc.SetRGB(1, 1, 1)
+	setGGColor(dc, paint.BgCard)
 	dc.DrawRoundedRectangle(px-boxW/2, py-boxH/2, boxW, boxH, 4*scale)
 	dc.FillPreserve()
 	setGGColor(dc, paint.Border)
@@ -698,7 +882,15 @@ func drawEdgeLabelPDF(pdf *gofpdf.Fpdf, pts [][]float64, e model.Edge, lctx *geo
 	if layout.BoxW <= 0 {
 		return
 	}
-	setPDFFont(pdf, "M", theme.SubSize)
+	// The same pill EdgeLabelSVG draws behind the text.
+	bx, by, bw, bh := layout.LabelRect()
+	paintPDFShape(pdf, pdfShapeStyle{
+		fill:    resolvePDFPaint(paint.BgCard, theme.BgCard),
+		stroke:  resolvePDFPaint(paint.Border, theme.Border),
+		width:   1,
+		opacity: 1,
+	}, func(op string) { pdf.RoundedRect(bx-minX, by-minY, bw, bh, 4, "1234", op) })
+	setPDFFont(pdf, "M", layout.FontSize)
 	setPDFTextColor(pdf, paint.FgMuted)
 	for i, line := range layout.Lines {
 		line = pdfText(line)
@@ -715,18 +907,18 @@ func setPDFFillColor(pdf *gofpdf.Fpdf, color string) {
 	pdf.SetFillColor(r, g, b)
 }
 
-func setPDFDrawColor(pdf *gofpdf.Fpdf, color string) {
-	r, g, b := hexRGBInt(color, 226, 232, 240)
-	pdf.SetDrawColor(r, g, b)
-}
-
 func setPDFTextColor(pdf *gofpdf.Fpdf, color string) {
 	r, g, b := hexRGBInt(color, 15, 23, 42)
 	pdf.SetTextColor(r, g, b)
 }
 
+// registerPDFFonts embeds the Inter faces once per document; decks call it
+// for every page.
 func registerPDFFonts(pdf *gofpdf.Fpdf) {
 	family := fonts.Family()
+	if pdf.GetFontDesc(family, "B").Ascent != 0 {
+		return
+	}
 	for _, pair := range []struct {
 		style string
 		data  []byte
@@ -771,24 +963,22 @@ func drawActorGG(dc *gg.Context, n model.Node, x, y, w, h, scale, sr, sg, sb flo
 	dc.SetRGB(sr, sg, sb)
 	dc.DrawCircle(g.CenterX, g.HeadY, g.HeadRadius)
 	dc.Stroke()
-	dc.DrawLine(g.CenterX, g.ShoulderY, g.CenterX, g.FootY)
+	dc.DrawLine(g.CenterX, g.ShoulderY, g.CenterX, g.HipY)
 	dc.Stroke()
 	dc.DrawLine(g.ArmLeft, g.ArmY, g.ArmRight, g.ArmY)
 	dc.Stroke()
-	dc.DrawLine(g.CenterX, g.FootY, g.LegLeft, g.FootY)
+	dc.DrawLine(g.CenterX, g.HipY, g.LegLeft, g.FootY)
 	dc.Stroke()
-	dc.DrawLine(g.CenterX, g.FootY, g.LegRight, g.FootY)
+	dc.DrawLine(g.CenterX, g.HipY, g.LegRight, g.FootY)
 	dc.Stroke()
 }
 
-func hexRGBInt(hex string, defR, defG, defB int) (int, int, int) {
-	hex = strings.TrimPrefix(strings.TrimSpace(hex), "#")
-	if len(hex) != 6 {
+// hexRGBInt resolves any CSS color ValidColor accepts, ignoring alpha;
+// transparent or unresolvable values use the default.
+func hexRGBInt(color string, defR, defG, defB int) (int, int, int) {
+	c, ok := theme.ParseColor(color)
+	if !ok || c.A == 0 {
 		return defR, defG, defB
 	}
-	var r, g, b int
-	if _, err := fmt.Sscanf(hex, "%02x%02x%02x", &r, &g, &b); err != nil {
-		return defR, defG, defB
-	}
-	return r, g, b
+	return int(c.R), int(c.G), int(c.B)
 }
