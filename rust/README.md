@@ -14,7 +14,7 @@ mask rust-studio
 
 Open `rust/target/sceno-studio.html` in a browser. You can copy that single file to another computer. It includes the engine, sample files, fonts and Morrow compiler. It needs no server or network connection.
 
-1. Select **Receipt** in the sample. Choose **Below**, select **queue** and click **Place**. The editor replaces `leftOf=db` with `below=queue`. You can also drag a shape to adjust its position in four-pixel steps.
+1. Select **Receipt** in the sample. Choose **Below**, select **queue** and click **Place**. The editor replaces `leftOf=db` with `below=queue`. You can also drag a shape to adjust its position in four-pixel steps. If a move would cause a collision, Studio puts the shape back and keeps the source unchanged. The placement controls stay open so you can try another direction.
 2. Open **Examples** and select **presentation.kdl** to step through a deck. The score in the preview applies to the selected slide.
 3. Try **Morrow**. Change the value of `wrap` from 4 to 3 and choose **Generate KDL**. The component lays out the stages in alternating rows. You can edit the generated diagram or undo the replacement.
 4. Save the source with **Export → KDL source** or Ctrl/⌘+S. The browser downloads a copy. Edits live in this tab until you save them. Reloading discards them.
@@ -37,9 +37,11 @@ bin=rust/target/release/sceno-rs
 "$bin" render -i examples/slides-demo.kdl --slide 2 -o rust/target/page.svg
 ```
 
-Use `-i -` for standard input. For an extensionless output name, Rust defaults to SVG. Use `-format png,pdf` to choose formats. For decks, `--all` writes numbered SVG and PNG files, an HTML view of slide one, a PDF and a `.slides.html` presentation.
+Use `-i -` for standard input. For an extensionless output name, Rust defaults to SVG. Use `-format png,pdf` to choose formats or `-format all` for every format. Sceno creates missing output directories. For decks, `--all` writes numbered SVG and PNG files, an HTML view of slide one, a PDF and a `.slides.html` presentation.
 
-The three diagnostic commands currently share a compact JSON report. It includes the minimum slide score, individual scores, findings, shape bounds, title and icon positions, connector points and label boxes. Lines and slide numbers start at one. Zero means the issue has no associated line or slide. The report may suggest `overlap=allow` for an intentional overlap. You must make that edit by hand. Studio only applies position changes that pass review.
+Use `validate` to gate a build. It exits with status 1 when the diagram has errors. You can still run `advise` and `describe` to inspect a collision. If parsing fails, `describe` exits with status 2 because it has no geometry to show.
+
+With `--json`, the three diagnostic commands share a compact report. It includes the minimum slide score, individual scores, findings, shape bounds, title and icon positions, connector points and label boxes. Lines and slide numbers start at one. Zero means the issue has no associated line or slide. The report may suggest `overlap=allow` for an intentional overlap. You must make that edit by hand. Studio only applies position changes that pass review.
 
 ## Write a component
 
@@ -59,11 +61,11 @@ A plain Cargo build leaves Morrow, PNG and PDF out. `mask rust-build` enables bo
 
 Run `mask rust-check` from the repository root with the usual Go build prerequisites. It runs the Rust tests and lint checks, verifies the Go baseline, compares Rust with it and exercises every native export. For browser tests, follow the [website test setup](../website/README.md) to install Playwright, Chromium and axe-core, then run `mask test-studio`. Run `SCENO_WEBKIT=1 node --test rust/web/browser.test.cjs` to test WebKit too.
 
-The [reference data](tests/contract.json) covers the repository examples, starter files and seven focused cases. [The comparison](tools/compare.mjs) records diagnostic codes, slide numbers, repair targets and properties, scores, node IDs, kinds, labels, bounds, interior measurements, routes, label boxes and SVG viewports. It normalizes line breaks for Go's display labels, rounds geometry to six decimal places and allows half a pixel for node bounds. Use `node rust/tools/compare.mjs --record` only after reviewing an intentional Go change. Review the fixture diff before committing it.
+The [reference data](tests/contract.json) covers the repository examples, starter files and ten focused cases. [The comparison](tools/compare.mjs) records diagnostic codes, slide numbers, repair targets and properties, scores, node IDs, kinds, labels, bounds, interior measurements, routes, label boxes, SVG viewports and the text and position of each visible SVG text run. It normalizes line breaks for Go's display labels, rounds geometry to six decimal places and allows half a pixel for node bounds. Use `node rust/tools/compare.mjs --record` only after reviewing an intentional Go change. Review the fixture diff before committing it.
 
 ### What still needs Go
 
-- The prototype covers a subset of the CLI. Keep using Go for `init`, `docs`, `preview`, explicit sketch painting, existing automation and the full scene stack, ASCII map and repair catalog. KDL `style=sketch` controls routing in both engines. Both default to polished painting.
+- The prototype covers a subset of the CLI. Keep using Go for `init`, `docs`, `preview`, explicit sketch painting, existing automation and the full scene stack, ASCII map and repair catalog. KDL `style=sketch` controls routing in both engines. Both default to polished painting. The Rust CLI prints a reminder when rendering a file that requests sketch styling.
 - Studio can repair node collisions. Go also checks and offers repairs for other findings. The Rust parser rejects some ambiguous inputs Go accepts, including shapes outside slide blocks in a deck.
 - Matching geometry does not guarantee identical pixels. SVG text sizes may be fractional. Rust PDF keeps text selectable and omits the soft SVG shadow. Its font subsets are per page. The browser and native PNG renderers differ.
 - The router limits repeated work on very crowded diagrams. A stress test with 144 nodes and 200 edges produced different routes and collision counts after Rust reached its cap. Test dense diagrams with Go before relying on them.
