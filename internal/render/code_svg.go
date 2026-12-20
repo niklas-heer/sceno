@@ -7,7 +7,6 @@ import (
 	"github.com/niklas-heer/sceno/internal/fonts"
 	"github.com/niklas-heer/sceno/internal/highlight"
 	"github.com/niklas-heer/sceno/internal/model"
-	"golang.org/x/image/font"
 )
 
 const codeFontSize = 11.0
@@ -85,12 +84,7 @@ func expandCodeTabs(line string) string {
 // Use fractional font advances; rounding each highlighted span compounds
 // spacing errors across a line, and byte counts mismeasure Unicode entirely.
 func codeSpanWidth(text string) float64 {
-	face, err := fonts.Face(fonts.WeightRegular, codeFontSize)
-	if err != nil {
-		return fonts.TextWidth(text, codeFontSize, fonts.WeightRegular)
-	}
-	defer face.Close()
-	return float64(font.MeasureString(face, text)) / 64
+	return fonts.TextAdvance(text, codeFontSize, fonts.WeightRegular)
 }
 
 func codeColor(k highlight.Kind) string {
