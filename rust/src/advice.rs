@@ -376,17 +376,6 @@ fn fixed(n: &Node) -> bool {
     num("x") && num("y")
 }
 
-fn allow_overlap(n: &Node) -> bool {
-    ["overlap", "allowOverlap", "allow-overlap"]
-        .iter()
-        .any(|k| {
-            n.props.get(*k).is_some_and(|s| {
-                let s = s.trim();
-                s.eq_ignore_ascii_case("allow") || s.eq_ignore_ascii_case("true")
-            })
-        })
-}
-
 fn count_primary(d: &Diagram) -> usize {
     d.nodes
         .iter()
@@ -464,7 +453,7 @@ fn occlusion_count(d: &Diagram) -> usize {
     let mut count = 0;
     for i in 0..nodes.len() {
         for j in 0..i {
-            if allow_overlap(nodes[i]) || allow_overlap(nodes[j]) {
+            if nodes[i].allows_overlap() || nodes[j].allows_overlap() {
                 continue;
             }
             if overlap_area(nodes[i].rect, nodes[j].rect) >= 4.0 {
@@ -494,7 +483,7 @@ fn rule_collision_plane(ctx: &Ctx, out: &mut Vec<Finding>) {
     for i in 0..items.len() {
         for j in i + 1..items.len() {
             let (a, b) = (items[i], items[j]);
-            if allow_overlap(a) || allow_overlap(b) || !rects_overlap(a.rect, b.rect, 0.0) {
+            if a.allows_overlap() || b.allows_overlap() || !rects_overlap(a.rect, b.rect, 0.0) {
                 continue;
             }
             out.push(

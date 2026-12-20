@@ -166,6 +166,36 @@ fn occlusion_and_plane_overlap() {
     assert!(!codes(&issues).contains(&"occluded"));
 }
 
+/// The parser resolves overlap aliases in source order into the canonical
+/// `allowOverlap`; advice must follow that, not any truthy alias.
+#[test]
+fn overlap_alias_precedence_follows_the_parser_in_both_orders() {
+    let source = |props: &str| {
+        format!(
+            "diagram layout=free {{\n shape box a \"A\" x=10 y=10\n shape box b \"B\" x=20 y=20 {props}\n}}"
+        )
+    };
+    for (props, allowed) in [
+        ("overlap=allow allowOverlap=false", false),
+        ("allowOverlap=false overlap=allow", true),
+        ("allow-overlap=true allowOverlap=false", false),
+        ("allowOverlap=true overlap=false", false),
+    ] {
+        let mut d = crate::parser::parse(&source(props))
+            .expect("valid source")
+            .remove(0);
+        assert_eq!(d.nodes[1].allows_overlap(), allowed, "{props}");
+        crate::layout::place(&mut d);
+        crate::routing::route(&mut d);
+        let (_, issues) = analyze(&d, &[]);
+        assert_eq!(
+            codes(&issues).contains(&"occluded"),
+            !allowed,
+            "{props}: {issues:?}"
+        );
+    }
+}
+
 #[test]
 fn column_misalignment_is_a_warning() {
     let d = diagram(

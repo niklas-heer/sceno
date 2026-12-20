@@ -147,11 +147,6 @@ fn grid_index(s: &str) -> Option<i32> {
     Some(v.min(f64::from(MAX_GRID_COORDINATE + 1)) as i32)
 }
 
-fn truthy_overlap(s: &str) -> bool {
-    let s = s.trim();
-    s.eq_ignore_ascii_case("allow") || s.eq_ignore_ascii_case("true")
-}
-
 const DIRECTIONS: [&str; 5] = ["rightOf", "leftOf", "above", "below", "near"];
 
 impl LNode {
@@ -214,8 +209,7 @@ impl LNode {
             fixed,
             dx: prop_num(n, &["dx"]).unwrap_or(0.0),
             dy: prop_num(n, &["dy"]).unwrap_or(0.0),
-            allow_overlap: prop(n, &["overlap", "allowOverlap", "allow-overlap"])
-                .is_some_and(truthy_overlap),
+            allow_overlap: n.allows_overlap(),
             parent: prop(n, &["parent"]).unwrap_or("").to_string(),
             min_w: prop_num(n, &["w"]).unwrap_or(0.0),
             min_h: prop_num(n, &["h"]).unwrap_or(0.0),

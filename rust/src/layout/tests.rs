@@ -163,6 +163,31 @@ fn nudge_collision_is_reported() {
     assert!(place(&mut d).is_empty());
 }
 
+/// `overlap=allow allowOverlap=false` must not hide a collision: the parser's
+/// canonical `allowOverlap` (last alias in source order) decides.
+#[test]
+fn overlap_alias_precedence_follows_the_parser_in_both_orders() {
+    for (props, collides) in [
+        ("overlap=allow allowOverlap=false", true),
+        ("allowOverlap=false overlap=allow", false),
+        ("allow-overlap=true allowOverlap=false", true),
+        ("allowOverlap=true overlap=false", true),
+    ] {
+        let source = format!(
+            "diagram layout=free {{\n shape box a \"A\" x=10 y=10\n shape box b \"B\" x=20 y=20 {props}\n}}"
+        );
+        let mut d = crate::parser::parse(&source)
+            .expect("valid source")
+            .remove(0);
+        let issues = place(&mut d);
+        assert_eq!(
+            issues.iter().any(|i| i.code == "collision"),
+            collides,
+            "{props}: {issues:?}"
+        );
+    }
+}
+
 #[test]
 fn relative_cycle_and_missing_target_are_blocking() {
     let mut d = Diagram {

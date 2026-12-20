@@ -218,6 +218,121 @@ fn shared_lines_and_duplicate_properties_are_refused() {
     );
 }
 
+/// Two independent collisions (and occlusions) on one slide.
+const TWO_COLLISIONS: &str = "diagram layout=free {\n shape box a \"A\" x=10 y=10\n shape box b \"B\" x=20 y=20\n shape box c \"C\" x=900 y=600\n shape box d \"D\" x=910 y=610\n}";
+
+fn collision_for<'a>(report: &'a Report, nodes: [&str; 2]) -> Option<&'a Issue> {
+    report
+        .errors
+        .iter()
+        .find(|i| i.code == COLLISION && i.slide_index == 1 && i.nodes == nodes)
+}
+
+fn has_occlusion(report: &Report, nodes: [&str; 2]) -> bool {
+    all_issues(report).any(|i| i.code == OCCLUDED && i.nodes == nodes)
+}
+
+/// Applies the first offered repair for `nodes` that verifies.
+fn repair_pair(source: &str, nodes: [&str; 2]) -> String {
+    let report = engine::evaluate(source);
+    let issue = collision_for(&report, nodes).expect("targeted collision");
+    let mut errors = Vec::new();
+    for repair in candidates(&report.slides[0], issue) {
+        match apply(source, 1, &issue.nodes, &repair) {
+            Ok(updated) => return updated,
+            Err(err) => errors.push(err),
+        }
+    }
+    panic!("no repair for {nodes:?} verified: {errors:?}");
+}
+
+#[test]
+fn unrelated_collision_and_occlusion_do_not_block_a_repair() {
+    let before = engine::evaluate(TWO_COLLISIONS);
+    for pair in [["a", "b"], ["c", "d"]] {
+        assert!(
+            collision_for(&before, pair).is_some(),
+            "{:?}",
+            before.errors
+        );
+        assert!(has_occlusion(&before, pair), "{:?}", before.warnings);
+    }
+    // Fixing a,b leaves c,d untouched; fixing c,d leaves a,b untouched.
+    for (fix, other, line) in [(["a", "b"], ["c", "d"], 3), (["c", "d"], ["a", "b"], 5)] {
+        let updated = repair_pair(TWO_COLLISIONS, fix);
+        assert_eq!(changed_lines(TWO_COLLISIONS, &updated), [line]);
+        let after = engine::evaluate(&updated);
+        assert!(collision_for(&after, fix).is_none());
+        assert!(!has_occlusion(&after, fix));
+        assert!(collision_for(&after, other).is_some());
+        assert!(has_occlusion(&after, other));
+    }
+}
+
+#[test]
+fn two_collisions_resolve_when_moves_apply_sequentially() {
+    let first = repair_pair(TWO_COLLISIONS, ["a", "b"]);
+    let second = repair_pair(&first, ["c", "d"]);
+    assert_eq!(changed_lines(TWO_COLLISIONS, &second), [3, 5]);
+    let after = engine::evaluate(&second);
+    assert!(after.ok, "{:?}", after.errors);
+    assert!(
+        !all_issues(&after).any(|i| i.code == COLLISION || i.code == OCCLUDED),
+        "{:?} {:?}",
+        after.errors,
+        after.warnings
+    );
+    // The reverse order reaches a clean slide too.
+    let reverse = repair_pair(&repair_pair(TWO_COLLISIONS, ["c", "d"]), ["a", "b"]);
+    assert!(engine::evaluate(&reverse).ok);
+}
+
+#[test]
+fn occlusion_evidence_is_local_but_tracks_its_participants() {
+    let report = engine::evaluate(TWO_COLLISIONS);
+    let issue = all_issues(&report)
+        .find(|i| i.code == OCCLUDED && i.nodes == ["c", "d"])
+        .expect("occluded c,d")
+        .clone();
+    let base = evidence(&issue, report.slides.first());
+    let moved = |id: &str, by: f64| {
+        let mut d = report.slides[0].clone();
+        d.nodes.iter_mut().find(|n| n.id == id).unwrap().rect.x += by;
+        evidence(&issue, Some(&d))
+    };
+    assert_eq!(
+        moved("b", 300.0),
+        base,
+        "an unrelated move keeps the evidence"
+    );
+    assert_ne!(moved("d", 5.0), base, "a participant move changes it");
+    let (Some(old), (_, Some(grown))) = (base.1, moved("d", -5.0)) else {
+        panic!("occlusion evidence carries an area");
+    };
+    assert!(grown > old, "moving d onto c grows the overlap");
+}
+
+#[test]
+fn a_structural_regression_elsewhere_still_refuses_the_repair() {
+    // A repaired b that lands on c trades one collision for another.
+    let (_, repairs) = offered(COLLISION_CASE, 1);
+    let x_repair = repairs
+        .iter()
+        .find(|r| r.properties.contains_key("x"))
+        .unwrap();
+    let report = engine::evaluate(COLLISION_CASE);
+    let b = node(&report.slides[0], "b").unwrap().rect;
+    let new_x: f64 = x_repair.properties["x"].parse().unwrap();
+    let c_x = format_number((b.right() + 30.0).max(new_x + 4.0));
+    let source = format!(
+        "diagram layout=free {{\n shape box a \"A\" x=10 y=10\n shape box b \"B\" x=20 y=20\n shape box c \"C\" x={c_x} y=20\n shape box e \"E\" x=900 y=600\n shape box f \"F\" x=910 y=610\n}}"
+    );
+    let before = engine::evaluate(&source);
+    let issue = collision_for(&before, ["a", "b"]).expect("a,b collision");
+    let err = apply(&source, 1, &issue.nodes, x_repair).unwrap_err();
+    assert!(err.contains("structural finding"), "{err}");
+}
+
 #[test]
 fn a_repair_that_creates_another_collision_is_rejected() {
     let (_, repairs) = offered(COLLISION_CASE, 1);

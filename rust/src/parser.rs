@@ -855,7 +855,7 @@ fn apply_node_props(node: &mut NodeSpec, props: &[&Tok]) -> PResult<()> {
     }
     if let Some(allow) = overlap {
         node.props
-            .insert("allowOverlap".to_string(), allow.to_string());
+            .insert(crate::model::ALLOW_OVERLAP.to_string(), allow.to_string());
     }
     if let Some(lang) = lang {
         node.props.insert("lang".to_string(), lang);

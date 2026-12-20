@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 const DEFAULT_GAP: f64 = 28.0;
 const SET_PROPERTY: &str = "set_property";
 const COLLISION: &str = "collision";
+const OCCLUDED: &str = "occluded";
+const TEXT_OVERFLOW: &str = "text_overflow";
 /// Go's readability and style categories plus Rust-only notices. Every other
 /// code is structural and must not regress.
 const NON_STRUCTURAL: [&str; 8] = [
@@ -55,7 +57,7 @@ pub fn candidates(d: &Diagram, issue: &Issue) -> Vec<Repair> {
 pub(crate) fn suggestions(d: &Diagram, issue: &Issue) -> Vec<Repair> {
     let margin = match issue.code.as_str() {
         COLLISION => gap(d) / 2.,
-        "occluded" => 0.,
+        OCCLUDED => 0.,
         _ => return Vec::new(),
     };
     let mut changes = moves(d, issue, margin);
@@ -401,21 +403,41 @@ fn structural_evidence(report: &Report) -> BTreeMap<String, Vec<Observed>> {
     groups
 }
 
-/// Collisions carry their overlap in the message plus both bounds. Findings
-/// without explicit geometry conservatively retain the slide's whole scene.
+/// Evidence that decides whether a remaining structural finding is unchanged.
+///
+/// Pairwise overlap findings (`collision`, `occluded`) depend only on their
+/// two participants' bounds, so they carry the message plus both rects and
+/// the intersection area: moving an unrelated shape leaves them intact, while
+/// any change to either participant still counts as changed evidence.
+/// `text_overflow` depends only on its node's own content and size, never on
+/// its position. Every other finding conservatively keeps the whole scene.
 fn evidence(issue: &Issue, slide: Option<&Diagram>) -> (String, Option<f64>) {
-    if issue.code == COLLISION && issue.nodes.len() == 2 {
-        let rects: Vec<Option<Rect>> = issue
+    let participants: Option<Vec<&Node>> = slide.and_then(|d| {
+        issue
             .nodes
             .iter()
-            .map(|id| slide.and_then(|d| node(d, id)).map(|n| n.rect))
-            .collect();
-        let area = match (rects[0], rects[1]) {
-            (Some(a), Some(b)) => Some(intersection_area(a, b)),
-            _ => None,
-        };
-        let data = serde_json::to_string(&(&issue.message, rects)).expect("serializable evidence");
-        return (data, area);
+            .map(|id| node(d, id))
+            .collect::<Option<Vec<_>>>()
+    });
+    match (issue.code.as_str(), participants.as_deref()) {
+        (COLLISION | OCCLUDED, Some([a, b])) if a.id != b.id => {
+            let data = serde_json::to_string(&(&issue.message, [a.rect, b.rect]))
+                .expect("serializable evidence");
+            return (data, Some(intersection_area(a.rect, b.rect)));
+        }
+        (TEXT_OVERFLOW, Some([n])) => {
+            let mut content = (*n).clone();
+            for key in ["x", "y", "dx", "dy"] {
+                content.props.remove(key);
+            }
+            content.line = 0;
+            content.rect.x = 0.0;
+            content.rect.y = 0.0;
+            let data =
+                serde_json::to_string(&(&issue.message, content)).expect("serializable evidence");
+            return (data, None);
+        }
+        _ => {}
     }
     let scene = slide.map(|d| {
         let nodes: Vec<_> = d.nodes.iter().map(|n| (&n.id, n.rect)).collect();

@@ -34,6 +34,31 @@ pub struct Node {
     pub interior: Option<ContentLayout>,
 }
 
+/// Canonical overlap property. The parser resolves `overlap`, `allowOverlap`
+/// and `allow-overlap` in source order (the last one wins) and stores the
+/// result here, while the raw alias spellings stay in `props` too.
+pub const ALLOW_OVERLAP: &str = "allowOverlap";
+const OVERLAP_ALIASES: [&str; 2] = ["overlap", "allow-overlap"];
+
+impl Node {
+    /// Whether the author declared this node's overlap intentional. The
+    /// canonical `allowOverlap` value decides whenever it is present, so
+    /// `overlap=allow allowOverlap=false` does not allow overlap. Nodes built
+    /// without the parser fall back to the alias spellings.
+    pub fn allows_overlap(&self) -> bool {
+        let truthy = |s: &String| {
+            let s = s.trim();
+            s.eq_ignore_ascii_case("allow") || s.eq_ignore_ascii_case("true")
+        };
+        match self.props.get(ALLOW_OVERLAP) {
+            Some(value) => truthy(value),
+            None => OVERLAP_ALIASES
+                .iter()
+                .any(|k| self.props.get(*k).is_some_and(truthy)),
+        }
+    }
+}
+
 /// Interior grid for icon, title and subtitle, relative to the node origin.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct ContentLayout {
