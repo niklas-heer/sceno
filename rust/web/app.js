@@ -218,6 +218,8 @@ async function reviewRepair(issue, candidate) {
 }
 function update(now = false, keepID, checked) {
   const id = ++revision
+  clearTimeout(noticeTimer)
+  $('notice').hidden = true
   clearTimeout(debounce)
   setReady(false)
   highlight()
