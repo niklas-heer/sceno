@@ -74,9 +74,9 @@
       </section>
       <section id="source-panel" role="tabpanel" aria-labelledby="source-tab" hidden>
         <div class="source-heading"><h2>KDL source</h2><span id="cursor-position"></span></div>
-        <p class="source-description">Save to update the file and preview.</p>
+        <div class="source-description"><span>Save to update the preview.</span><label><input id="wrap-lines" type="checkbox" checked> Wrap lines</label></div>
         <div id="source-conflict" class="notice warning" hidden><p>The file changed outside this editor. Your draft is preserved.</p><button id="reload-source" class="text-button">Discard draft and load latest</button></div>
-        <label class="sr-only" for="source-editor">KDL diagram source</label><p id="source-keyboard" class="sr-only">Tab inserts two spaces. Press Escape to leave the editor.</p><textarea readonly id="source-editor" class="source-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="source-help source-keyboard"></textarea>
+        <label class="sr-only" for="source-editor">KDL diagram source</label><p id="source-keyboard" class="sr-only">Tab inserts two spaces. Press Escape to leave the editor.</p><textarea readonly id="source-editor" class="source-editor wrapped" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="source-help source-keyboard"></textarea>
         <div class="source-footer"><span id="source-help">Ctrl / ⌘ + S to save</span><button id="save-source" class="button primary" disabled>Save changes<svg><use href="#icon-arrow"/></svg></button></div><p id="source-feedback" class="inline-feedback" role="status"></p>
       </section>
     </aside>

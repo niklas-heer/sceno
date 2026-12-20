@@ -49,6 +49,10 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   await page.click("#selection-source");
   const editor = page.locator("#source-editor");
   assert.match(await editor.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), /shape actor devs/);
+  await page.uncheck("#wrap-lines");
+  assert.equal(await editor.evaluate(el => getComputedStyle(el).whiteSpace), "pre");
+  await page.check("#wrap-lines");
+  assert.equal(await editor.inputValue(), original);
   assert.equal(snapshots, 1);
   await page.click("#insights-tab");
   await page.click("#slide-tabs button:nth-child(2)");
@@ -137,6 +141,7 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   for (const tab of ["#source-tab", "#insights-tab"]) {
     await page.click(tab);
     await checkAccessibility();
+    if (tab === "#source-tab") assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   assert.deepEqual(errors, []);

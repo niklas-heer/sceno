@@ -477,7 +477,19 @@
     const start = lines.slice(0, index).reduce((sum, text) => sum + text.length + 1, 0);
     editor.focus(); editor.setSelectionRange(start, start + lines[index].length);
     editor.scrollLeft = 0;
-    editor.scrollTop = Math.max(0, index * parseFloat(getComputedStyle(editor).lineHeight) - editor.clientHeight / 3);
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight);
+    let offset = index * lineHeight;
+    if (index && $("wrap-lines").checked) {
+      // Measure just the preceding lines using the editor's actual wrap width.
+      const probe = editor.cloneNode(false);
+      probe.removeAttribute("id");
+      probe.style.cssText = `position:fixed;visibility:hidden;width:${editor.clientWidth}px;height:0;min-height:0;border:0;padding-block:0;overflow:hidden`;
+      probe.value = editor.value.slice(0, start - 1);
+      document.body.append(probe);
+      offset = probe.scrollHeight;
+      probe.remove();
+    }
+    editor.scrollTop = Math.max(0, offset - editor.clientHeight / 3);
   }
   async function saveSource() {
     if (ui.busy || !ui.draftDirty || ui.conflict || ui.state?.file_error) return;
@@ -625,6 +637,7 @@
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") setExportMenu(false); });
   $("insights-tab").addEventListener("click", () => switchPanel("insights"));
   $("source-tab").addEventListener("click", () => switchPanel("source"));
+  $("wrap-lines").addEventListener("change", () => $("source-editor").classList.toggle("wrapped", $("wrap-lines").checked));
   $("source-editor").addEventListener("selectionchange", updateCursor);
   document.querySelector(".inspector-tabs").addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;

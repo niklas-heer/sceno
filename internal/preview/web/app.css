@@ -169,8 +169,10 @@ h2{font-size:15px;letter-spacing:-.3px;font-weight:600;margin:0}
 .selection-panel pre{font-size:12px;line-height:1.7;color:var(--muted);background:var(--code);padding:10px;border-radius:7px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px}
 #source-panel{display:flex;flex-direction:column;padding:24px 19px 12px;flex:1;min-height:0}
 .source-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.source-heading h2{margin-top:7px}
-.source-description{font-size:13px;color:var(--muted);line-height:1.6;margin:12px 0 18px}
+.source-description{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted);line-height:1.6;margin:4px 0 14px}
+.source-description label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px}
+#wrap-lines{accent-color:var(--accent);margin:0}
+.source-editor.wrapped{white-space:pre-wrap;overflow-wrap:anywhere}
 .source-editor{resize:none;flex:1;min-height:160px;tab-size:2;width:100%;border:1px solid var(--border);border-radius:9px;background:var(--code);padding:15px 12px;line-height:1.75;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:var(--ink);white-space:pre;overflow:auto;scrollbar-width:thin}
 .source-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:14px}
 .source-footer>span{font-size:11px;color:var(--muted)}
@@ -229,7 +231,6 @@ h2{font-size:15px;letter-spacing:-.3px;font-weight:600;margin:0}
 .finding-card.active{box-shadow:0 0 0 1px var(--accent)}
 #source-panel{overflow:auto}
 .source-heading h2{margin:0}
-.source-description{margin:4px 0 14px}
 #source-help{font-size:12px}
 #save-source{font-size:13px}
 #repair-choice{display:flex;align-items:center;gap:12px;margin:20px 0 0;font-size:13px}
