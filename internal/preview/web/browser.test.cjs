@@ -58,6 +58,21 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   const html = await fs.readFile(await (await download).path(), "utf8");
   assert.ok(html.includes("Self-service flow") && !html.includes("Who uses it") && html.includes("data:font/ttf;base64,"));
 
+  await page.click("#export-toggle");
+  const presentation = page.waitForEvent("download");
+  await page.click('[data-export="slides"]');
+  const deck = await browser.newPage({ viewport: { width: 1440, height: 600 }, reducedMotion: "reduce" });
+  await deck.setContent(await fs.readFile(await (await presentation).path(), "utf8"));
+  const frame = await deck.locator(".slide-inner").first().boundingBox();
+  assert.ok(frame.y >= 0 && frame.y + frame.height < (await deck.locator("nav").boundingBox()).y);
+  await deck.keyboard.press("End");
+  assert.equal(await deck.textContent("#position"), "3 / 3");
+  await deck.locator("#prev").press("Space");
+  assert.equal(await deck.textContent("#position"), "2 / 3");
+  await deck.setViewportSize({ width: 360, height: 740 });
+  assert.ok(await deck.evaluate(() => document.getElementById("deck").scrollWidth <= innerWidth));
+  await deck.close();
+
   const collision = `diagram layout=free gap=20 {
   slide "First" {
     shape box a "A" x=0 y=150 w=100 h=80

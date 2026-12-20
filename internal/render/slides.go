@@ -33,19 +33,19 @@ func SlidesHTML(deck model.Deck) string {
 	b.WriteString(paint.SlideCSS())
 	b.WriteString(`
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:var(--background);color:var(--foreground)}
-.deck{height:100vh;overflow-y:auto;scroll-snap-type:y mandatory;scroll-behavior:smooth}
-.slide{scroll-snap-align:start;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px 48px;gap:20px}
+.deck{height:100vh;height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;scroll-behavior:smooth}
+.slide{scroll-snap-align:start;height:100%;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px 3vw 76px}
 .slide-inner svg{display:block;width:100%;height:100%}
-.deck-hdr{position:fixed;top:16px;left:24px;z-index:10;font-size:0.75rem;color:var(--muted-foreground);background:var(--card);border:1px solid var(--border);padding:6px 12px;border-radius:9999px;box-shadow:0 1px 2px var(--ring)}
-.deck-hdr kbd{font-family:inherit;background:var(--muted);padding:2px 6px;border-radius:4px;margin:0 2px}
-.nav{position:fixed;bottom:24px;right:24px;z-index:10;display:flex;gap:8px}
-.nav button{font:inherit;border:1px solid var(--border);background:var(--card);color:var(--foreground);padding:8px 14px;border-radius:calc(var(--radius));cursor:pointer;box-shadow:0 1px 2px var(--ring)}
+.nav{position:fixed;inset:auto 3vw 16px;z-index:10;display:flex;align-items:center;gap:8px;font-size:14px}
+.nav output{margin-right:auto;font-variant-numeric:tabular-nums}
+.nav button{font:inherit;border:1px solid var(--border);background:var(--card);color:var(--foreground);padding:10px 14px;border-radius:var(--radius);cursor:pointer}
 .nav button:hover{background:var(--muted)}
-.slide-inner{width:100%;max-width:min(96vw,` + fmt.Sprintf("%.0fpx", sw) + `);aspect-ratio:` + aspectRatioCSS(aspect) + `;border:1px solid var(--border);border-radius:calc(var(--radius) * 2);box-shadow:0 1px 2px var(--ring),0 16px 48px rgb(9 9 11 / 6%);overflow:hidden;position:relative}
-@media print{.deck-hdr,.nav{display:none}.slide{page-break-after:always;min-height:100vh}}
+.nav button[aria-disabled=true]{opacity:.5;cursor:default}
+.slide-inner{width:100%;max-width:min(94vw,` + fmt.Sprintf("%.0fpx", sw) + `,calc((100dvh - 92px) * (` + aspectRatioCSS(aspect) + `)));aspect-ratio:` + aspectRatioCSS(aspect) + `;border:1px solid var(--border);border-radius:calc(var(--radius) * 2);box-shadow:0 1px 2px var(--ring),0 16px 48px rgb(9 9 11 / 6%);overflow:hidden}
+@media(prefers-reduced-motion:reduce){.deck{scroll-behavior:auto}}
+@media print{.nav{display:none}.deck{overflow:visible;height:auto}.slide{height:100vh;padding:0;break-after:page}.slide:last-child{break-after:auto}.slide-inner{border:0;box-shadow:none}}
 </style></head><body` + bodyClass + `>`)
-	b.WriteString(`<div class="deck-hdr"><kbd>←</kbd><kbd>→</kbd> navigate · ` + fmt.Sprintf("%d", len(deck.Slides)) + ` slides</div>`)
-	b.WriteString(`<div class="nav"><button type="button" id="prev">Prev</button><button type="button" id="next">Next</button></div>`)
+	b.WriteString(`<nav class="nav" aria-label="Slide navigation"><output id="position" aria-live="polite"></output><button type="button" id="prev" title="Previous slide (←)">← Previous</button><button type="button" id="next" title="Next slide (→)">Next →</button></nav>`)
 	b.WriteString(`<div class="deck" id="deck">`)
 	for i, d := range deck.Slides {
 		if d.SlideAspect == "" {
@@ -64,20 +64,36 @@ func SlidesHTML(deck model.Deck) string {
 (function(){
   const deck=document.getElementById('deck');
   const slides=[...deck.querySelectorAll('.slide')];
-  let i=0;
-  function go(n){i=Math.max(0,Math.min(slides.length-1,n));slides[i].scrollIntoView({behavior:'smooth'});}
-  document.getElementById('prev').onclick=()=>go(i-1);
-  document.getElementById('next').onclick=()=>go(i+1);
+  const prev=document.getElementById('prev'), next=document.getElementById('next');
+  const position=document.getElementById('position');
+  let i=-1;
+  function show(n){
+    if(n===i)return;
+    i=n;
+    position.textContent=(i+1)+' / '+slides.length;
+    prev.setAttribute('aria-disabled',String(i===0));
+    next.setAttribute('aria-disabled',String(i===slides.length-1));
+  }
+  function go(n){
+    if(n<0||n>=slides.length)return;
+    show(n);
+    slides[i].scrollIntoView({block:'start'});
+  }
+  prev.onclick=()=>go(i-1);
+  next.onclick=()=>go(i+1);
   document.onkeydown=(e)=>{
-    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(i+1);}
-    if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(i-1);}
+    if(e.altKey||e.ctrlKey||e.metaKey||e.key===' '&&e.target.closest('button'))return;
+    switch(e.key){
+      case 'ArrowRight':case ' ':case 'PageDown':go(i+1);break;
+      case 'ArrowLeft':case 'PageUp':go(i-1);break;
+      case 'Home':go(0);break;
+      case 'End':go(slides.length-1);break;
+      default:return;
+    }
+    e.preventDefault();
   };
-  deck.onscroll=()=>{
-    const y=deck.scrollTop;
-    let best=0,bestD=1e9;
-    slides.forEach((s,j)=>{const d=Math.abs(s.offsetTop-y);if(d<bestD){bestD=d;best=j;}});
-    i=best;
-  };
+  deck.onscroll=()=>show(Math.max(0,Math.min(slides.length-1,Math.round(deck.scrollTop/deck.clientHeight))));
+  show(0);
 })();
 </script></body></html>`)
 	return b.String()
