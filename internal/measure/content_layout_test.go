@@ -125,3 +125,25 @@ func TestActorLabelSitsBelowFigure(t *testing.T) {
 		t.Fatalf("actor label overflows reserved band by %.1fx%.1f", ow, oh)
 	}
 }
+
+func TestDocumentFitsSnappedMultilineTitleAndSubtitle(t *testing.T) {
+	for _, width := range []float64{64, 65, 68, 72} {
+		s := model.NodeSpec{Kind: model.ShapeDocument, Label: "S3\nQueue", Subtitle: "x", W: width, H: 136}
+		w, h := FitSize(s)
+		if w < width || h < s.H {
+			t.Fatalf("explicit minimum %gx%g shrank to %gx%g", width, s.H, w, h)
+		}
+		n := nodeFromSpec(s)
+		n.Rect = model.Rect{W: w, H: h}
+		if ow, oh := Overflow(n); ow > .5 || oh > .5 {
+			t.Fatalf("width %g overflows by %gx%g", width, ow, oh)
+		}
+	}
+}
+
+func TestLargeFontPreferenceFitsWithHalfPixelSteps(t *testing.T) {
+	n := model.Node{Kind: model.ShapeBox, Label: "API", Rect: model.Rect{W: 120, H: 80}}
+	if got, want := fittedFontSize(n, 1_000_000), fittedFontSize(n, 80); got != want {
+		t.Fatalf("large preference chose %g instead of %g", got, want)
+	}
+}

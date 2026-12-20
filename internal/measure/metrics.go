@@ -158,7 +158,7 @@ func FitSize(n model.NodeSpec) (w, h float64) {
 	// only grow the shape when even the minimum font cannot clear its silhouette.
 	if n.W > 0 && n.H > 0 {
 		placed := nodeFromSpec(n)
-		placed.Rect = model.Rect{W: n.W, H: n.H}
+		placed.Rect = model.Rect{W: SnapUp(n.W), H: SnapUp(n.H)}
 		preferred := n.FontSize
 		if preferred <= 0 {
 			preferred = 14
@@ -167,7 +167,7 @@ func FitSize(n model.NodeSpec) (w, h float64) {
 		req := measureContentRequirements(placed, fontSize)
 		writable := ShapeWritableRect(placed, req.requiredW/req.requiredH)
 		if req.requiredW <= writable.W+.5 && req.requiredH <= writable.H+.5 {
-			return Snap(n.W), Snap(n.H)
+			return placed.Rect.W, placed.Rect.H
 		}
 	}
 	cl := BuildContentLayout(nodeFromSpec(n))
@@ -178,7 +178,7 @@ func FitSize(n model.NodeSpec) (w, h float64) {
 	if n.H > 0 && n.H > h {
 		h = n.H
 	}
-	return Snap(w), Snap(h)
+	return SnapUp(w), SnapUp(h)
 }
 
 func nodeFromSpec(ns model.NodeSpec) model.Node {

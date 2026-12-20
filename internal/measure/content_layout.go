@@ -221,6 +221,12 @@ func measureContentRequirements(n model.Node, fs float64) contentRequirements {
 	}
 	req.requiredW = req.groupW + req.padX*2
 	req.requiredH = req.padY*2 + req.topBand + req.titleBlockH + req.subBlockH + req.bottomBand
+	if n.Subtitle != "" && len(lines) > 0 {
+		// The first title baseline is snapped, so the subtitle's relative
+		// offset is the snapped line block plus gap. Reserve its full descent.
+		height := fs + Snap(req.titleBlockH+6) + req.subtitleSize*.25
+		req.requiredH = math.Max(req.requiredH, req.topBand+height+req.bottomBand)
+	}
 	if req.inline {
 		req.requiredH = math.Max(req.requiredH, IconSize+req.padY*2)
 	}
@@ -230,10 +236,28 @@ func measureContentRequirements(n model.Node, fs float64) contentRequirements {
 }
 
 func fittedFontSize(n model.Node, preferred float64) float64 {
-	for fs := preferred; fs >= minAutoFontSize; fs -= .5 {
+	fits := func(fs float64) bool {
 		req := measureContentRequirements(n, fs)
 		writable := ShapeWritableRect(n, req.requiredW/req.requiredH)
-		if req.requiredW <= writable.W+.5 && req.requiredH <= writable.H+.5 {
+		return req.requiredW <= writable.W+.5 && req.requiredH <= writable.H+.5
+	}
+	// Keep the half-pixel steps anchored at the preferred size. For an
+	// extremely large request, narrow the range before checking each step.
+	if preferred >= minAutoFontSize && fits(preferred) {
+		return preferred
+	}
+	lo, hi := 1, int(math.Floor((preferred-minAutoFontSize)*2))
+	for hi-lo > 32 {
+		mid := lo + (hi-lo)/2
+		if fits(preferred - float64(mid)*.5) {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	for step := lo; step <= hi; step++ {
+		fs := preferred - float64(step)*.5
+		if fits(fs) {
 			return fs
 		}
 	}

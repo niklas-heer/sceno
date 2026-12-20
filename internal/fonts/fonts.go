@@ -112,15 +112,15 @@ func TextAdvance(s string, size float64, weight Weight) float64 {
 	scale := fixed.Int26_6(0.5 + size*72*64/72)
 	buf := glyphBuffers.Get().(*truetype.GlyphBuf)
 	defer glyphBuffers.Put(buf)
-	var width fixed.Int26_6
+	var width int64
 	var previous truetype.Index
 	for i, r := range s {
 		index := f.Index(r)
 		if i != 0 {
-			width += f.Kern(scale, previous, index)
+			width += int64(f.Kern(scale, previous, index))
 		}
 		if buf.Load(f, scale, index, font.HintingNone) == nil {
-			width += buf.AdvanceWidth
+			width += int64(buf.AdvanceWidth)
 		}
 		previous = index
 	}

@@ -1,8 +1,10 @@
 package fonts
 
 import (
-	"golang.org/x/image/font"
+	"strings"
 	"testing"
+
+	"golang.org/x/image/font"
 )
 
 func TestLayoutMatchesDrawingFace(t *testing.T) {
@@ -20,5 +22,12 @@ func TestLayoutMatchesDrawingFace(t *testing.T) {
 			}
 			face.Close()
 		}
+	}
+}
+
+func TestLongLineAdvanceDoesNotWrap(t *testing.T) {
+	line := strings.Repeat("W", 50000)
+	if got := TextAdvance(line, 1000, WeightRegular); got < 40_000_000 {
+		t.Fatalf("advance overflowed the fixed-point accumulator: %g", got)
 	}
 }

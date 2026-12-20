@@ -282,7 +282,7 @@ func ruleContentGrid(ctx ruleContext) []Finding {
 		cl := measure.LayoutFor(n)
 		slackW := n.Rect.W - cl.MinW
 		slackH := n.Rect.H - cl.MinH
-		if slackW > 48 || slackH > 40 {
+		if slackW >= 0 && slackH >= 0 && (slackW > 48 || slackH > 40) {
 			out = append(out, Finding{
 				RuleID: "content_grid", Severity: "hint", Plane: PlaneLabel,
 				Code:    string(diag.CodeSparseLayout),
