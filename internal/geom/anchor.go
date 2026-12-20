@@ -96,7 +96,12 @@ func EdgeAnchors(from, to model.Node, fromSide, toSide model.Side) (Point, Point
 		sharedBottom := math.Min(from.Rect.Bottom(), to.Rect.Bottom())
 		if sharedTop <= sharedBottom {
 			rowCY := (sharedTop + sharedBottom) / 2
-			return pipelineAnchor(from, fs, rowCY), pipelineAnchor(to, ts, rowCY)
+			// Collision resolution can leave grid-row peers overlapping by a
+			// sliver; a shared line there would start at a straight side's
+			// corner, outside the span SlidingAnchor (and validation) allows.
+			if rowAnchorFits(from, rowCY) && rowAnchorFits(to, rowCY) {
+				return pipelineAnchor(from, fs, rowCY), pipelineAnchor(to, ts, rowCY)
+			}
 		}
 	}
 	return projectedAnchor(from, fs, Point{X: to.Rect.CX(), Y: to.Rect.CY()}),
@@ -138,6 +143,15 @@ func supportsSlidingPorts(kind model.ShapeKind) bool {
 	default:
 		return true
 	}
+}
+
+// rowAnchorFits reports whether a shared row line at y can attach to a
+// straight-sided node: its usable span excludes the corners.
+func rowAnchorFits(n model.Node, y float64) bool {
+	if !supportsSlidingPorts(n.Kind) {
+		return true
+	}
+	return y >= n.Rect.Y+SlidingPortInset && y <= n.Rect.Bottom()-SlidingPortInset
 }
 
 func pipelineAnchor(n model.Node, side model.Side, rowCY float64) Point {

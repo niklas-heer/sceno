@@ -92,3 +92,27 @@ func TestEdgeAnchorsSlideTowardDiagonalPeer(t *testing.T) {
 		t.Fatalf("target port did not slide downward: %+v", end)
 	}
 }
+
+// Grid-row peers that collision resolution leaves overlapping by a sliver must
+// not share a row line at a corner: validation expects straight-side anchors
+// inside the usable span (SlidingPortInset from each corner).
+func TestEdgeAnchorsSkipSliverRowLine(t *testing.T) {
+	from := model.Node{ID: "a", Kind: model.ShapeNote, Row: 0, Rect: model.Rect{X: 296, Y: 92, W: 248, H: 96}}
+	to := model.Node{ID: "b", Kind: model.ShapeBox, Row: 0, Rect: model.Rect{X: 28, Y: 188, W: 212, H: 88}}
+	src, dst := EdgeAnchors(from, to, model.SideLeft, model.SideRight)
+	for _, c := range []struct {
+		n model.Node
+		p Point
+	}{{from, src}, {to, dst}} {
+		if c.p.Y < c.n.Rect.Y+SlidingPortInset || c.p.Y > c.n.Rect.Bottom()-SlidingPortInset {
+			t.Fatalf("anchor %+v on %q lies outside its usable side span %+v", c.p, c.n.ID, c.n.Rect)
+		}
+	}
+
+	// A real shared band still yields one straight row line.
+	to.Rect.Y = 100
+	src, dst = EdgeAnchors(from, to, model.SideLeft, model.SideRight)
+	if src.Y != dst.Y {
+		t.Fatalf("row peers with a shared band should align: %+v %+v", src, dst)
+	}
+}
