@@ -1,0 +1,15 @@
+diagram title="Order processing" gap=40 {
+  shape box api "Storefront" icon=globe fill="#fbe8ef"
+  shape box queue "Order queue" icon=queue rightOf=api fill="#fff1ba"
+  shape box worker "Worker" icon=server rightOf=queue fill="#dcebe5"
+
+  shape cylinder db "Orders" icon=database below=worker fill="#dbeafe"
+  shape box email "Receipt" icon=mail leftOf=db fill="#eee7ff"
+  shape box client "Customer" icon=user leftOf=email fill="#f3f5f8"
+
+  edge api -> queue label="order"
+  edge queue -> worker
+  edge worker -> db label="save"
+  edge db -> email label="send"
+  edge email -> client
+}

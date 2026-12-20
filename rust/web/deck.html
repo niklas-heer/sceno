@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sceno slides</title>
+<style>
+html{scroll-snap-type:y mandatory;background:#15191b}
+body{margin:0}section{display:grid;place-items:center;scroll-snap-align:start;height:100dvh}
+img{width:100%;height:100dvh;object-fit:contain}
+@media print{section{break-after:page}section:last-child{break-after:auto}@page{margin:0;size:landscape}}
+</style>
+<script>
+document.addEventListener('keydown',event=>{
+  const slides=document.querySelectorAll('section')
+  const index=Math.round(scrollY/innerHeight)
+  const target={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:slides.length-1}[event.key]
+  if(target!==undefined){event.preventDefault();slides[target]?.scrollIntoView()}
+})
+</script>
+<body>

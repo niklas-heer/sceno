@@ -19,3 +19,6 @@ coverage.out
 
 # Image pins that Dagger 1.0 writes on every run
 /dagger.lock
+
+# Experimental Rust engine and browser build
+/rust/target/

@@ -1,0 +1,16 @@
+diagram title="Release pipeline" subtitle="Every merge to main ships through the same gates" layout=auto style=polished gap=40 padding=32 {
+  shape box commit "Commit" subtitle="Merge to main" icon=git
+  shape box build "Build" subtitle="Compile and unit test" icon=code rightOf=commit
+  shape box test "Test" subtitle="Integration suite" icon=workflow rightOf=build
+  shape diamond approve "Approve" rightOf=test
+  shape box staging "Staging" subtitle="Canary at 10%" icon=cloud below=approve
+  shape box production "Production" subtitle="Blue/green switch" icon=server leftOf=staging
+  shape note note-1 "Change board signs off releases" near=approve
+
+  edge commit -> build
+  edge build -> test
+  edge test -> approve
+  edge approve -> staging fromSide=bottom toSide=top label="approved"
+  edge staging -> production
+  edge production -> staging fromSide=bottom toSide=bottom dashed=true label="rollback"
+}

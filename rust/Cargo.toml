@@ -1,0 +1,35 @@
+[package]
+name = "sceno-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+export = ["dep:resvg", "dep:svg2pdf", "dep:pdf-writer"]
+morrow = ["dep:morrow-lang"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+resvg = { version = "0.45", optional = true, default-features = false, features = ["text"] }
+svg2pdf = { version = "0.13", optional = true, default-features = false, features = ["text"] }
+pdf-writer = { version = "0.12", optional = true }
+ttf-parser = "0.25"
+morrow-lang = { version = "=1.5.1", optional = true, default-features = false, features = ["compiler", "std-core"] }
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[profile.studio]
+inherits = "release"
+opt-level = "s"
+strip = "debuginfo"

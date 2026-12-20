@@ -1,0 +1,313 @@
+// deploy-flow: turn a short list of delivery stages into a Sceno KDL diagram.
+//
+// The host calls `expand(input)` and parses the returned KDL like any hand-written file.
+// The script is pure: no externs, no files, no network.
+//
+// Input: one directive per line, fields separated by `|`. Blank lines and `#` comments are
+// ignored.
+//
+//   title    Release pipeline
+//   subtitle Every merge to main ships through the same gates
+//   wrap     4                                   (stages per row, 2-8, default 4)
+//   stage    Build | Compile and unit test | code
+//   gate     Approve | approved                  (diamond; second field labels the exit)
+//   stage    Production | Blue/green switch | server
+//   link     Production -> Staging | rollback     (extra dashed edge under the row, by label or id)
+//   note     Production | Auto-rollback on SLO breach
+//
+// Stages flow in a snake: left to right on even rows, right to left on odd rows, each
+// placed relative to the previous one with `rightOf`, `leftOf` or `below`.
+
+const MAX_ITEMS: Int = 24
+const MAX_LINKS: Int = 16
+const MAX_NOTES: Int = 8
+const MAX_TEXT: Int = 64
+
+pub record Item {
+    kind: String,
+    id: String,
+    label: String,
+    detail: String,
+    icon: String,
+}
+
+pub record Link {
+    from: String,
+    to: String,
+    label: String,
+}
+
+pub record Note {
+    target: String,
+    text: String,
+}
+
+fn escape(s: String) -> String {
+    s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", " ")
+}
+
+fn quoted(s: String) -> String {
+    "\"" + escape(s) + "\""
+}
+
+fn is_digit(c: String) -> Bool {
+    let b = c.bytes()
+    b.len() == 1 && b[0] >= b'0' && b[0] <= b'9'
+}
+
+fn is_id_char(c: String) -> Bool {
+    let b = c.bytes()
+    is_digit(c) || b.len() == 1 && b[0] >= b'a' && b[0] <= b'z'
+}
+
+fn slug(label: String) -> String {
+    let mut out = ""
+    let mut dash = false
+    for c in label.to_ascii_lower().chars() {
+        if is_id_char(c) {
+            if dash && out != "" {
+                out = out + "-"
+            }
+            out = out + c
+            dash = false
+        } else {
+            dash = true
+        }
+    }
+    if out == "" {
+        return "step"
+    }
+    if is_digit(out.slice(0, 1).unwrap_or("")) {
+        "s-" + out
+    } else {
+        out
+    }
+}
+
+fn id_taken(items: List<Item>, id: String) -> Bool {
+    for item in items {
+        if item.id == id {
+            return true
+        }
+    }
+    false
+}
+
+fn unique_id(items: List<Item>, label: String) -> String {
+    let base = slug(label)
+    if !id_taken(items, base) {
+        return base
+    }
+    let mut n = 2
+    while id_taken(items, base + "-" + n.to_string()) {
+        n += 1
+    }
+    base + "-" + n.to_string()
+}
+
+fn field(parts: List<String>, i: Int) -> String {
+    if i < parts.len() {
+        parts[i].trim()
+    } else {
+        ""
+    }
+}
+
+fn check_text(line_no: Int, what: String, s: String) -> Result<String, String> {
+    if s.char_len() > MAX_TEXT {
+        return Err(f"line {line_no}: {what} is longer than {MAX_TEXT} characters")
+    }
+    Ok(s)
+}
+
+fn check_icon(line_no: Int, icon: String) -> Result<String, String> {
+    for c in icon.chars() {
+        if !(is_id_char(c) || c == "-") {
+            return Err(f"line {line_no}: icon `{icon}` must be a lowercase catalog name")
+        }
+    }
+    Ok(icon)
+}
+
+fn find_item(items: List<Item>, key: String) -> Option<String> {
+    let wanted = key.trim().to_ascii_lower()
+    for item in items {
+        if item.id == wanted || item.label.to_ascii_lower() == wanted {
+            return Some(item.id)
+        }
+    }
+    None
+}
+
+fn split_head(line: String) -> List<String> {
+    let t = line.trim()
+    let mut at = 0
+    let chars = t.chars()
+    while at < chars.len() && chars[at] != " " && chars[at] != "\t" {
+        at += 1
+    }
+    let head = chars.slice(0, at).join("")
+    let rest = chars.slice(at, chars.len()).join("").trim()
+    [head, rest]
+}
+
+fn placement(items: List<Item>, i: Int, wrap: Int) -> String {
+    if i == 0 {
+        return ""
+    }
+    let prev = items[i - 1].id
+    let row = i / wrap
+    if i % wrap == 0 {
+        " below=" + prev
+    } else if row % 2 == 0 {
+        " rightOf=" + prev
+    } else {
+        " leftOf=" + prev
+    }
+}
+
+fn shape_line(item: Item, place: String) -> String {
+    let mut line = "  shape "
+    if item.kind == "gate" {
+        line = line + "diamond " + item.id + " " + quoted(item.label)
+    } else {
+        line = line + "box " + item.id + " " + quoted(item.label)
+        if item.detail != "" {
+            line = line + " subtitle=" + quoted(item.detail)
+        }
+        if item.icon != "" {
+            line = line + " icon=" + item.icon
+        }
+    }
+    line + place
+}
+
+fn edge_line(items: List<Item>, i: Int, wrap: Int) -> String {
+    let from = items[i - 1]
+    let to = items[i]
+    let mut line = "  edge " + from.id + " -> " + to.id
+    if i % wrap == 0 {
+        line = line + " fromSide=bottom toSide=top"
+    }
+    if from.kind == "gate" {
+        let label = if from.detail == "" { "approved" } else { from.detail }
+        line = line + " label=" + quoted(label)
+    }
+    line
+}
+
+pub fn expand(input: String) -> Result<String, String> {
+    let mut title = "Deployment flow"
+    let mut subtitle = ""
+    let mut wrap = 4
+    let mut items: List<Item> = []
+    let mut raw_links: List<List<String>> = []
+    let mut raw_notes: List<List<String>> = []
+    let mut line_no = 0
+    for raw in input.lines() {
+        line_no += 1
+        let line = raw.trim()
+        if line == "" || line.starts_with("#") {
+            continue
+        }
+        let head = split_head(line)
+        let key = head[0].to_ascii_lower()
+        let rest = head[1]
+        let parts = rest.split("|")
+        if key == "title" {
+            title = check_text(line_no, "title", rest)?
+        } else if key == "subtitle" {
+            subtitle = check_text(line_no, "subtitle", rest)?
+        } else if key == "wrap" {
+            let Some(n) = rest.parse_int() else {
+                return Err(f"line {line_no}: wrap needs a number")
+            }
+            if n < 2 || n > 8 {
+                return Err(f"line {line_no}: wrap must be between 2 and 8")
+            }
+            wrap = n
+        } else if key == "stage" || key == "gate" {
+            if items.len() >= MAX_ITEMS {
+                return Err(f"line {line_no}: at most {MAX_ITEMS} stages and gates")
+            }
+            let label = check_text(line_no, "label", field(parts, 0))?
+            if label == "" {
+                return Err(f"line {line_no}: {key} needs a label")
+            }
+            let detail = check_text(line_no, "detail", field(parts, 1))?
+            let icon = if key == "stage" { check_icon(line_no, field(parts, 2))? } else { "" }
+            let id = unique_id(items, label)
+            items.push(Item(kind: key, id: id, label: label, detail: detail, icon: icon))
+        } else if key == "link" {
+            if raw_links.len() >= MAX_LINKS {
+                return Err(f"line {line_no}: at most {MAX_LINKS} links")
+            }
+            let ends = field(parts, 0).split("->")
+            if ends.len() != 2 {
+                return Err(f"line {line_no}: link needs `from -> to`")
+            }
+            let label = check_text(line_no, "link label", field(parts, 1))?
+            raw_links.push([f"{line_no}", ends[0], ends[1], label])
+        } else if key == "note" {
+            if raw_notes.len() >= MAX_NOTES {
+                return Err(f"line {line_no}: at most {MAX_NOTES} notes")
+            }
+            let text = check_text(line_no, "note", field(parts, 1))?
+            if text == "" {
+                return Err(f"line {line_no}: note needs `target | text`")
+            }
+            raw_notes.push([f"{line_no}", field(parts, 0), text])
+        } else {
+            return Err(f"line {line_no}: unknown directive `{key}`")
+        }
+    }
+    if items.is_empty() {
+        return Err("add at least one `stage` line")
+    }
+
+    let mut links: List<Link> = []
+    for raw in raw_links {
+        let Some(from) = find_item(items, raw[1]) else {
+            return Err(f"line {raw[0]}: no stage named `{raw[1].trim()}`")
+        }
+        let Some(to) = find_item(items, raw[2]) else {
+            return Err(f"line {raw[0]}: no stage named `{raw[2].trim()}`")
+        }
+        links.push(Link(from: from, to: to, label: raw[3]))
+    }
+    let mut notes: List<Note> = []
+    for raw in raw_notes {
+        let Some(target) = find_item(items, raw[1]) else {
+            return Err(f"line {raw[0]}: no stage named `{raw[1]}`")
+        }
+        notes.push(Note(target: target, text: raw[2]))
+    }
+
+    let mut out: List<String> = []
+    let mut header = "diagram title=" + quoted(title)
+    if subtitle != "" {
+        header = header + " subtitle=" + quoted(subtitle)
+    }
+    out.push(header + " layout=auto style=polished gap=40 padding=32 {")
+    for i in 0..items.len() {
+        out.push(shape_line(items[i], placement(items, i, wrap)))
+    }
+    let mut n = 0
+    for note in notes {
+        n += 1
+        out.push("  shape note note-" + n.to_string() + " " + quoted(note.text) + " near=" + note.target)
+    }
+    out.push("")
+    for i in 1..items.len() {
+        out.push(edge_line(items, i, wrap))
+    }
+    for link in links {
+        let mut line = "  edge " + link.from + " -> " + link.to + " fromSide=bottom toSide=bottom dashed=true"
+        if link.label != "" {
+            line = line + " label=" + quoted(link.label)
+        }
+        out.push(line)
+    }
+    out.push("}")
+    Ok(out.join("\n") + "\n")
+}

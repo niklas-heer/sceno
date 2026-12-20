@@ -1,0 +1,14 @@
+# Input for deploy-flow.mr: one directive per line, fields separated by "|".
+title    Release pipeline
+subtitle Every merge to main ships through the same gates
+wrap     4
+
+stage Commit     | Merge to main         | git
+stage Build      | Compile and unit test | code
+stage Test       | Integration suite     | workflow
+gate  Approve    | approved
+stage Staging    | Canary at 10%         | cloud
+stage Production | Blue/green switch     | server
+
+link  Production -> Staging | rollback
+note  Approve | Change board signs off releases
