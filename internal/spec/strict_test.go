@@ -25,6 +25,10 @@ func TestMalformedSourceIsReportedInsteadOfSilentlyIgnored(t *testing.T) {
 	cases := []struct {
 		name, body, want string
 	}{
+		{"misspelled diagram option", "layuot=free", `unknown diagram property "layuot"`},
+		{"misspelled style", `shape box a "A" stoke=red`, `unknown shape property "stoke"`},
+		{"misspelled edge label", `edge a -> b lable="Data"`, `unknown edge property "lable"`},
+		{"invalid transparency", "transparent=maybe", "transparent must be true or false"},
 		{"fractional at", `shape box a "A" at=1.5,0`, `at must be LAYER,ROW with integers`},
 		{"non-numeric at", `shape box a "A" at=one,two`, `at must be LAYER,ROW`},
 		{"three-part at", `shape box a "A" at=1,2,3`, `at must be LAYER,ROW`},

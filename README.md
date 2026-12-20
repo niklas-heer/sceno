@@ -245,7 +245,9 @@ Collision problems include exact `bounds`, the `overlap` rectangle, and candidat
 - `layout=free` requires `x` and `y` on every shape for slide-like composition.
 - `overlap=allow` marks deliberate overlap; the semantic plane and source order remain explicit in `slides[n].engine.scene_stack`.
 
-Grid indices (`row`, `layer`, `at`) must be integers from 0 through 10,000. Numeric geometry—including positions, nudges, dimensions, font sizes, gap, and padding—must be finite and have absolute magnitude at most 1,000,000.
+Grid indices (`row`, `layer`, `at`) must be integers from 0 through 10,000. Positions, nudges, dimensions, font sizes, gap and padding must be finite and at most 1,000,000 in absolute value.
+
+Sceno reports unknown diagram, shape and edge properties. If a file that worked in an earlier version fails validation, check the property names with `sceno docs spec`. Earlier versions silently ignored some misspellings.
 
 Sceno intentionally keeps KDL declarative rather than embedding a scripting runtime. Deterministic constraints make the resulting scene explainable to agents and identical across exports.
 

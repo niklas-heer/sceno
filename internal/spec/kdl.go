@@ -422,6 +422,8 @@ func applyNodeProps(ns *model.NodeSpec, props []kdlTok) error {
 			ns.CodeLang = v.str
 		case "source", "body":
 			ns.Code = v.str
+		default:
+			return fmt.Errorf("unknown shape property %q. See sceno docs spec for supported properties", k)
 		}
 	}
 	return nil
@@ -463,7 +465,12 @@ func parseKDLEdgeAt(toks []kdlTok, start int) (model.EdgeSpec, int, error) {
 	for ; i < len(toks); i++ {
 		switch toks[i].typ {
 		case kdProp:
-			props[toks[i].key] = toks[i]
+			switch key := toks[i].key; key {
+			case "from", "to", "label", "fromSide", "toSide", "color", "dashed":
+				props[key] = toks[i]
+			default:
+				return es, i, fmt.Errorf("unknown edge property %q. See sceno docs spec for supported properties", key)
+			}
 		case kdString:
 			if labelSet {
 				return es, i, fmt.Errorf("edge %s -> %s: unexpected second label %s", es.From, es.To, tokText(toks[i]))
@@ -561,7 +568,11 @@ func applyKDLProp(s *model.Spec, p kdlTok) error {
 			s.Theme.Vars["background"] = p.str
 		}
 	case "transparent":
-		s.Theme.Transparent = p.bool || strings.EqualFold(p.str, "true")
+		transparent, err := propBool(p)
+		if err != nil {
+			return err
+		}
+		s.Theme.Transparent = transparent
 	case "foreground", "fg":
 		setThemeVar(s, "foreground", p.str)
 	case "card":
@@ -573,8 +584,10 @@ func applyKDLProp(s *model.Spec, p kdlTok) error {
 	case "accent":
 		setThemeVar(s, "accent", p.str)
 	default:
-		if strings.HasPrefix(p.key, "var.") {
-			setThemeVar(s, strings.TrimPrefix(p.key, "var."), p.str)
+		if name, ok := strings.CutPrefix(p.key, "var."); ok && name != "" {
+			setThemeVar(s, name, p.str)
+		} else {
+			return fmt.Errorf("unknown diagram property %q. See sceno docs spec for supported properties", p.key)
 		}
 	}
 	return nil
