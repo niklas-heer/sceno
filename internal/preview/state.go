@@ -108,7 +108,10 @@ func buildState(source []byte, path string) (out State, result pipeline.Result) 
 		}
 	}
 	appendIssue := func(iss diag.Issue, level string) {
-		category := issueCategory(iss.Code)
+		category := iss.Code.Category()
+		if level == "error" {
+			category = "structural"
+		}
 		if category == "structural" {
 			out.RenderReady = false
 		}
@@ -116,7 +119,7 @@ func buildState(source []byte, path string) (out State, result pipeline.Result) 
 			Category: category, Code: iss.Code, Message: iss.Message, Fix: iss.Fix,
 			Geometry: iss.Geometry, Line: iss.Line, Nodes: iss.Nodes, Repairs: []diag.RepairOption{}}
 		for _, option := range iss.Repairs {
-			if option.Action == "set_property" && option.Properties["overlap"] == "" {
+			if repair.Supported(option) {
 				item.Repairs = append(item.Repairs, option)
 			}
 		}
@@ -152,7 +155,15 @@ func buildState(source []byte, path string) (out State, result pipeline.Result) 
 		// Invalid sources get diagnostics but never a new render. The browser
 		// may retain its last valid view with a clearly marked stale state.
 		if report.OK {
-			view.SVG = renderPreviewSVG(slide.Diagram)
+			diagram := slide.Diagram
+			if diagram.SlideAspect == "" && len(result.Slides) > 1 {
+				diagram.SlideAspect = render.Aspect16x9
+			}
+			if diagram.SlideAspect != "" {
+				w, h := render.SlideSize(diagram.SlideAspect)
+				view.Canvas = model.Rect{W: w, H: h}
+			}
+			view.SVG = renderPreviewSVG(diagram)
 			view.SVG = safeSVG(view.SVG)
 			if view.SVG == "" {
 				invalidatePreview(&out, fmt.Sprintf("Slide %d could not be displayed safely. Check its labels and paint properties before continuing.", i+1))
@@ -196,7 +207,11 @@ func ensureSerializableState(state *State) bool {
 func renderPreviewSVG(diagram model.Diagram) string {
 	renderMu.Lock()
 	defer renderMu.Unlock()
-	return render.PolishedSVG(diagram)
+	opt := render.SVGOptions{DropShadow: true, OmitFonts: true}
+	if diagram.SlideAspect != "" {
+		return render.PolishedSVGSlideWithOptions(diagram, opt)
+	}
+	return render.PolishedSVGWithOptions(diagram, opt)
 }
 
 func invalidatePreview(state *State, message string) {
@@ -206,15 +221,4 @@ func invalidatePreview(state *State, message string) {
 		ID: revision([]byte(message)), Severity: "error", Category: "structural",
 		Code: diag.CodeLayout, Message: message, Repairs: []diag.RepairOption{},
 	})
-}
-
-func issueCategory(code diag.Code) string {
-	switch code {
-	case diag.CodeDenseLayout, diag.CodeSlideCrowded, diag.CodeTooManyElements, diag.CodeWeakHierarchy:
-		return "readability"
-	case diag.CodeSparseLayout, diag.CodeSuggestCompact, diag.CodeSuggestAnnotation, diag.CodeMisaligned:
-		return "style"
-	default:
-		return "structural"
-	}
 }

@@ -103,3 +103,12 @@ func TestPreviewStateIssueIDWorksForInMemoryRepair(t *testing.T) {
 	}
 	t.Fatal("no collision in state")
 }
+
+func TestPreviewRetainsValidatedColorLiterals(t *testing.T) {
+	const fill = "rgb(255 0 0 / 50%)"
+	const stroke = "hsl(120deg 80% 50%)"
+	got := safeSVG(`<svg><rect fill="` + fill + `" stroke="` + stroke + `"/></svg>`)
+	if !strings.Contains(got, fill) || !strings.Contains(got, stroke) {
+		t.Errorf("valid colors lost: %s", got)
+	}
+}

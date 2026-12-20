@@ -193,9 +193,10 @@ func (a *App) currentLocked(w http.ResponseWriter, r *http.Request, expected str
 }
 func (a *App) getState(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	_ = a.refreshLocked()
-	writeJSON(w, 200, a.state)
+	state := a.state
+	a.mu.Unlock()
+	writeJSON(w, 200, state)
 }
 func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
@@ -408,17 +409,21 @@ func (a *App) export(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid_format", "Choose svg, png, pdf, html, or slides.")
 		return
 	}
+	// Refresh and capture one complete revision. Later edits replace the
+	// state and result, so slow downloads need not hold the session lock.
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if err := a.refreshLocked(); err != nil {
+	refreshErr := a.refreshLocked()
+	state, result := a.state, a.result
+	a.mu.Unlock()
+	if err := refreshErr; err != nil {
 		writeError(w, 409, "file_unavailable", err.Error())
 		return
 	}
-	if expected := r.URL.Query().Get("revision"); expected != "" && expected != a.state.Revision {
+	if expected := r.URL.Query().Get("revision"); expected != "" && expected != state.Revision {
 		writeError(w, 409, "stale_revision", "The file changed. Reload the preview before exporting.")
 		return
 	}
-	if !a.state.RenderReady {
+	if !state.RenderReady {
 		writeError(w, 409, "not_ready", "Resolve structural findings before exporting.")
 		return
 	}
@@ -431,7 +436,7 @@ func (a *App) export(w http.ResponseWriter, r *http.Request) {
 		}
 		index = parsed
 	}
-	if index < 1 || index > len(a.result.Slides) {
+	if index < 1 || index > len(result.Slides) {
 		writeError(w, 400, "invalid_slide", "Slide number is out of range.")
 		return
 	}
@@ -441,15 +446,15 @@ func (a *App) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.RemoveAll(dir)
-	name := strings.TrimSuffix(a.state.Filename, filepath.Ext(a.state.Filename)) + format.Extension()
+	name := strings.TrimSuffix(state.Filename, filepath.Ext(state.Filename)) + format.Extension()
 	path := filepath.Join(dir, "diagram"+format.Extension())
 	func() {
 		renderMu.Lock()
 		defer renderMu.Unlock()
-		if format == export.FormatSlides || (format == export.FormatPDF && len(a.result.Slides) > 1) {
-			err = export.WriteDeck(a.result.Deck, path, format, export.Options{Style: export.StylePolished})
+		if format == export.FormatSlides || (format == export.FormatPDF && len(result.Slides) > 1) {
+			err = export.WriteDeck(result.Deck, path, format, export.Options{Style: export.StylePolished})
 		} else {
-			err = export.Write(a.result.Slides[index-1].Diagram, path, format, export.Options{Style: export.StylePolished})
+			err = export.Write(result.Slides[index-1].Diagram, path, format, export.Options{Style: export.StylePolished})
 		}
 	}()
 	if err != nil {

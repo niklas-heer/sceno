@@ -184,3 +184,15 @@ func writeIssueHuman(w io.Writer, kind string, e Issue) {
 		}
 	}
 }
+
+// Category groups findings for export readiness and automatic repair checks.
+func (code Code) Category() string {
+	switch code {
+	case CodeDenseLayout, CodeSlideCrowded, CodeTooManyElements, CodeWeakHierarchy:
+		return "readability"
+	case CodeSparseLayout, CodeSuggestCompact, CodeSuggestAnnotation, CodeMisaligned:
+		return "style"
+	default:
+		return "structural"
+	}
+}

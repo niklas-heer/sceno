@@ -1,0 +1,113 @@
+// Run with mask test-preview after installing the website's Playwright tools.
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { createRequire } = require("node:module");
+const { test } = require("node:test");
+const website = createRequire(path.resolve("website/browser.test.cjs"));
+const { chromium } = website("playwright");
+
+test("preview a deck, edit, verify alternative repairs, undo and recover a draft", { timeout: 30000 }, async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sceno-browser-"));
+  const file = path.join(dir, "slides.kdl");
+  const original = await fs.readFile("examples/slides-demo.kdl", "utf8");
+  await fs.writeFile(file, original);
+  const server = spawn("./sceno", ["preview", file, "--no-open"]);
+  t.after(async () => {
+    server.kill();
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  const [data] = await once(server.stdout, "data");
+  const url = data.toString().match(/http:\/\/\S+/)[0];
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors = [];
+  let snapshots = 0;
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", r => { if (new URL(r.url()).pathname === "/api/state") snapshots++; });
+  await page.goto(url);
+  const target = page.getByRole("button", { name: "Inspect Developers" });
+  await target.waitFor();
+  await page.evaluate(await fs.readFile(website.resolve("axe-core/axe.min.js"), "utf8"));
+  async function checkAccessibility() {
+    const problems = await page.evaluate(async () => (await window.axe.run()).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
+    assert.deepEqual(problems, []);
+  }
+  await checkAccessibility();
+  const whole = await target.boundingBox();
+  await page.click("#zoom-content");
+  assert.ok((await target.boundingBox()).width > whole.width * 1.5);
+  await page.click("#zoom-fit");
+  assert.ok(Math.abs((await target.boundingBox()).width - whole.width) < 1);
+  await target.press("Enter");
+  assert.ok(await target.evaluate(el => el === document.activeElement));
+  await page.click("#selection-source");
+  const editor = page.locator("#source-editor");
+  assert.match(await editor.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), /shape actor devs/);
+  assert.equal(snapshots, 1);
+  await page.click("#insights-tab");
+  await page.click("#slide-tabs button:nth-child(2)");
+  await page.click("#export-toggle");
+  const download = page.waitForEvent("download");
+  await page.click('[data-export="html"]');
+  const html = await fs.readFile(await (await download).path(), "utf8");
+  assert.ok(html.includes("Self-service flow") && !html.includes("Who uses it") && html.includes("data:font/ttf;base64,"));
+
+  const collision = `diagram layout=free gap=20 {
+  slide "First" {
+    shape box a "A" x=0 y=150 w=100 h=80
+  }
+  slide "Second" {
+    shape box a "A" x=0 y=150 w=100 h=80
+    shape box b "B" x=60 y=150 w=100 h=80
+  }
+}
+`;
+  await page.click("#slide-tabs button:first-child");
+  await page.click("#source-tab");
+  await editor.fill(collision);
+  assert.ok(await page.isDisabled("#export-toggle"));
+  await editor.press("Control+s");
+  await page.waitForSelector("#preview-error");
+  assert.equal(await page.locator(".hit-target").count(), 0);
+  assert.ok(await page.isVisible("#canvas-content.stale svg"));
+  await page.click("#insights-tab");
+  await page.click("#show-blocker");
+  assert.equal(await page.textContent("#slide-title"), "Second");
+  await page.locator(".review-repair").first().click();
+  await page.waitForSelector("#repair-options:enabled");
+  assert.equal(await page.locator("#repair-options option").count(), 2);
+  const first = await page.textContent("#diff-after");
+  await page.selectOption("#repair-options", { index: 1 });
+  await page.waitForSelector("#repair-options:enabled");
+  assert.notEqual(await page.textContent("#diff-after"), first);
+  assert.equal(await fs.readFile(file, "utf8"), collision);
+  await page.click("#apply-repair");
+  await page.waitForSelector("#export-toggle:enabled");
+  assert.match(await fs.readFile(file, "utf8"), /x=60 y=(?!150)/);
+  await page.click("#undo-repair");
+  await page.waitForSelector("#preview-error");
+  assert.equal(await fs.readFile(file, "utf8"), collision);
+
+  await page.click("#source-tab");
+  await editor.fill("unfinished draft");
+  await fs.writeFile(file, original);
+  await page.waitForSelector("#source-conflict");
+  assert.equal(await editor.inputValue(), "unfinished draft");
+  assert.ok(await page.isDisabled("#save-source"));
+  await page.click("#reload-source");
+  assert.equal(await editor.inputValue(), original);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.click("#theme-toggle");
+  for (const tab of ["#source-tab", "#insights-tab"]) {
+    await page.click(tab);
+    await checkAccessibility();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  assert.deepEqual(errors, []);
+});

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/niklas-heer/sceno/internal/fonts"
+	"github.com/niklas-heer/sceno/internal/theme"
 )
 
 const svgNamespace = "http://www.w3.org/2000/svg"
@@ -23,7 +24,6 @@ var previewSVGAttributes = wordSet(`id class viewBox preserveAspectRatio x y x1 
 var previewSVGPaint = wordSet(`fill stroke color flood-color stop-color`)
 var previewSVGReferences = wordSet(`filter clip-path mask marker-start marker-mid marker-end`)
 var fragmentID = regexp.MustCompile(`^#[A-Za-z_][A-Za-z0-9_.:-]*$`)
-var plainColor = regexp.MustCompile(`^(?:[A-Za-z]+|#[0-9A-Fa-f]{3}|#[0-9A-Fa-f]{4}|#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{8}|(?:rgb|rgba|hsl|hsla)\([0-9.,%+\- \t]+\))$`)
 
 var previewFontsOnce sync.Once
 var previewFontsStyle, previewFontsCSS string
@@ -180,7 +180,7 @@ func safeSVGAttribute(attr xml.Attr) (string, string, bool) {
 		return "", "", false
 	}
 	if previewSVGPaint[name] {
-		return name, value, plainColor.MatchString(value) || safeSVGReference(value)
+		return name, value, theme.ValidColor(value) || safeSVGReference(value)
 	}
 	if previewSVGReferences[name] {
 		return name, value, value == "none" || safeSVGReference(value)

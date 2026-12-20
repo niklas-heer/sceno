@@ -188,6 +188,12 @@ func structuralRegressions(beforeReport, afterReport diag.Report, before, after 
 	return reasons
 }
 
+// Supported reports whether the source editor can express this edit.
+// Preview still verifies the exact suggestion and checks for regressions.
+func Supported(option diag.RepairOption) bool {
+	return option.Action == "set_property" && option.Target != "" && geometryProperties(option.Properties) == nil
+}
+
 func geometryProperties(properties map[string]string) error {
 	if len(properties) == 0 {
 		return fmt.Errorf("repair has no properties")
@@ -258,8 +264,7 @@ func structuralEvidence(report diag.Report, result pipeline.Result) map[string][
 	// error that justifies a remaining error with the same evidence.
 	for index, issues := range [][]diag.Issue{report.Errors, report.Warnings} {
 		for _, issue := range issues {
-			switch issue.Code {
-			case diag.CodeDenseLayout, diag.CodeSparseLayout, diag.CodeSuggestCompact, diag.CodeSlideCrowded, diag.CodeWeakHierarchy, diag.CodeTooManyElements, diag.CodeSuggestAnnotation:
+			if index == 1 && issue.Code.Category() != "structural" {
 				continue
 			}
 			var evidence any = issue.Geometry

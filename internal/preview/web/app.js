@@ -72,11 +72,11 @@
       if (!requestOrder.accepts(epoch)) { ui.refreshAgain = true; return; }
       receive(state);
       connection("connected", "Live · local");
-      if (!ui.eventSource) subscribe();
+
     } catch (error) {
       connection("offline", "Disconnected");
       if (!ui.state) {
-        $("canvas-empty").querySelector("h2").textContent = "Let’s reconnect.";
+        $("canvas-empty").querySelector("h2").textContent = "Preview disconnected";
         $("canvas-empty").querySelector("p").textContent = error.status === 401 || error.status === 403 ? "Open the preview link printed by Sceno to authorize this browser." : "The local preview server is unavailable. It will reconnect automatically.";
       }
       clearTimeout(ui.retry);
@@ -100,21 +100,24 @@
   function receive(state) {
     if (!state || typeof state !== "object") return;
     const oldRevision = ui.state?.revision;
+    if (ui.state && ui.state.updated_at === state.updated_at && ui.state?.file_error === state.file_error) return;
     ui.state = state;
     const slides = Array.isArray(state.slides) ? state.slides : [];
     ui.slide = Math.min(ui.slide, Math.max(0, slides.length - 1));
     $("document-name").textContent = String(state.filename || "Untitled diagram").split(/[\\/]/).pop();
-    $("document-path").textContent = state.filename || "Local workspace";
+
     document.title = `${$("document-name").textContent} · Sceno`;
     const editor = ScenoState.mergeSource({ value: $("source-editor").value, baseline: ui.baseline, revision: ui.sourceRevision, dirty: ui.draftDirty, conflict: ui.conflict }, state);
     if ($("source-editor").value !== editor.value) $("source-editor").value = editor.value;
+    updateCursor();
     ui.baseline = editor.baseline; ui.sourceRevision = editor.revision; ui.draftDirty = editor.dirty; ui.conflict = editor.conflict;
     if (!ui.draftDirty && oldRevision !== undefined && oldRevision !== state.revision) {
       $("source-feedback").classList.remove("error");
       $("source-feedback").textContent = state.valid ? "Source is up to date." : "Review the current source findings to restore the preview.";
     }
-    if (ui.proposal && oldRevision !== state.revision && state.revision !== ui.proposal.revision) {
+    if (ui.proposal && (state.file_error || state.revision !== ui.proposal.revision)) {
       $("apply-repair").disabled = true;
+      $("repair-options").disabled = true;
       $("repair-error").textContent = "The source changed after this preview. Close this review and request a fresh suggestion.";
     }
     renderControls();
@@ -135,57 +138,83 @@
     $("unsaved-dot").hidden = !ui.draftDirty;
     $("source-conflict").hidden = !ui.conflict;
     $("save-source").disabled = ui.busy || !ui.draftDirty || ui.conflict || Boolean(ui.state?.file_error);
-    $("source-editor").readOnly = Boolean(ui.state?.file_error);
+    $("source-editor").readOnly = !ui.state || Boolean(ui.state.file_error);
     $("undo-repair").hidden = !ui.state?.undo_available;
     $("undo-repair").disabled = ui.busy || ui.draftDirty;
-    $("export-toggle").disabled = !ready() || ui.busy;
-    $("export-toggle").title = ready() ? "Download the current diagram" : "Resolve structural issues before exporting";
+    $("export-toggle").disabled = !ready() || ui.busy || ui.draftDirty;
+    if ($("export-toggle").disabled) setExportMenu(false);
+    document.querySelectorAll(".review-repair").forEach(button => { button.disabled = ui.busy || ui.draftDirty || Boolean(ui.state?.file_error); });
+    $("export-toggle").title = ui.draftDirty ? "Save changes before exporting" : ready() ? "Download the current diagram" : "Resolve structural issues before exporting";
+  }
+  function selectSlide(index) {
+    ui.slide = index;
+    ui.selected = ui.issue = null;
+    renderSlideTabs(); renderHealth(); renderFindings(); renderCanvas(); renderSelection();
+    const tab = $("slide-tabs").children[index];
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    $("insights-panel").scrollTop = 0;
   }
   function renderSlideTabs() {
     const tabs = $("slide-tabs");
     tabs.replaceChildren();
     const slides = ui.state?.slides || [];
     tabs.hidden = slides.length < 2;
+    if (tabs.hidden) return;
     slides.forEach((slide, index) => {
       const button = node("button");
       button.type = "button";
       button.setAttribute("aria-current", String(index === ui.slide));
-      button.append(node("span", "slide-number", String(index + 1).padStart(2, "0")), node("span", "", slide.title || `Slide ${index + 1}`));
-      button.addEventListener("click", () => {
-        ui.slide = index;
-        ui.selected = ui.issue = null;
-        renderSlideTabs(); renderFindings(); renderCanvas(); renderSelection();
-      });
+      const title = slide.title || `Slide ${index + 1}`;
+      button.append(node("span", "slide-number", String(index + 1).padStart(2, "0")), node("span", "", title));
+      const blocked = slide.issues.some(issue => issue.category === "structural");
+      if (blocked) button.append(node("i", "block-indicator"));
+      button.title = blocked ? `${title} · Blocks export` : title;
+      button.setAttribute("aria-label", `Slide ${index+1}: ${button.title}`);
+      button.addEventListener("click", () => selectSlide(index));
       tabs.append(button);
     });
   }
   function renderHealth() {
     const state = ui.state;
-    const score = state?.valid ? finite(state.score, 0) : null;
-    $("visual-score").textContent = score === null ? "—" : format(score);
+    const deck = state.slides.length > 1;
+    const score = state.valid ? finite(state.score) : null;
+    $("score-label").textContent = deck ? "Lowest slide score" : "Visual score";
+    $("visual-score").textContent = score === null ? "–" : format(score);
     $("quality-progress").style.width = `${Math.min(100, Math.max(0, score || 0))}%`;
-    $("readiness").textContent = ready() ? "Export ready" : state?.valid ? "Needs attention" : "Source needs a fix";
-    $("readiness").classList.toggle("blocked", !ready());
-    $("quality-trend").textContent = score === null ? "Source needs attention." : score >= 90 ? "Ready to share." : score >= 80 ? "A strong foundation." : "A few changes will help.";
-    $("quality-summary").textContent = state?.summary || "Checking layout, content, and connections.";
-    const issueCount = (state?.issues || []).length;
-    $("issue-count").textContent = issueCount;
-    $("issue-count").setAttribute("aria-label", `${issueCount} findings across the document`);
+    $("readiness").textContent = ui.draftDirty ? "Unsaved changes" : ready() ? "Export ready" : "Export blocked";
+    $("readiness").classList.toggle("blocked", !ready() || ui.draftDirty);
+    const issues = state.issues || [];
+    const blockers = issues.filter(issue => issue.category === "structural");
+    const other = blockers.find(issue => issue.slide_index && issue.slide_index !== ui.slide + 1);
+    const jump = $("show-blocker");
+    jump.hidden = !other || !deck;
+    if (!jump.hidden) {
+      jump.textContent = `See issue on slide ${other.slide_index} →`;
+      jump.onclick = () => selectSlide(other.slide_index - 1);
+    }
+    $("quality-summary").textContent = ui.conflict ? "The file changed on disk. Review your draft in Source before reloading." : ui.draftDirty ? "The canvas shows the saved file. Save your changes to check and export them." :
+      state.file_error ? state.summary : blockers.length ? `Fix ${blockers.length} structural ${blockers.length === 1 ? "issue" : "issues"} before exporting.` :
+      ready() ? (issues.length ? "The suggestions below are optional." : "") : state.summary;
+    $("findings-title").textContent = deck ? `Slide ${ui.slide + 1} findings` : "Findings";
+    $("issue-count").textContent = issues.length;
+    $("issue-count").setAttribute("aria-label", `${issues.length} findings across the document`);
   }
   function renderCanvas() {
     const slide = currentSlide();
-    $("slide-title").textContent = slide?.title || (ui.state?.valid ? "Your diagram" : "Every good idea starts with a draft.");
+    $("slide-title").textContent = slide?.title || "Preview";
     const bounds = rect(slide?.canvas);
     $("canvas-size").textContent = bounds ? `${format(bounds.w)} × ${format(bounds.h)}` : "—";
+    $("canvas-content").classList.toggle("stale", !canInspect());
     if (!canInspect()) {
       const hadPreview = Boolean($("canvas-content").firstElementChild);
       $("preview-error").hidden = false;
-      $("preview-error").textContent = ui.state?.file_error || (hadPreview ? "Showing the last valid preview. The current source needs a fix; geometry inspection is paused." : "This source needs a fix before it can be rendered. Open Source or review the findings to continue.");
+      $("preview-error").textContent = ui.state?.file_error || (hadPreview ? `Last valid preview of “${ui.renderedTitle}”. Fix the source to inspect shapes and export.` : "This source needs a fix before it can be rendered. Open Source or review the findings to continue.");
       $("canvas-hint").textContent = hadPreview ? "Last valid preview · source has changed" : "The preview will appear after validation passes";
       $("canvas-empty").hidden = hadPreview;
       if (!hadPreview) {
-        $("canvas-empty").querySelector("h2").textContent = "A small fix, then the big picture.";
-        $("canvas-empty").querySelector("p").textContent = "The findings panel will point you in the right direction.";
+        $("canvas-empty").querySelector("h2").textContent = "No valid preview yet";
+        $("canvas-empty").querySelector("p").textContent = "Check the findings in Insights or edit the KDL in Source.";
         $("canvas-empty").querySelector(".loading-orbit").hidden = true;
       }
       $("canvas-content").querySelectorAll(".inspection-overlay").forEach((el) => el.remove());
@@ -194,7 +223,7 @@
     }
     $("preview-error").hidden = true;
     $("canvas-empty").hidden = true;
-    $("canvas-hint").textContent = "Click a shape to explore its geometry";
+    $("canvas-hint").textContent = "Select a shape to inspect its size and spacing";
     if (ui.renderedRevision === ui.state.revision && ui.renderedSlide === ui.slide) { drawOverlay(); return; }
     const parsed = new DOMParser().parseFromString(slide.svg, "image/svg+xml");
     if (parsed.querySelector("parsererror") || parsed.documentElement.localName !== "svg") {
@@ -212,6 +241,7 @@
       });
     });
     const box = svg.viewBox.baseVal;
+    const resized = ui.viewport?.w !== bounds?.w || ui.viewport?.h !== bounds?.h || ui.viewport?.x !== bounds?.x || ui.viewport?.y !== bounds?.y;
     ui.viewport = bounds || { x: box.x, y: box.y, w: box.width, h: box.height };
     svg.setAttribute("width", String(ui.viewport.w));
     svg.setAttribute("height", String(ui.viewport.h));
@@ -220,17 +250,32 @@
     const changedSlide = ui.renderedSlide !== ui.slide;
     const first = ui.renderedRevision === null;
     $("canvas-content").replaceChildren(svg);
+    $("zoom-content").hidden = !svg.querySelector(".slide-content");
+    ui.renderedTitle = slide.title || `Slide ${ui.slide + 1}`;
     ui.renderedRevision = ui.state.revision;
     ui.renderedSlide = ui.slide;
     drawOverlay();
-    if (first || changedSlide) requestAnimationFrame(fitCanvas);
+    if (first || changedSlide || resized) requestAnimationFrame(() => fitCanvas());
     else positionCanvas();
   }
   function drawOverlay() {
     const svg = $("canvas-content").firstElementChild;
     if (!svg) return;
-    svg.querySelectorAll(".inspection-overlay").forEach((el) => el.remove());
     if (!canInspect()) return;
+    const group = svg.querySelector(".inspection-overlay") || makeTargets(svg);
+    group.querySelectorAll(".selected-bounds,.finding-bounds").forEach(el => el.remove());
+    if (ui.selected) {
+      const selected = currentSlide().nodes.find(item => item.id === ui.selected);
+      if (rect(selected?.bounds)) group.append(svgRect(selected.bounds, "selected-bounds"));
+    }
+    if (ui.issue) {
+      const issue = currentSlide().issues.find(item => item.id === ui.issue);
+      const geometry = issue?.geometry || {};
+      Object.values(geometry.bounds || {}).forEach(bounds => { if (rect(bounds)) group.append(svgRect(bounds, "finding-bounds")); });
+      if (rect(geometry.overlap)) group.append(svgRect(geometry.overlap, "finding-bounds"));
+    }
+  }
+  function makeTargets(svg) {
     const group = document.createElementNS(svgNS, "g");
     group.classList.add("inspection-overlay");
     // Large containers go first, leaving their smaller children clickable.
@@ -249,17 +294,9 @@
       target.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(item.id); } });
       group.append(target);
     });
-    if (ui.selected) {
-      const selected = nodes.find((item) => item.id === ui.selected);
-      if (rect(selected?.bounds)) group.append(svgRect(selected.bounds, "selected-bounds"));
-    }
-    if (ui.issue) {
-      const issue = (currentSlide().issues || ui.state.issues || []).find((item) => item.id === ui.issue);
-      const geometry = issue?.geometry || {};
-      Object.values(geometry.bounds || {}).forEach((bounds) => { if (rect(bounds)) group.append(svgRect(bounds, "finding-bounds")); });
-      if (rect(geometry.overlap)) group.append(svgRect(geometry.overlap, "finding-bounds"));
-    }
-    svg.append(group);
+    // Keep inspection in the same coordinate system as the rendered shapes.
+    (svg.querySelector(".slide-content") || svg).append(group);
+    return group;
   }
   function svgRect(bounds, className) {
     const element = document.createElementNS(svgNS, "rect");
@@ -271,14 +308,29 @@
   function positionCanvas() {
     const { x, y, scale } = ui.transform;
     $("canvas-content").style.transform = `translate(${x}px,${y}px) scale(${scale})`;
-    $("zoom-value").value = `${Math.round(scale * 100)}%`;
-    $("zoom-value").textContent = `${Math.round(scale * 100)}%`;
+    $("zoom-value").value = scale < .01 ? "<1%" : `${Math.round(scale * 100)}%`;
   }
-  function fitCanvas() {
+  function fitCanvas(contentOnly = false) {
     if (!ui.viewport) return;
     const canvas = $("canvas");
-    const scale = Math.max(0.03, Math.min((canvas.clientWidth - 70) / ui.viewport.w, (canvas.clientHeight - 54) / ui.viewport.h, 1.35));
-    ui.transform = { scale, x: (canvas.clientWidth - ui.viewport.w * scale) / 2, y: (canvas.clientHeight - ui.viewport.h * scale) / 2 };
+    const inset = canvas.clientWidth < 500 ? 24 : 64;
+    let { w, h } = ui.viewport;
+    let x = 0, y = 0;
+    const group = contentOnly && $("canvas-content").querySelector(".slide-content");
+    if (group) {
+      // Both boxes include the current pan, zoom and slide transform.
+      const frame = group.ownerSVGElement.getBoundingClientRect();
+      const bounds = group.getBoundingClientRect();
+      const units = w / frame.width;
+      x = (bounds.left - frame.left) * units;
+      y = (bounds.top - frame.top) * units;
+      w = bounds.width * units;
+      h = bounds.height * units;
+      if (!(w > 0 && h > 0)) return;
+    }
+    const scale = Math.min(Math.max(1, canvas.clientWidth - inset) / w, Math.max(1, canvas.clientHeight - 36) / h, group ? 6 : 1.35);
+    ui.minScale = Math.min(0.03, scale);
+    ui.transform = { scale, x: (canvas.clientWidth - w * scale) / 2 - x * scale, y: (canvas.clientHeight - h * scale) / 2 - y * scale };
     positionCanvas();
   }
   function zoom(factor, point) {
@@ -286,7 +338,7 @@
     const canvas = $("canvas");
     const anchor = point || { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
     const old = ui.transform.scale;
-    const scale = Math.min(6, Math.max(0.03, old * factor));
+    const scale = Math.min(6, Math.max(ui.minScale || 0.03, old * factor));
     ui.transform.x = anchor.x - (anchor.x - ui.transform.x) * scale / old;
     ui.transform.y = anchor.y - (anchor.y - ui.transform.y) * scale / old;
     ui.transform.scale = scale;
@@ -297,7 +349,7 @@
     ui.selected = id;
     ui.issue = null;
     switchPanel("insights");
-    drawOverlay(); renderSelection(); renderFindings();
+    drawOverlay(); renderSelection(); markFinding();
     $("selection-panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   function renderSelection() {
@@ -343,11 +395,11 @@
     const issues = currentSlide()?.issues || ui.state?.issues || [];
     if (!issues.length) {
       const clear = node("div", "all-clear");
-      clear.append(node("span", "clear-mark", "✓"), node("strong", "", ui.state?.valid ? "Everything has its place." : "Waiting for valid source."), node("p", "", ui.state?.valid ? "No findings on this slide. The layout, labels, and connections are working together." : "Open Source to review and update the diagram."));
+      clear.append(node("span", "clear-mark", ui.state?.valid ? "✓" : "…"), node("strong", "", ui.state?.valid ? "No findings on this slide" : "Waiting for valid source"));
       list.append(clear);
       return;
     }
-    for (const [category, title] of [["structural", "Structure"], ["readability", "Readability"], ["style", "Polish"]]) {
+    for (const [category, title] of [["structural", "Blocks export"], ["readability", "Readability"], ["style", "Style"]]) {
       const groupIssues = issues.filter((issue) => (issue.category || (issue.severity === "hint" ? "style" : "structural")) === category);
       if (!groupIssues.length) continue;
       const group = node("section", `finding-group ${category}`);
@@ -361,25 +413,41 @@
         ids.slice(0, 3).forEach((id) => meta.append(node("span", "", id)));
         if (!ids.length && issue.code) meta.append(node("span", "", issue.code));
         main.append(meta);
+        card.dataset.issue = issue.id;
+        const affected = [...new Set([...(issue.nodes || []), ...ids])].map(id => currentSlide()?.nodes.find(n => n.id === id)).filter(Boolean);
+        const line = issue.line || affected[0]?.line;
         main.addEventListener("click", () => {
-          ui.issue = issue.id; ui.selected = null;
-          drawOverlay(); renderSelection(); renderFindings();
-          if (!canInspect()) toast("Geometry inspection resumes when the current source validates.");
+          if (!canInspect() || (!affected.length && !issue.geometry)) {
+            switchPanel("source"); focusSource(line);
+            return;
+          }
+          ui.issue = issue.id; ui.selected = affected[0]?.id || null;
+          drawOverlay(); renderSelection(); markFinding();
+          if (ui.selected) $("selection-panel").scrollIntoView({ block: "nearest" });
         });
         card.append(main);
-        const repairs = (issue.repairs || []).filter((repair) => repair.properties && Object.keys(repair.properties).length && repair.properties.overlap !== "allow");
+        const repairs = (issue.repairs || []).filter(repair => repair.properties && Object.keys(repair.properties).length && repair.properties.overlap !== "allow");
+        const actions = node("div", "finding-actions");
         if (repairs.length) {
-          const actions = node("div", "finding-actions");
-          const button = node("button", "text-button"); button.type = "button"; button.append(icon("spark"), node("span", "", "Review a repair"));
-          button.disabled = ui.busy || ui.draftDirty;
-          button.title = ui.draftDirty ? "Save or reload your source draft before reviewing a repair" : repairs[0].reason || "Preview and verify this adjustment";
-          button.addEventListener("click", () => previewRepair(issue, repairs[0]));
-          actions.append(button); card.append(actions);
+          const button = node("button", "text-button review-repair");
+          button.append(icon("spark"), node("span", "", "Review a repair"));
+          button.disabled = ui.busy || ui.draftDirty || Boolean(ui.state.file_error);
+          button.addEventListener("click", () => chooseRepair(issue, repairs));
+          actions.append(button);
         }
+        if (line) {
+          const source = node("button", "text-button", `Line ${line} ↗`);
+          source.onclick = () => { switchPanel("source"); focusSource(line); };
+          actions.append(source);
+        }
+        if (actions.childElementCount) card.append(actions);
         group.append(card);
       });
       list.append(group);
     }
+  }
+  function markFinding() {
+    document.querySelectorAll(".finding-card").forEach(card => card.classList.toggle("active", card.dataset.issue === ui.issue));
   }
   function switchPanel(panel) {
     for (const name of ["insights", "source"]) {
@@ -389,17 +457,25 @@
       $(`${name}-panel`).hidden = !active;
     }
   }
+  function updateCursor() {
+    const editor = $("source-editor");
+    const prefix = editor.value.slice(0, editor.selectionStart);
+    const line = prefix.split("\n").length;
+    $("cursor-position").textContent = `Line ${line}, column ${prefix.length - prefix.lastIndexOf("\n")}`;
+  }
   function focusSource(line) {
     const editor = $("source-editor");
+    if (!line || ui.draftDirty) { editor.focus(); return; }
     const lines = editor.value.split("\n");
     const index = Math.max(0, Math.min(lines.length - 1, finite(line, 1) - 1));
     const start = lines.slice(0, index).reduce((sum, text) => sum + text.length + 1, 0);
     editor.focus(); editor.setSelectionRange(start, start + lines[index].length);
+    editor.scrollLeft = 0;
     editor.scrollTop = Math.max(0, index * parseFloat(getComputedStyle(editor).lineHeight) - editor.clientHeight / 3);
   }
   async function saveSource() {
     if (ui.busy || !ui.draftDirty || ui.conflict || ui.state?.file_error) return;
-    ui.busy = true; requestOrder.beginWrite(); renderControls(); renderFindings();
+    ui.busy = true; requestOrder.beginWrite(); renderControls();
     $("source-feedback").classList.remove("error"); $("source-feedback").textContent = "Saving and checking the scene…";
     const source = $("source-editor").value;
     try {
@@ -413,7 +489,7 @@
     } catch (error) {
       $("source-feedback").classList.add("error"); $("source-feedback").textContent = error.message;
       if (error.status === 409) { ui.conflict = true; refresh(); }
-    } finally { ui.busy = false; requestOrder.finishWrite(); renderControls(); renderFindings(); if (ui.refreshAgain) { ui.refreshAgain = false; refresh(); } }
+    } finally { ui.busy = false; requestOrder.finishWrite(); renderControls(); renderHealth(); if (ui.refreshAgain) { ui.refreshAgain = false; refresh(); } }
   }
   function showDiff(before, after) {
     const a = String(before || "").split("\n"), b = String(after || "").split("\n");
@@ -450,6 +526,19 @@
       row.append(label, geometry); list.append(row);
     });
   }
+  function chooseRepair(issue, repairs) {
+    const options = $("repair-options");
+    const revision = ui.state.revision;
+    options.replaceChildren(...repairs.map(repair => {
+      const properties = Object.entries(repair.properties).map(([key, value]) => `${key}=${value}`).join(" ");
+      return node("option", "", `${repair.target} · ${properties}`);
+    }));
+    $("repair-choice").hidden = repairs.length < 2;
+    options.onchange = () => {
+      if (revision === ui.state.revision) previewRepair(issue, repairs[options.selectedIndex]);
+    };
+    previewRepair(issue, repairs[0]);
+  }
   async function previewRepair(issue, repair) {
     if (ui.busy || ui.draftDirty) return;
     ui.proposal = null;
@@ -462,7 +551,8 @@
     $("apply-repair").disabled = true;
     $("diff-before").textContent = ""; $("diff-after").textContent = "";
     showMoves([]);
-    $("repair-dialog").showModal();
+    if (!$("repair-dialog").open) $("repair-dialog").showModal();
+    $("repair-options").disabled = true;
     const revision = ui.state.revision;
     try {
       const result = await request("/api/repair/preview", { revision, slide_index: issue.slide_index || currentSlide()?.index || ui.slide + 1, target: repair.target, properties: repair.properties, issue_id: issue.id });
@@ -470,7 +560,7 @@
       ui.proposal = { ...result, revision };
       showDiff(result.before_source, result.after_source);
       showMoves(result.moves || []);
-      const changed = revision !== ui.state.revision;
+      const changed = revision !== ui.state.revision || Boolean(ui.state.file_error);
       const verified = result.applicable && !changed;
       $("repair-verification").classList.toggle("verified", verified);
       const reasons = (result.reasons || []).map(String).join(" ");
@@ -479,29 +569,32 @@
       $("apply-repair").disabled = !verified;
     } catch (error) {
       if (!$("repair-dialog").open || sequence !== ui.proposalSequence) return;
-      $("repair-verification").textContent = "We couldn’t verify this adjustment.";
+      $("repair-verification").textContent = "Sceno could not verify this edit.";
       $("repair-error").textContent = error.message;
       if (error.status === 409) refresh();
+    } finally {
+      if (sequence === ui.proposalSequence) $("repair-options").disabled = revision !== ui.state.revision || Boolean(ui.state.file_error);
     }
   }
   async function applyRepair() {
     if (!ui.proposal?.applicable || ui.busy || ui.proposal.revision !== ui.state.revision) return;
+    $("repair-options").disabled = true;
     ui.busy = true; requestOrder.beginWrite(); $("apply-repair").disabled = true; renderControls();
     try {
       const state = await request("/api/repair/apply", { revision: ui.proposal.revision, proposal_id: ui.proposal.id });
-      receive(state); $("repair-dialog").close(); toast("Repair applied. You can undo it from Insights.");
+      receive(state); $("repair-dialog").close(); toast("Repair saved. Use Undo change to restore the previous file.");
     } catch (error) { $("repair-error").textContent = error.message; if (error.status === 409) refresh(); }
-    finally { ui.busy = false; requestOrder.finishWrite(); renderControls(); renderFindings(); if (ui.refreshAgain) { ui.refreshAgain = false; refresh(); } }
+    finally { ui.busy = false; requestOrder.finishWrite(); renderControls(); renderHealth(); if (ui.refreshAgain) { ui.refreshAgain = false; refresh(); } }
   }
   async function undo() {
     if (!ui.state?.undo_available || ui.busy || ui.draftDirty) return;
     ui.busy = true; requestOrder.beginWrite(); renderControls();
     try { receive(await request("/api/undo", { revision: ui.state.revision })); toast("Change undone. The previous source is restored."); }
     catch (error) { toast(error.message); if (error.status === 409) refresh(); }
-    finally { ui.busy = false; requestOrder.finishWrite(); renderControls(); renderFindings(); if (ui.refreshAgain) { ui.refreshAgain = false; refresh(); } }
+    finally { ui.busy = false; requestOrder.finishWrite(); renderControls(); renderHealth(); if (ui.refreshAgain) { ui.refreshAgain = false; refresh(); } }
   }
   async function download(formatName) {
-    if (!ready()) return;
+    if (!ready() || ui.draftDirty || ui.busy) return;
     setExportMenu(false);
     toast(`Preparing your ${formatName === "slides" ? "slide deck" : formatName.toUpperCase()}…`);
     try {
@@ -526,24 +619,31 @@
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") setExportMenu(false); });
   $("insights-tab").addEventListener("click", () => switchPanel("insights"));
   $("source-tab").addEventListener("click", () => switchPanel("source"));
-  $("open-source").addEventListener("click", () => { switchPanel("source"); $("source-editor").focus(); });
+  $("source-editor").addEventListener("selectionchange", updateCursor);
   document.querySelector(".inspector-tabs").addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const panel = event.key === "Home" ? "insights" : event.key === "End" ? "source" : $("insights-tab").getAttribute("aria-selected") === "true" ? "source" : "insights";
     switchPanel(panel); $(`${panel}-tab`).focus();
   });
-  $("clear-selection").addEventListener("click", () => { ui.selected = null; drawOverlay(); renderSelection(); });
+  $("clear-selection").addEventListener("click", () => { ui.selected = ui.issue = null; drawOverlay(); renderSelection(); markFinding(); });
   $("save-source").addEventListener("click", saveSource);
-  $("source-editor").addEventListener("input", () => { ui.draftDirty = $("source-editor").value !== ui.baseline; $("source-feedback").classList.remove("error"); $("source-feedback").textContent = ui.draftDirty ? "Unsaved changes." : "Source matches the saved file."; renderControls(); renderFindings(); });
+  $("source-editor").addEventListener("input", () => {
+    const dirty = ui.conflict || $("source-editor").value !== ui.baseline;
+    if (dirty === ui.draftDirty) return;
+    ui.draftDirty = dirty;
+    $("source-feedback").classList.remove("error");
+    $("source-feedback").textContent = dirty ? "Unsaved changes." : "No changes.";
+    renderControls(); renderHealth();
+  });
   $("source-editor").addEventListener("keydown", (event) => {
     if (event.key === "Escape") { event.preventDefault(); $("source-tab").focus(); return; }
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); saveSource(); }
-    if (event.key === "Tab") {
+    if ((event.metaKey || event.ctrlKey) && (event.key === "Enter" || event.key.toLowerCase() === "s")) { event.preventDefault(); saveSource(); }
+    if (event.key === "Tab" && !event.shiftKey && !event.target.readOnly) {
       event.preventDefault(); const editor = event.target; editor.setRangeText("  ", editor.selectionStart, editor.selectionEnd, "end"); editor.dispatchEvent(new Event("input"));
     }
   });
-  $("reload-source").addEventListener("click", () => { if (!ui.state) return; setSource(ui.state.source || "", ui.state.revision); renderControls(); renderFindings(); $("source-feedback").textContent = "Latest file loaded. Your previous draft was discarded."; });
+  $("reload-source").addEventListener("click", () => { if (!ui.state) return; setSource(ui.state.source || "", ui.state.revision); renderControls(); renderHealth(); updateCursor(); $("source-feedback").textContent = "Latest file loaded. Your previous draft was discarded."; });
   $("undo-repair").addEventListener("click", undo);
   $("close-repair").addEventListener("click", () => $("repair-dialog").close());
   $("cancel-repair").addEventListener("click", () => $("repair-dialog").close());
@@ -551,7 +651,8 @@
   $("repair-dialog").addEventListener("close", () => { ui.proposal = null; ui.proposalSequence++; });
   $("zoom-in").addEventListener("click", () => zoom(1.2));
   $("zoom-out").addEventListener("click", () => zoom(1 / 1.2));
-  $("zoom-fit").addEventListener("click", fitCanvas);
+  $("zoom-fit").addEventListener("click", () => fitCanvas());
+  $("zoom-content").addEventListener("click", () => fitCanvas(true));
   $("canvas").addEventListener("wheel", (event) => {
     if (!ui.viewport) return;
     event.preventDefault(); const box = $("canvas").getBoundingClientRect();
@@ -572,12 +673,14 @@
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
     if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
-    if (drag.moved) { $("canvas").classList.add("panning"); ui.transform.x = drag.x + dx; ui.transform.y = drag.y + dy; positionCanvas(); }
+    if (drag.moved) { $("canvas").setPointerCapture(event.pointerId); $("canvas").classList.add("panning"); ui.transform.x = drag.x + dx; ui.transform.y = drag.y + dy; positionCanvas(); }
   });
-  function endDrag() { $("canvas").classList.remove("panning"); setTimeout(() => { ui.drag = null; }, 0); }
+  function endDrag() { $("canvas").classList.remove("panning"); const drag = ui.drag; setTimeout(() => { if (ui.drag === drag) ui.drag = null; }, 0); }
   $("canvas").addEventListener("pointerup", endDrag);
   $("canvas").addEventListener("pointercancel", endDrag);
   new ResizeObserver(() => { if (ui.viewport) fitCanvas(); }).observe($("canvas"));
   window.addEventListener("beforeunload", (event) => { if (ui.draftDirty) { event.preventDefault(); event.returnValue = ""; } });
-  refresh();
+  // The event stream sends an initial change on every connection, including
+  // reconnects. Start one snapshot request from that event.
+  subscribe();
 })();

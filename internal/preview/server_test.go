@@ -215,3 +215,30 @@ func TestEventsStream(t *testing.T) {
 		t.Fatalf("unexpected event: %s", buf)
 	}
 }
+
+func TestDeckPreviewUsesLocalFontsAndStandaloneDownload(t *testing.T) {
+	source, err := os.ReadFile("../../examples/slides-demo.kdl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := testApp(t, string(source))
+	state := stateResponse(t, call(t, app, "GET", "/api/state", nil))
+	if !state.RenderReady {
+		t.Fatalf("demo should be exportable: %+v", state.Issues)
+	}
+	for _, slide := range state.Slides {
+		if !strings.Contains(slide.SVG, "<text") || strings.Contains(slide.SVG, "base64,") {
+			t.Fatalf("slide %d should contain text and use the page fonts", slide.Index)
+		}
+	}
+	for _, face := range []string{"Regular", "Medium", "SemiBold", "Bold"} {
+		resp := call(t, app, "GET", "/fonts/Inter-"+face+".ttf", nil)
+		if resp.Code != 200 || resp.Header().Get("Content-Type") != "font/ttf" || resp.Body.Len() == 0 {
+			t.Errorf("missing face %s", face)
+		}
+	}
+	svg := call(t, app, "GET", "/api/export?format=svg&slide=2", nil)
+	if svg.Code != 200 || !strings.Contains(svg.Body.String(), "Self-service flow") || !strings.Contains(svg.Body.String(), "data:font/ttf;base64,") {
+		t.Error("download must include the selected slide and its fonts")
+	}
+}

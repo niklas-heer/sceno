@@ -287,3 +287,13 @@ node website/build.mjs
 node website/config.mjs
 npx --yes wrangler@4.171.0 deploy --config website/.wrangler/production.json
 ```
+
+## test-preview
+
+> Test a local preview session in Chromium using the Playwright setup in website/README.md
+
+```sh
+set -e
+mask build
+node --test internal/preview/web/browser.test.cjs
+```

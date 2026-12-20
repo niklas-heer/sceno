@@ -232,3 +232,24 @@ func TestPreviewRejectsUnscopedSlideRequest(t *testing.T) {
 		t.Fatalf("unscoped repair should not guess a slide: %+v", preview)
 	}
 }
+
+func TestRepairChecksOnlyStructuralWarningsAndAllErrors(t *testing.T) {
+	style := diag.Issue{SlideIndex: 1, Code: diag.CodeMisaligned}
+	report := diag.Report{Warnings: []diag.Issue{style}}
+	if len(structuralEvidence(report, pipeline.Result{})) != 0 {
+		t.Fatal("alignment suggestion blocks unrelated repairs")
+	}
+	report.Errors = []diag.Issue{style}
+	if len(structuralEvidence(report, pipeline.Result{})) != 1 {
+		t.Fatal("a validation error must always block export")
+	}
+}
+
+func TestOnlyOfferSupportedNodeEdits(t *testing.T) {
+	for property, want := range map[string]bool{"dx": true, "y": true, "gap": false, "toSide": false, "overlap": false, "label": false} {
+		repair := diag.RepairOption{Action: "set_property", Target: "a", Properties: map[string]string{property: "42"}}
+		if Supported(repair) != want {
+			t.Errorf("%s: expected supported=%v", property, want)
+		}
+	}
+}
