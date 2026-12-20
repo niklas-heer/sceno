@@ -129,7 +129,9 @@ test('invalid input keeps the last image inert and prevents stale downloads', as
   await p.waitForSelector('#stale')
   await p.waitForSelector('#issues button')
   assert.equal(await p.locator('#paper').getAttribute('inert'), '')
-  assert.equal(await p.isDisabled('[data-format=svg]'), true)
+  for (const format of ['svg', 'png', 'html']) {
+    assert.equal(await p.isDisabled('[data-format=' + format + ']'), true)
+  }
   assert.equal(await p.isDisabled('[data-format=kdl]'), false)
   await fill('diagram {\n shape box a "<title> & text"\n}')
   assert.match(await p.innerText('#paper'), /<title> & text/)
@@ -208,4 +210,16 @@ test('a verified move repairs one line and supports undo', async () => {
   await p.click('#undo')
   assert.equal(await source(), text)
   await p.waitForSelector('#issues .review')
+})
+
+test('review refuses a move that would cover another shape', async () => {
+  const text =
+    'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=20 y=20\n shape box c "C" x=130 y=20\n}'
+  await p.fill('#source', text)
+  await p.locator('#issues .review').filter({ hasText: 'x=104' }).click()
+  await p.waitForSelector('#notice')
+  assert.match(await p.innerText('#notice'), /structural finding/)
+  assert.equal(await p.isVisible('#repair'), false)
+  assert.equal(await source(), text)
+  assert.equal(await p.locator('#issues .review').count(), 2)
 })

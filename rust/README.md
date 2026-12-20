@@ -19,7 +19,9 @@ Open `rust/target/sceno-studio.html` in a browser. You can copy that single file
 3. Try **Morrow**. Change the value of `wrap` from 4 to 3 and choose **Generate KDL**. The component lays out the stages in alternating rows. You can edit the generated diagram or undo the replacement.
 4. Save the source with **Export → KDL source** or Ctrl/⌘+S. The browser downloads a copy. Edits live in this tab until you save them. Reloading discards them.
 
-For a collision, open the finding, review an offered move and apply it. Studio checks the candidate against the current source, rejects new structural problems and keeps Undo available. A failed edit leaves the previous drawing dimmed and disables image downloads. KDL downloads stay available. Automatic edits need a shape on its own line.
+Click **Review** under a collision to check a proposed move against the current source. If the move resolves that collision without creating a new structural problem, Studio shows the changed line and enables **Apply repair**. Otherwise, it explains why the move failed and leaves your source alone. Undo restores the previous line. Put each shape on its own line for automatic edits.
+
+While the source is invalid, Studio dims the previous drawing and disables slide navigation and all downloads except KDL.
 
 SVG and 2× PNG downloads use the current slide. HTML includes the whole deck. Use the native CLI for a vector PDF.
 
@@ -37,7 +39,7 @@ bin=rust/target/release/sceno-rs
 
 Use `-i -` for standard input. For an extensionless output name, Rust defaults to SVG. Use `-format png,pdf` to choose formats. For decks, `--all` writes numbered SVG and PNG files, an HTML view of slide one, a PDF and a `.slides.html` presentation.
 
-The three diagnostic commands currently share a compact JSON report. It includes the minimum slide score, individual scores, findings, shape bounds, title and icon positions, connector points and label boxes. Lines and slide numbers start at one. Zero means the issue has no associated line or slide. A collision can suggest declaring an intentional overlap by hand. Studio only offers verified moves.
+The three diagnostic commands currently share a compact JSON report. It includes the minimum slide score, individual scores, findings, shape bounds, title and icon positions, connector points and label boxes. Lines and slide numbers start at one. Zero means the issue has no associated line or slide. The report may suggest `overlap=allow` for an intentional overlap. You must make that edit by hand. Studio only applies position changes that pass review.
 
 ## Write a component
 
