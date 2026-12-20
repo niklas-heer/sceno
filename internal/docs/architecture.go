@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/niklas-heer/sceno/internal/scene"
@@ -106,7 +108,8 @@ func writeArchitectureMarkdown(w io.Writer) error {
 	b.WriteString("## Entry point\n\n")
 	b.WriteString("`" + doc.EntryPoint + "`\n\n")
 	b.WriteString("## Consumers\n\n")
-	for cmd, role := range doc.Consumers {
+	for _, cmd := range slices.Sorted(maps.Keys(doc.Consumers)) {
+		role := doc.Consumers[cmd]
 		fmt.Fprintf(&b, "- `%s` — %s\n", cmd, role)
 	}
 	b.WriteString("\n## Paint order (render contract)\n\n")

@@ -43,7 +43,7 @@ func RenderSpecMarkdown() string {
 	}
 	b.WriteString("\n### Icon placement (`iconPos`)\n\n")
 	for _, o := range IconPosOptions() {
-		b.WriteString("- `" + strings.Split(o, " ")[0] + "` — " + o + "\n")
+		b.WriteString("- `" + o + "`\n")
 	}
 	b.WriteString("\nLabels support `\\n` for line breaks in quoted strings.\n\n")
 
@@ -191,10 +191,15 @@ func sortedErrorCodes() []string {
 func errorSeverity(code string) string {
 	switch diag.Code(code) {
 	case diag.CodeParse, diag.CodeMissingNode, diag.CodeMissingPos,
-		diag.CodeCollision, diag.CodeEdgeCollision, diag.CodeLayout,
-		diag.CodeTextOverflow, diag.CodeUnknownIcon:
+		diag.CodeCollision, diag.CodeLayout,
+		diag.CodeUnknownIcon:
 		return "error"
-	case diag.CodeDenseLayout, diag.CodeSlideCrowded, diag.CodeTooManyElements,
+	case diag.CodeArrowDetached, diag.CodeEdgeCollision, diag.CodeTextOverflow:
+		return "error or warning"
+	case diag.CodeEdgeSideMismatch:
+		return "warning or hint"
+	case diag.CodeArrowHidden, diag.CodeArrowCluster, diag.CodeEdgeDetour, diag.CodeEdgeLabelChrome, diag.CodeEdgeLabelOverlap, diag.CodeEdgeLabelOffAxis,
+		diag.CodeDenseLayout, diag.CodeSlideCrowded, diag.CodeTooManyElements,
 		diag.CodeAnnotationBlocks, diag.CodeOccluded, diag.CodeEdgeHidden, diag.CodeMisaligned:
 		return "warning"
 	default:

@@ -7,7 +7,7 @@ import (
 
 func TestRenderSpecFromCode(t *testing.T) {
 	md := RenderSpecMarkdown()
-	for _, want := range []string{"iconPos", "info", "Stack validation", "sceno advise"} {
+	for _, want := range []string{"iconPos", "fontSize", "info", "arrowhead_cluster", "error or warning", "Stack validation", "sceno advise"} {
 		if !strings.Contains(md, want) {
 			t.Fatalf("spec missing %q", want)
 		}

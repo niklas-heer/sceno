@@ -68,7 +68,8 @@ func Markdown(w io.Writer) error {
 		b.WriteString("- " + step + "\n")
 	}
 	b.WriteString("\n## Commands\n\n")
-	for k, v := range d.Commands {
+	for _, k := range sortedKeys(d.Commands) {
+		v := d.Commands[k]
 		b.WriteString("- `" + k + "` — " + v + "\n")
 	}
 	b.WriteString("\n## Starter templates\n\nRun `sceno init --list --json` for metadata, or `sceno init --template NAME -o file.kdl` to create a file. Existing files require explicit `--force`.\n\n")
@@ -208,7 +209,7 @@ func Build() Document {
 			"intentional_edits": "Labels, deletions, styling, and overlap=allow are edited explicitly in source rather than applied as automatic repairs",
 			"undo":              "Undo change restores session source saves or repairs; external file changes invalidate pending repair proposals and Undo history",
 			"invalid_source":    "Invalid source is saved for repair but never newly rendered; the last valid view is marked stale and geometry overlays are disabled",
-			"exports":           "Export requires no structural findings and checks the visible revision; SVG/PNG download the selected slide, PDF/slides the entire deck; polished PNG is capped at 32000000 pixels and 32768 pixels per side, so use SVG/PDF or smaller slides when necessary",
+			"exports":           "Export checks the visible revision and waits for structural issues to be resolved. SVG, PNG and HTML download the selected slide. PDF and slides include the entire deck. Polished PNG supports up to 32000000 pixels and 32768 pixels per side. Use SVG, PDF or smaller slides for larger diagrams.",
 			"style":             "Preview is polished, including sources with sketch routing. CLI --style sketch uses a separate unframed SVG/PNG renderer with limited shape/icon/text parity; PDF, HTML, and framed slides remain polished",
 		},
 		DescribeOutput: map[string]string{
@@ -233,8 +234,8 @@ func Build() Document {
 		DiagramProps: map[string]string{
 			"title":      "Diagram title (quoted if spaces)",
 			"subtitle":   "Subtitle under title",
-			"layout":     "auto (default) | hybrid (grid plus fixed x,y) | free (x,y on every shape)",
-			"style":      "polished (default) | sketch",
+			"layout":     "auto (default), hybrid (grid plus fixed x,y), free (x,y on every shape)",
+			"style":      "polished (default), sketch",
 			"gap":        "Spacing between nodes (default 28)",
 			"padding":    "Canvas padding (default 20)",
 			"slide":      "16x9 or 4x3 — frame exports as presentation slides",
@@ -249,7 +250,8 @@ func Build() Document {
 		},
 		ShapeProps: map[string]string{
 			"icon":     "Catalog icon name",
-			"iconPos":  "Icon placement: top-left (default inline) | top | top-right | center | bottom-left | bottom | bottom-right",
+			"fontSize": "Preferred label size in pixels. Sceno can shrink the text to fit the shape.",
+			"iconPos":  "Icon placement: top-left (default inline), top, top-right, center, bottom-left, bottom, bottom-right",
 			"fill":     "Background #hex",
 			"stroke":   "Border #hex",
 			"accent":   "Callout stripe #hex",
@@ -267,7 +269,7 @@ func Build() Document {
 		},
 		EdgeProps: map[string]string{
 			"label":             "Text on the connector (quoted string or label=\"...\")",
-			"fromSide / toSide": "top | right | bottom | left",
+			"fromSide / toSide": "auto, top, right, bottom, left",
 			"dashed":            "true for dashed line",
 			"color":             "#hex stroke color",
 		},

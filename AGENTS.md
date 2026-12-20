@@ -54,7 +54,7 @@ sceno render -i your.kdl -o output/sceno
 
 For interactive work, run `sceno init --list [--json]` to choose a validated starter, then `sceno preview file.kdl`. The local preview supports source editing, measured geometry inspection, and **Review a repair → Apply repair → Undo change**. Repairs must match current engine suggestions and resolve the targeted issue without structural regressions; they never silently change labels, remove shapes, or allow overlap. Other findings can remain after a successful repair. External edits invalidate pending repairs and session Undo history; browser drafts are preserved for conflict resolution.
 
-The preview always uses polished rendering. Invalid source retains a visibly stale last-valid view with geometry inspection disabled, and export waits until structural findings are resolved. Preview SVG/PNG downloads use the selected slide; PDF/slides include the complete deck.
+The preview always uses polished rendering. Invalid source retains a visibly stale last-valid view with geometry inspection disabled, and export waits until structural findings are resolved. Preview SVG, PNG and HTML downloads use the selected slide. PDF and slides include the complete deck.
 
 ## Stack validation model
 
@@ -89,7 +89,7 @@ Collision and routing checks project onto reduced planes. Full details: `sceno d
 
 Advise also retains every slide's full engine in `slides[]`. Indices are 1-based; merged findings carry `slide_index`, and `engine_slide_index` identifies the lowest-score slide supplying top-level geometry. Scope repair targets to their slide because IDs may repeat across slides.
 
-`sceno validate --json` also warns on stack rules: `edge_hidden`, `arrow_detached`, `arrow_hidden`, `arrow_cluster`, `edge_label_chrome_overlap`, `edge_label_overlap`, `text_overflow`, `occluded`, `misaligned`, `dense_layout`, `slide_crowded`, etc. **Arrow checks** use the same math as render: the path ends on the target border, the tip stays within 2px of its anchor, and the target approach reserves a straight 27px run (18px visible shaft + 9px head). If validate passes, arrowheads should meet shapes in export without hooks or stacked tips.
+`sceno validate --json` also warns on stack rules: `edge_hidden`, `arrow_detached`, `arrow_hidden`, `arrowhead_cluster`, `edge_label_chrome_overlap`, `edge_label_overlap`, `text_overflow`, `occluded`, `misaligned`, `dense_layout`, `slide_crowded`, etc. **Arrow checks** use the same math as render: the path ends on the target border, the tip stays within 2px of its anchor, and the target approach reserves a straight 27px run (18px visible shaft + 9px head). If validate passes, arrowheads should meet shapes in export without hooks or stacked tips.
 
 ## Rules
 

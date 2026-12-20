@@ -57,7 +57,9 @@ edge api -> db`,
 	CodeEdgeCollision: {
 		Meaning: "A connector crosses a node (routing obstacle).",
 		Fix:     "Set fromSide/toSide on the edge, reorder layers, or increase gap.",
-		Example: `edge api -> db fromSide=right toSide=left`,
+		Example: `shape box api "API" at=0,0
+shape box db "Database" at=1,0
+edge api -> db fromSide=right toSide=left`,
 	},
 	CodeTextOverflow: {
 		Meaning: "Label, subtitle, or icon does not fit the silhouette-safe writable region even after automatic font fitting.",
@@ -86,12 +88,16 @@ shape box b "B" at=0,1`,
 	CodeEdgeHidden: {
 		Meaning: "A connector runs behind nodes and is hard to see.",
 		Fix:     "Set fromSide/toSide, increase gap, or use layout=auto with clearer layer columns.",
-		Example: `edge a -> b fromSide=right toSide=left`,
+		Example: `shape box a "A" at=0,0
+shape box b "B" at=1,0
+edge a -> b fromSide=right toSide=left`,
 	},
 	CodeArrowDetached: {
 		Meaning: "Connector misses the target border, or lacks the required straight approach — the head looks disconnected, floating, or hooked.",
 		Fix:     "Route must reach the target border with a straight 27px approach: 18px visible shaft plus the 9px arrowhead.",
-		Example: `diagram gap=48 layout=auto {
+		Example: `diagram gap=80 layout=auto {
+  shape box a "Request" at=0,0
+  shape box b "Response" at=1,0
   edge a -> b fromSide=right toSide=left label="ok?"
 }`,
 	},
@@ -105,13 +111,17 @@ shape box b "B" at=0,1`,
 	},
 	CodeEdgeLabelChrome: {
 		Meaning: "Edge label overlaps the title/subtitle band or is wider than the node gap.",
-		Fix:     "Center labels on connectors between shapes; increase gap; shorten label text.",
-		Example: `edge write -> spec fromSide=right toSide=left label="write"`,
+		Fix:     "Increase the gap between shapes or shorten the label so it fits on the connector.",
+		Example: `shape box write "Editor" at=0,0
+shape box spec "Spec" at=1,0
+edge write -> spec fromSide=right toSide=left label="write"`,
 	},
 	CodeEdgeLabelOverlap: {
 		Meaning: "Two edge labels occupy the same visible area.",
 		Fix:     "Route one edge on different fromSide/toSide anchors, increase gap, or shorten/remove one label.",
-		Example: `edge rejected -> input fromSide=bottom toSide=bottom label="retry"`,
+		Example: `shape box rejected "Rejected" at=0,0
+shape box input "Input" at=1,0
+edge rejected -> input fromSide=bottom toSide=bottom label="retry"`,
 	},
 	CodeEdgeLabelOffAxis: {
 		Meaning: "Edge label is not centered on the connector line.",
@@ -120,7 +130,9 @@ shape box b "B" at=0,1`,
 	CodeEdgeDetour: {
 		Meaning: "A connector is much longer or more bent than the direct span between its anchors.",
 		Fix:     "Use directionally sensible fromSide/toSide anchors, move blockers, or reorder grid slots to follow the reading direction.",
-		Example: `edge source -> target fromSide=right toSide=left`,
+		Example: `shape box source "Source" at=0,0
+shape box target "Target" at=1,0
+edge source -> target fromSide=right toSide=left`,
 	},
 	CodeMisaligned: {
 		Meaning: "Nodes or labels are not visually aligned within a column or icon row.",

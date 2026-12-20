@@ -528,7 +528,7 @@ func usage() {
   sceno docs [TOPIC] [--json]      self-doc: guide, spec, goals, shapes, icons, …
   sceno version [--json]           version, commit, build date
 
-Docs topics: guide, spec, goals, practices, stack, validation, shapes, icons, errors
+Docs topics: guide, architecture, spec, goals, practices, visual, stack, validation, shapes, icons, errors
 Agents: start with  sceno docs guide --json
 
 `)

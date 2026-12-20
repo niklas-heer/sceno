@@ -1,10 +1,10 @@
 # Sceno
 
-Declarative architecture diagrams in **[KDL](https://kdl.dev/)** — one readable spec, polished SVG/PNG/PDF/HTML/slide exports. Built for humans and **AI agents** that iterate until the spec validates.
+Write an architecture diagram in **[KDL](https://kdl.dev/)** and export it as SVG, PNG, PDF, HTML or a slide deck. Sceno reports the coordinates of overlaps, hidden connectors and other layout problems so you or an AI agent can fix them in the source.
 
-**[Try it in your browser](https://sceno.nheer.io/#demo)**. Drag the yellow note onto Orders to see how Sceno measures the overlap and checks a repair.
+**[Try the browser demo](https://sceno.nheer.io/#demo)**. Drag the yellow note onto Orders to see how Sceno measures the overlap and checks a repair.
 
-**Local-first.** Write KDL in your editor or use the built-in browser preview to inspect geometry, edit source, verify repairs, and export. Everything runs locally from one binary.
+The CLI and browser preview run locally from one binary. You can edit the same file in the preview and your preferred editor.
 
 ## How it works
 
@@ -31,16 +31,20 @@ The live preview, named templates, and verified repairs are available in **v0.5.
 ```bash
 sceno init --list
 sceno init --template service-architecture -o architecture.kdl
-sceno preview -i architecture.kdl
+sceno preview architecture.kdl
 ```
 
 Choose `service-architecture`, `deployment-pipeline`, `request-flow`, or `presentation`. Existing files are protected; use `init --force` only to replace one deliberately.
 
-The preview opens a local browser session. Edit the KDL in the source panel or your preferred editor; saved changes update the diagram and diagnostics. Click a shape or finding to inspect its computed bounds, spacing, and source line. Structural problems, readability advice, and style suggestions are grouped separately.
+The preview opens in your browser. Click a shape to see its size, spacing and source line. Choose **Fit content** to zoom in on the diagram inside a slide.
 
-For supported geometry repairs, **Review a repair** shows the source diff, measured movement, and validation result before **Apply repair**. **Undo change** restores the previous session edit. A repair must match a current engine suggestion, resolve its targeted issue, and leave other structural evidence unchanged or demonstrably safe. Unrelated findings may remain. Changing labels, deleting shapes, or setting `overlap=allow` requires an intentional source edit. External file changes invalidate pending repairs and session Undo history; unsaved browser drafts are preserved with conflict feedback.
+- **Source** saves and checks your edits with Ctrl+S or ⌘+S. If another editor changes the file, Sceno keeps your unsaved draft and clears pending repairs and undo history.
+- **Insights** separates issues that block export from optional readability and style suggestions. A dot marks slides that block export. Invalid source leaves the last valid diagram on screen with inspection disabled.
+- **Review a repair** shows the proposed source change. If Sceno offers several moves, select one to check its effect. **Apply repair** saves the verified change. **Undo change** restores the previous edit.
 
-Invalid source keeps the last valid diagram visibly stale, with inspection overlays disabled. Export becomes available when structural findings are resolved. SVG/PNG export the selected slide; PDF and slides export the complete deck. Use `--no-open` to print the local URL without opening a browser, or `--port 8080` to select a port. Stop the session with Ctrl-C.
+Sceno checks that a repair resolves the selected issue without introducing or worsening structural problems. Other findings may remain. Edit the source yourself to change labels, delete shapes or allow an overlap.
+
+Once you resolve the structural issues, **Export** downloads the selected slide as SVG, PNG or HTML. Choose PDF or Slides for the complete deck. Use `--no-open` to print the local URL or `--port 8080` to choose a port. Stop the session with Ctrl-C.
 
 Polished PNG output is limited to 32 million pixels and 32,768 pixels per side to bound memory use. CLI PNG export uses 2× resolution. For larger canvases, use SVG/PDF or split the diagram into smaller slides.
 
@@ -353,7 +357,8 @@ Requires [mask](https://github.com/jacobdeichert/mask) for project tasks (`brew 
 
 ```bash
 mask test      # unit tests (local Go)
-mask test-ui   # preview state tests (Node.js; included in Dagger CI)
+mask test-ui   # preview state tests (Node.js, included in Dagger CI)
+mask test-preview  # local browser workflow (Chromium, see website/README.md)
 mask verify    # all KDL examples: validate, advise, describe, and every export
 mask ci        # full CI via Dagger (same as GitHub Actions)
 mask build
