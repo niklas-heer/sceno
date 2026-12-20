@@ -1,6 +1,6 @@
 // Exercise the release binary, including all of the optional export backends.
 import { execFileSync } from 'node:child_process'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
@@ -16,9 +16,11 @@ try {
   for (const [name, ref] of Object.entries(data)) {
     if (!ref.slides) continue
     const base = tmp + '/deck' + ++count
-    const validate = JSON.parse(exec('validate', '-i', name, '--json'))
+    const file = ref.source ? base + '.kdl' : name
+    if (ref.source) writeFileSync(file, ref.source)
+    const validate = JSON.parse(exec('validate', '-i', file, '--json'))
     assert.ok(validate.ok, name)
-    exec('render', '-i', name, '--all', '-o', base)
+    exec('render', '-i', file, '--all', '-o', base)
     const pdf = readFileSync(base + '.pdf', 'latin1')
     assert.ok(pdf.startsWith('%PDF-'), name)
     assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, ref.slides.length, name)
@@ -32,7 +34,7 @@ try {
     for (const [i, slide] of ref.slides.entries()) {
       const stem = base + (ref.slides.length === 1 ? '' : '-' + (i + 1))
       const svg = readFileSync(stem + '.svg', 'utf8')
-      assert.match(svg, /@font-face/)
+      assert.match(svg, /font-weight:600;src:url\(data:font\/woff2/)
       assert.equal(svg.match(/data-node=/g)?.length, Object.keys(slide.nodes).length, name)
       const png = readFileSync(stem + '.png')
       assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', name)

@@ -24,6 +24,27 @@ struct Options {
     json: bool,
 }
 
+const FORMATS: [&str; 5] = ["svg", "png", "pdf", "html", "slides"];
+
+fn suffix(format: &str) -> &'static str {
+    match format {
+        "slides" => ".slides.html",
+        "png" => ".png",
+        "pdf" => ".pdf",
+        "html" => ".html",
+        "svg" => ".svg",
+        _ => unreachable!("validated format"),
+    }
+}
+
+fn output_format(path: &str) -> Option<&'static str> {
+    let lower = path.to_ascii_lowercase();
+    FORMATS
+        .into_iter()
+        .rev()
+        .find(|f| lower.ends_with(suffix(f)))
+}
+
 fn options(command: &str, mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut opt = Options::default();
     while let Some(flag) = args.next() {
@@ -37,14 +58,19 @@ fn options(command: &str, mut args: impl Iterator<Item = String>) -> Result<Opti
             "--data" if command == "expand" => opt.data = value()?,
             "-o" | "--output" if command == "render" => opt.output = value()?,
             "-format" | "--format" | "-f" if command == "render" => {
-                opt.formats.extend(value()?.split(',').map(String::from))
+                let formats = value()?.trim().to_ascii_lowercase();
+                if formats == "all" {
+                    opt.formats = FORMATS.map(String::from).into();
+                    continue;
+                }
+                for format in formats.split(',').map(str::trim) {
+                    let f = if format == "slide" { "slides" } else { format }.to_owned();
+                    if !opt.formats.contains(&f) {
+                        opt.formats.push(f);
+                    }
+                }
             }
-            "--all" if command == "render" => {
-                opt.formats = "svg,png,pdf,html,slides"
-                    .split(',')
-                    .map(String::from)
-                    .collect()
-            }
+            "--all" if command == "render" => opt.formats = FORMATS.map(String::from).into(),
             "--slide" if command == "render" => {
                 opt.slide = Some(value()?.parse().map_err(|_| "expected a slide number")?)
             }
@@ -58,16 +84,8 @@ fn options(command: &str, mut args: impl Iterator<Item = String>) -> Result<Opti
         return Err("specify -o BASE".into());
     }
     if opt.formats.is_empty() {
-        let format = if opt.output.ends_with(".slides.html") {
-            "slides"
-        } else {
-            Path::new(&opt.output)
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .filter(|ext| matches!(*ext, "png" | "pdf" | "html"))
-                .unwrap_or("svg")
-        };
-        opt.formats.push(format.into())
+        opt.formats
+            .push(output_format(&opt.output).unwrap_or("svg").into());
     }
     Ok(opt)
 }
@@ -108,7 +126,10 @@ fn expand(_: &str, _: &Options) -> Result<String, String> {
 }
 
 fn fonts() -> String {
-    let mut css = String::new();
+    let mut css = format!(
+        "/*{}*/",
+        include_str!("../../internal/fonts/data/LICENSE.txt")
+    );
     for (weight, bytes) in [
         (
             400,
@@ -117,6 +138,10 @@ fn fonts() -> String {
         (
             500,
             include_bytes!("../../website/public/fonts/Inter-Medium.woff2").as_slice(),
+        ),
+        (
+            600,
+            include_bytes!("../web/Inter-SemiBold.woff2").as_slice(),
         ),
         (
             700,
@@ -173,6 +198,9 @@ fn write(path: &str, source: &str, bytes: &[u8]) -> Result<(), String> {
     if protected(dest, source) {
         return Err(format!("refusing to overwrite {path}"));
     }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{path}: {e}"))?;
+    }
     let tmp = dest.with_file_name(format!(".sceno-{}.tmp", std::process::id()));
     let mut file = fs::File::create_new(&tmp).map_err(|e| format!("{path}: {e}"))?;
     let result = (|| -> io::Result<()> {
@@ -210,28 +238,40 @@ fn render(report: &Report, opt: &Options) -> Result<(), String> {
         }
     }
     let css = std::sync::LazyLock::new(fonts);
-    let mut base = opt.output.as_str();
-    for ext in [".slides.html", ".svg", ".html", ".pdf", ".png"] {
-        if let Some(stem) = base.strip_suffix(ext) {
-            base = stem;
-            break;
-        }
+    if report.slides.iter().enumerate().any(|(i, d)| {
+        opt.slide.is_none_or(|n| n == i + 1) && d.props.get("style").is_some_and(|s| s == "sketch")
+    }) {
+        eprintln!(
+            "style=sketch affects routing only. Rust paints polished shapes. Use sceno render --style sketch for sketch painting."
+        );
     }
+    let inferred = output_format(&opt.output);
+    let base = inferred.map_or(opt.output.as_str(), |f| {
+        &opt.output[..opt.output.len() - suffix(f).len()]
+    });
+    let filename = |format: &str, number: &str| {
+        let ext = if inferred == Some(format) {
+            &opt.output[base.len()..]
+        } else {
+            suffix(format)
+        };
+        format!("{base}{number}{ext}")
+    };
     for f in &opt.formats {
         match f.as_str() {
             "slides" => write(
-                &format!("{base}.slides.html"),
+                &filename("slides", ""),
                 &opt.input,
                 html(&svgs, &css).as_bytes(),
             )?,
             "html" => write(
-                &format!("{base}.html"),
+                &filename("html", ""),
                 &opt.input,
                 html(&svgs[..1], &css).as_bytes(),
             )?,
             #[cfg(feature = "export")]
             "pdf" => write(
-                &format!("{base}.pdf"),
+                &filename("pdf", ""),
                 &opt.input,
                 &sceno_rs::export::pdf(&svgs)?,
             )?,
@@ -248,12 +288,42 @@ fn render(report: &Report, opt: &Options) -> Result<(), String> {
                         "png" => sceno_rs::export::png(svg, 2.)?,
                         _ => unreachable!(),
                     };
-                    write(&format!("{base}{suffix}.{f}"), &opt.input, &bytes)?;
+                    write(&filename(f, &suffix), &opt.input, &bytes)?;
                 }
             }
         }
     }
     Ok(())
+}
+
+fn describe(report: &Report) -> Result<(), String> {
+    use std::fmt::Write as _;
+    let mut text = String::new();
+    for (i, d) in report.slides.iter().enumerate() {
+        writeln!(
+            text,
+            "Slide {} {:?} ({} shapes, {} connectors, score {}/100)",
+            i + 1,
+            d.title,
+            d.nodes.len(),
+            d.edges.len(),
+            report.slide_scores[i]
+        )
+        .unwrap();
+        for n in &d.nodes {
+            let r = n.rect;
+            writeln!(
+                text,
+                "  {} {} {:?} at ({}, {}), {} × {} px",
+                n.kind, n.id, n.label, r.x, r.y, r.w, r.h
+            )
+            .unwrap();
+        }
+        for e in &d.edges {
+            writeln!(text, "  {} -> {} {:?}", e.from, e.to, e.label).unwrap();
+        }
+    }
+    output(&text)
 }
 
 fn run() -> Result<bool, String> {
@@ -273,7 +343,13 @@ fn run() -> Result<bool, String> {
         source = expand(&source, &opt)?
     }
     let report = evaluate(&source);
-    if opt.json || command == "describe" {
+    if command == "describe" && report.slides.is_empty() {
+        return Err(report
+            .errors
+            .first()
+            .map_or_else(|| "no slides".into(), |issue| issue.message.clone()));
+    }
+    if opt.json {
         let mut json = serde_json::to_string(&report).map_err(|e| e.to_string())?;
         json.push('\n');
         output(&json)?;
@@ -288,20 +364,20 @@ fn run() -> Result<bool, String> {
             }
             eprintln!("{}{location}: {} {}", issue.code, issue.message, issue.fix);
         }
-        if report.ok {
-            match command.as_str() {
-                "advise" => output(&format!("Visual score {}/100\n", report.visual_score))?,
-                "render" => render(&report, &opt)?,
-                "expand" => output(&source)?,
-                _ => output(&format!(
-                    "Checked {} slide(s), {} warning(s)\n",
-                    report.slides.len(),
-                    report.warnings.len()
-                ))?,
-            }
+        match command.as_str() {
+            "advise" => output(&format!("Visual score {}/100\n", report.visual_score))?,
+            "describe" => describe(&report)?,
+            _ if !report.ok => return Ok(false),
+            "render" => render(&report, &opt)?,
+            "expand" => output(&source)?,
+            _ => output(&format!(
+                "Checked {} slide(s), {} warning(s)\n",
+                report.slides.len(),
+                report.warnings.len()
+            ))?,
         }
     }
-    Ok(report.ok)
+    Ok(report.ok || matches!(command.as_str(), "advise" | "describe"))
 }
 fn main() -> ExitCode {
     match run() {
