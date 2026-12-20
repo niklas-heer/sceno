@@ -209,7 +209,7 @@ func Build() Document {
 			"intentional_edits": "Labels, deletions, styling, and overlap=allow are edited explicitly in source rather than applied as automatic repairs",
 			"undo":              "Undo change restores session source saves or repairs; external file changes invalidate pending repair proposals and Undo history",
 			"invalid_source":    "Invalid source is saved for repair but never newly rendered; the last valid view is marked stale and geometry overlays are disabled",
-			"exports":           "Export checks the visible revision and waits for structural issues to be resolved. SVG, PNG and HTML download the selected slide. PDF and slides include the entire deck. Polished PNG supports up to 32000000 pixels and 32768 pixels per side. Use SVG, PDF or smaller slides for larger diagrams.",
+			"exports":           "Export checks the visible revision and waits for structural issues to be resolved. SVG, PNG and HTML download the selected slide. PDF and slides include the entire deck. PNG supports up to 32000000 pixels and 32768 pixels per side. The preview disables PNG above either limit. Use SVG, PDF or smaller slides for larger diagrams.",
 			"style":             "Preview is polished, including sources with sketch routing. CLI --style sketch uses a separate unframed SVG/PNG renderer with limited shape/icon/text parity; PDF, HTML, and framed slides remain polished",
 		},
 		DescribeOutput: map[string]string{

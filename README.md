@@ -46,9 +46,9 @@ Sceno checks that a repair resolves the selected issue without introducing or wo
 
 Once you resolve the structural issues, **Export** downloads the selected slide as SVG, PNG or HTML. Choose PDF or Slides for the complete deck. Use `--no-open` to print the local URL or `--port 8080` to choose a port. Stop the session with Ctrl-C.
 
-Polished PNG output is limited to 32 million pixels and 32,768 pixels per side to bound memory use. CLI PNG export uses 2× resolution. For larger canvases, use SVG/PDF or split the diagram into smaller slides.
+PNG exports use 2× resolution and support up to 32 million pixels total and 32,768 pixels per side. If the canvas exceeds either limit, the preview disables PNG. You can still download SVG or PDF.
 
-The preview uses polished rendering, including for sources with sketch routing. `sceno render --style sketch` selects a separate whiteboard renderer for unframed SVG/PNG; full shape, icon, and text parity is not supported there. PDF, HTML, and framed slide exports use polished rendering.
+The preview uses polished rendering, including for sources with sketch routing. `sceno render --style sketch` selects a separate whiteboard renderer for unframed SVG and PNG. Some shapes, icons and text look different in sketch mode. PDF, HTML, and framed slide exports use polished rendering.
 
 ## For AI agents
 
