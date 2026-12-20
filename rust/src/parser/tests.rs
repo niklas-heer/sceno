@@ -553,3 +553,130 @@ fn infinite_grid_values_clamp_into_validation() {
     );
     assert_error(&wrap("shape a \"A\" at=nan"), "at must be LAYER,ROW");
 }
+
+#[test]
+fn numbers_follow_go_parse_float() {
+    use super::lexer::parse_number;
+    for (text, want) in [
+        ("1_00", 100.0),
+        ("-1_000.5", -1000.5),
+        ("1.5_0", 1.5),
+        ("1e1_0", 1e10),
+        ("0x10p0", 16.0),
+        ("0x1p4", 16.0),
+        ("0x_1p-2", 0.25),
+        ("0x1.8p1", 3.0),
+        ("+2", 2.0),
+        (".5", 0.5),
+        ("1.", 1.0),
+        ("Inf", f64::INFINITY),
+        ("-infinity", f64::NEG_INFINITY),
+    ] {
+        assert_eq!(parse_number(text), Some(want), "{text}");
+    }
+    assert!(parse_number("NaN").is_some_and(f64::is_nan));
+    for text in [
+        "_1", "1_", "1__0", "1_.5", "1._5", "1e_1", "0x10", "0x", "0b1", "+-1", "+nan", "1_e5", "",
+        "-", "1e", "1.2.3", "infinit", "0x1p",
+    ] {
+        assert_eq!(parse_number(text), None, "{text}");
+    }
+}
+
+#[test]
+fn underscore_numbers_reach_layout_props() {
+    let d = ok(&wrap(
+        "shape a \"A\" w=1_20 h=\"6_0\" layer=1_0 row=0_2 fontSize=1_6\nshape b \"B\" x=1_00 y=0x1p4",
+    ));
+    let (a, b) = (&d[0].nodes[0], &d[0].nodes[1]);
+    assert_eq!((a.column, a.row), (10, 2));
+    assert_eq!(a.props["w"], "120");
+    assert_eq!(a.props["h"], "60");
+    assert_eq!(a.props["layer"], "10");
+    assert_eq!(a.props["row"], "2");
+    assert_eq!(a.props["fontSize"], "16");
+    assert_eq!(
+        (b.props["x"].as_str(), b.props["y"].as_str()),
+        ("100", "16")
+    );
+    // Ordinary spellings stay verbatim.
+    let d = ok(&wrap("shape a \"A\" at=1,0 w=120.0 layer=1.0"));
+    assert_eq!(d[0].nodes[0].props["at"], "1,0");
+    assert_eq!(d[0].nodes[0].props["w"], "120.0");
+    assert_eq!(d[0].nodes[0].props["layer"], "1.0");
+}
+
+#[test]
+fn later_grid_keys_keep_resolved_zero_slots() {
+    let d = ok(&wrap(
+        "shape a \"A\" at=2,1 layer=0 row=0\nshape b \"B\" layer=2 col=0\nshape c \"C\" at=3 column=0\nshape d \"D\" row=4 at=1,0",
+    ));
+    let slot = |i: usize| {
+        let n = &d[0].nodes[i];
+        (n.column, n.row)
+    };
+    assert_eq!(slot(0), (0, 0));
+    assert_eq!(d[0].nodes[0].props["at"], "0,0");
+    assert_eq!(slot(1), (0, 0));
+    assert_eq!(d[0].nodes[1].props["layer"], "0");
+    assert_eq!(slot(2), (0, 0));
+    assert_eq!(d[0].nodes[2].props["at"], "0");
+    assert_eq!(slot(3), (1, 0));
+    assert_eq!(d[0].nodes[3].props["row"], "0");
+}
+
+#[test]
+fn resolved_zero_slots_survive_layout() {
+    let src = wrap(
+        "shape a \"A\" at=2,1 layer=0 row=0\nshape b \"B\" layer=2 col=0 row=1\nshape c \"C\" at=0,0\nedge b -> c",
+    );
+    let mut d = ok(&src).remove(0);
+    let issues = crate::layout::place(&mut d);
+    assert!(issues.is_empty(), "{issues:#?}");
+    let col = |id: &str| d.nodes.iter().find(|n| n.id == id).unwrap().column;
+    // All three sit in column 0: the explicit `at=0,0` beats c's edge rank 1.
+    assert_eq!((col("a"), col("b"), col("c")), (0, 0, 0));
+    let x = |id: &str| d.nodes.iter().find(|n| n.id == id).unwrap().rect.x;
+    assert_eq!(x("a"), x("b"));
+    assert_eq!(x("a"), x("c"));
+}
+
+#[test]
+fn theme_aliases_resolve_in_source_order() {
+    let props = |head: &str| {
+        ok(&format!("diagram {head} {{\nshape a \"A\"\n}}"))[0]
+            .props
+            .clone()
+    };
+    let p = props("var.bg=\"#111111\" background=\"#222222\"");
+    assert_eq!(p["var.background"], "#222222");
+    assert!(!p.contains_key("var.bg"));
+    let p = props("background=\"#222222\" var.bg=\"#111111\"");
+    assert_eq!(p["var.background"], "#111111");
+    let p = props("var.canvas=\"#111111\" bg=\"#222222\"");
+    assert_eq!(p["var.background"], "#222222");
+    assert!(!p.contains_key("var.canvas"));
+    let p = props("bg=\"#222222\" var.canvas=\"#111111\"");
+    assert_eq!(p["var.background"], "#111111");
+    let p = props("var.text=\"#111111\" foreground=\"#222222\"");
+    assert_eq!(p["var.foreground"], "#222222");
+    assert!(!p.contains_key("var.text"));
+    let p = props("foreground=\"#222222\" var.fg=\"#111111\"");
+    assert_eq!(p["var.foreground"], "#111111");
+    let p = props("var.FG=\"#111111\" fg=\"#222222\" var.Edge=red");
+    assert_eq!(p["var.foreground"], "#222222");
+    assert_eq!(p["var.edge"], "red");
+    // An empty background never clears a color.
+    let p = props("var.bg=\"#111111\" bg=\"\"");
+    assert_eq!(p["var.background"], "#111111");
+
+    let p = props("bg=transparent transparent=false");
+    assert_eq!(p["transparent"], "false");
+    assert!(!p.contains_key("bg"));
+    let p = props("transparent=false bg=transparent");
+    assert_eq!(p["transparent"], "true");
+    // As in Go, a later color does not turn transparency off.
+    let p = props("background=transparent background=\"#ffffff\"");
+    assert_eq!(p["transparent"], "true");
+    assert_eq!(p["var.background"], "#ffffff");
+}

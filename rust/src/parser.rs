@@ -10,14 +10,21 @@
 //!   repeated key wins. Canonical keys are added for aliases and defaults:
 //!   `iconPos` (normalized position), `allowOverlap`, `lang`, `source` (code
 //!   body, including a folded multiline label), `stroke`, `fontSize`, `accent`
-//!   and `fill` defaults, and `dashed` (`true`/`false`) on edges.
+//!   and `fill` defaults, and `dashed` (`true`/`false`) on edges. Numeric
+//!   and grid keys (`w`, `x`, `at`, `layer`, `row`, ...) are rewritten to the
+//!   resolved value when the written text would read differently (`1_00`,
+//!   `at=2,1 layer=0`), so consumers parsing props agree with the parser.
 //! - `Node::kind` is the canonical kind (`card` -> `box`, `database` ->
 //!   `cylinder`, `tip` -> `infobox`, ...). `Node::column`/`Node::row` hold the
 //!   explicitly assigned grid slot (`at`, `layer`/`col`/`column`, `row`), else 0.
 //! - `Diagram::props` keeps diagram properties verbatim, `style` (default
-//!   `polished`), `transparent` when set, and every theme variable under
-//!   `var.<name>` (`background`, `foreground`, `card`, `border`, `muted`,
-//!   `accent`, and custom `var.*`).
+//!   `polished`), `transparent` (the source-order result of
+//!   `bg=transparent` and `transparent=BOOL`) when set, and every theme
+//!   variable under one canonical, lowercase `var.<slot>` key whose value is
+//!   the last one written: `var.background` (`bg`, `background`, `var.bg`,
+//!   `var.canvas`), `var.foreground` (`fg`, `var.fg`, `var.text`), `card`,
+//!   `border`, `muted`, `accent`, and custom `var.*`. Alias `var.*` keys and
+//!   `bg=transparent` are not kept verbatim.
 //! - `Diagram::theme` is `light` or `dark`, `aspect` is empty, `16x9` or
 //!   `4x3` (decks with several slides default to `16x9`), and `layout` is
 //!   `auto`, `hybrid` or `free`.
@@ -112,15 +119,29 @@ const ICON_POSITIONS: &[&str] = &[
 
 /// Parses and validates a sceno KDL document.
 pub fn parse(source: &str) -> Result<Vec<Diagram>, Vec<Issue>> {
-    let mut spec = parse_source(source).map_err(|e| vec![e.into_issue()])?;
+    parse_detailed(source).map_err(|failure| failure.issues)
+}
+
+pub(crate) struct ParseFailure {
+    pub issues: Vec<Issue>,
+    pub syntax: bool,
+}
+
+pub(crate) fn parse_detailed(source: &str) -> Result<Vec<Diagram>, ParseFailure> {
+    let syntax = |e: ParseError| ParseFailure {
+        issues: vec![e.into_issue()],
+        syntax: true,
+    };
+    let mut spec = parse_source(source).map_err(syntax)?;
     apply_defaults(&mut spec);
-    if let Err(e) = check_colors(&spec) {
-        return Err(vec![e.into_issue()]);
-    }
+    check_colors(&spec).map_err(syntax)?;
     let mut issues = validate::validate(&spec);
     if !issues.is_empty() {
         issues.truncate(MAX_ISSUES);
-        return Err(issues);
+        return Err(ParseFailure {
+            issues,
+            syntax: false,
+        });
     }
     Ok(build(spec))
 }
@@ -307,6 +328,9 @@ pub(crate) struct Spec {
     pub aspect: String,
     pub theme: String,
     pub vars: BTreeMap<String, String>,
+    /// Last of `bg=transparent`/`background=transparent` (true) and
+    /// `transparent=BOOL` in source order, as Go's `Theme.Transparent`.
+    pub transparent: Option<bool>,
     pub props: Props,
     pub slides: Vec<SlideSpec>,
     pub nodes: Vec<NodeSpec>,
@@ -639,18 +663,16 @@ fn apply_diagram_prop(spec: &mut Spec, p: &Tok) -> PResult<()> {
         "theme" => spec.theme = value.clone(),
         "background" | "bg" => {
             if value.eq_ignore_ascii_case("transparent") {
-                spec.props
-                    .insert("transparent".to_string(), "true".to_string());
-            } else {
-                // Go stores even an empty background, unlike other variables.
+                spec.transparent = Some(true);
+            } else if !value.is_empty() || !spec.vars.contains_key("background") {
+                // Go stores even an empty background, unlike other variables,
+                // but an empty value never replaces a color.
                 spec.vars.insert("background".to_string(), value.clone());
             }
         }
         "transparent" => {
             let flag = prop_bool(p)?;
-            spec.props
-                .insert("transparent".to_string(), flag.to_string());
-            spec.props.insert(p.key.clone(), flag.to_string());
+            spec.transparent = Some(flag);
             return Ok(());
         }
         "foreground" | "fg" => set_theme_var(spec, "foreground", &value),
@@ -671,8 +693,24 @@ fn apply_diagram_prop(spec: &mut Spec, p: &Tok) -> PResult<()> {
 
 fn set_theme_var(spec: &mut Spec, key: &str, value: &str) {
     if !value.is_empty() {
-        spec.vars.insert(key.to_string(), value.to_string());
+        spec.vars.insert(theme_slot(key), value.to_string());
     }
+}
+
+/// Maps a theme variable to the palette slot it sets, so aliases that share
+/// a slot (`var.bg`, `var.canvas`, `background`) resolve in source order.
+/// Go keeps aliases as separate map keys and applies them in random order.
+fn theme_slot(key: &str) -> String {
+    let key = key.trim().to_ascii_lowercase();
+    match key.as_str() {
+        "background" | "bg" | "canvas" => "background",
+        "foreground" | "fg" | "text" => "foreground",
+        "code" | "codebg" | "code-background" => "code",
+        "muted-foreground" | "mutedfg" | "muted-text" => "muted-foreground",
+        "code-fg" | "codefg" => "code-fg",
+        _ => return key,
+    }
+    .to_string()
 }
 
 // ---------------------------------------------------------------------------
@@ -864,6 +902,7 @@ fn apply_node_props(node: &mut NodeSpec, props: &[&Tok]) -> PResult<()> {
         node.code = source.clone();
         node.props.insert("source".to_string(), source);
     }
+    canonicalize_numbers(node);
     if let Some(relative) = &node.relative {
         let keys: Vec<&str> = props
             .iter()
@@ -883,6 +922,58 @@ fn apply_node_props(node: &mut NodeSpec, props: &[&Tok]) -> PResult<()> {
         }
     }
     Ok(())
+}
+
+/// Rewrites numeric and grid properties whose written text would not read
+/// back as the resolved value. Downstream code (layout, advice, reports)
+/// reads these props with Rust's float parser, so Go-only spellings such as
+/// `1_00` or `0x1p4`, and grid keys overridden later in source order
+/// (`at=2,1 layer=0 row=0`, `layer=2 col=0`), must hold the resolved value.
+/// The `at` key itself stays present: it marks an explicit slot, so column
+/// zero beats the edge rank.
+fn canonicalize_numbers(node: &mut NodeSpec) {
+    fn reads_as(text: &str, want: f64) -> bool {
+        text.trim().parse::<f64>().ok() == Some(want)
+    }
+    fn fmt_num(n: f64) -> String {
+        format!("{n}")
+    }
+    let mut set = |key: &str, want: f64| {
+        if let Some(text) = node.props.get(key)
+            && want.is_finite()
+            && !reads_as(text, want)
+        {
+            node.props.insert(key.to_string(), fmt_num(want));
+        }
+    };
+    set("w", node.w);
+    set("h", node.h);
+    set("fontSize", node.font_size);
+    set("dx", node.dx);
+    set("dy", node.dy);
+    if let Some(x) = node.x {
+        set("x", x);
+    }
+    if let Some(y) = node.y {
+        set("y", y);
+    }
+    let (layer, row) = (f64::from(node.layer), f64::from(node.row));
+    for key in ["layer", "col", "column"] {
+        set(key, layer);
+    }
+    set("row", row);
+    if let Some(at) = node.props.get("at") {
+        let parts: Vec<&str> = at.split(',').collect();
+        let consistent = reads_as(parts[0], layer) && parts.get(1).is_none_or(|r| reads_as(r, row));
+        if !consistent {
+            let text = if parts.len() > 1 {
+                format!("{},{}", node.layer, node.row)
+            } else {
+                node.layer.to_string()
+            };
+            node.props.insert("at".to_string(), text);
+        }
+    }
 }
 
 fn apply_variant_defaults(node: &mut NodeSpec, raw_kind: &str) {
@@ -1252,8 +1343,19 @@ fn to_edge(e: EdgeSpec) -> Edge {
 fn build(spec: Spec) -> Vec<Diagram> {
     let mut props = spec.props.clone();
     props.insert("style".to_string(), spec.style.clone());
+    // Theme props must resolve to the source-order winner whatever order a
+    // renderer reads them in: drop alias spellings of `var.*` and
+    // `bg=transparent`, then write one canonical key per palette slot.
+    props.retain(|key, value| {
+        !key.starts_with("var.")
+            && !(matches!(key.as_str(), "background" | "bg")
+                && value.eq_ignore_ascii_case("transparent"))
+    });
     for (key, value) in &spec.vars {
         props.insert(format!("var.{key}"), value.clone());
+    }
+    if let Some(flag) = spec.transparent {
+        props.insert("transparent".to_string(), flag.to_string());
     }
     let theme = match spec.theme.trim().to_lowercase().as_str() {
         "dark" => "dark",
