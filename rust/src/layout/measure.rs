@@ -752,7 +752,11 @@ fn code_content_size(n: &LNode) -> (f64, f64) {
     let lines: Vec<&str> = body.split('\n').collect();
     let mut max_w: f64 = 0.0;
     for line in &lines {
-        max_w = max_w.max(tw(line, CODE_FONT_SIZE, Weight::Regular));
+        max_w = max_w.max(tw(
+            &crate::model::expand_tabs(line.trim_end_matches('\r')),
+            CODE_FONT_SIZE,
+            Weight::Regular,
+        ));
     }
     let mut h = lines.len() as f64 * CODE_LINE_H + CODE_PAD_Y;
     let mut w = max_w + CODE_PAD_X;

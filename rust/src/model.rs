@@ -198,3 +198,21 @@ pub fn actor_figure(r: Rect, reserve_label: bool) -> ActorGeometry {
         leg_right: cx + leg,
     }
 }
+
+/// Expands tabs to 4-column stops before highlighting so tokens keep their
+/// column positions.
+pub(crate) fn expand_tabs(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut column = 0usize;
+    for c in line.chars() {
+        if c == '\t' {
+            let n = 4 - column % 4;
+            out.extend(std::iter::repeat_n(' ', n));
+            column += n;
+        } else {
+            out.push(c);
+            column += 1;
+        }
+    }
+    out
+}

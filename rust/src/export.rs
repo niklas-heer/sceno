@@ -5,6 +5,9 @@
 //! or the network: `<image>` references other than `data:` URLs resolve to
 //! nothing. PDF output keeps shapes, strokes and text as vectors, with text
 //! embedded as subsetted Inter glyphs.
+//!
+//! Before parsing, CSS Color 4 values that usvg cannot read are rewritten to
+//! hex in color attributes (see [`colors`]), so PNG and PDF match the SVG.
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -12,6 +15,8 @@ use std::sync::{Arc, OnceLock};
 use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref};
 use resvg::tiny_skia;
 use resvg::usvg::{self, fontdb};
+
+mod colors;
 
 /// Scale used when the caller passes zero or a negative value, as in Go.
 pub const DEFAULT_PNG_SCALE: f64 = 2.0;
@@ -131,7 +136,8 @@ fn parse(svg: &str) -> Result<usvg::Tree, String> {
     // Keep data: URLs, which decode in memory. Refuse every other reference so
     // parsing never touches the filesystem or the network.
     options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    usvg::Tree::from_str(svg, &options).map_err(|err| format!("parse SVG: {err}"))
+    usvg::Tree::from_str(&colors::normalize(svg), &options)
+        .map_err(|err| format!("parse SVG: {err}"))
 }
 
 fn fonts() -> Arc<fontdb::Database> {
@@ -289,6 +295,86 @@ mod tests {
         assert_eq!(pdf(&[]).unwrap_err(), "empty deck");
         let err = pdf(&[SQUARE.to_owned(), "<svg".to_owned()]).unwrap_err();
         assert!(err.starts_with("slide 2:"), "{err}");
+    }
+
+    type Rgba = (u8, u8, u8, u8);
+
+    /// One 10×10 swatch per accepted CSS Color 4 form, over a white page.
+    const MODERN_COLORS: &[(&str, Rgba)] = &[
+        ("rgb(0 200 0 / 50%)", (127, 227, 127, 255)),
+        ("rgba(0 200 0 / 50%)", (127, 227, 127, 255)),
+        ("hsl(120deg 80% 40%)", (20, 184, 20, 255)),
+        ("hsla(.33turn, 80%, 40%, .5)", (139, 219, 137, 255)),
+        ("hsl(2.0944rad 80% 40%)", (20, 184, 20, 255)),
+        ("hsl(133.3333grad 80% 40%)", (20, 184, 20, 255)),
+        ("rebeccapurple", (102, 51, 153, 255)),
+    ];
+
+    fn modern_colors_svg() -> String {
+        let width = MODERN_COLORS.len() * 10;
+        let mut svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="10"><rect width="{width}" height="10" fill="#ffffff"/>"##
+        );
+        for (i, (color, _)) in MODERN_COLORS.iter().enumerate() {
+            svg.push_str(&format!(
+                r#"<rect x="{}" width="10" height="10" fill="{color}"/>"#,
+                i * 10
+            ));
+        }
+        svg.push_str("</svg>");
+        svg
+    }
+
+    fn near(got: (u8, u8, u8, u8), want: (u8, u8, u8, u8)) -> bool {
+        let d = |a: u8, b: u8| a.abs_diff(b) <= 2;
+        d(got.0, want.0) && d(got.1, want.1) && d(got.2, want.2) && d(got.3, want.3)
+    }
+
+    #[test]
+    fn png_renders_css_color_4_with_alpha() {
+        let map = decode(&png(&modern_colors_svg(), 1.0).unwrap());
+        for (i, (color, want)) in MODERN_COLORS.iter().enumerate() {
+            let got = pixel(&map, i as u32 * 10 + 5, 5);
+            assert!(near(got, *want), "{color}: got {got:?}, want {want:?}");
+        }
+    }
+
+    #[test]
+    fn pdf_shares_css_color_4_normalization() {
+        // PDF and PNG both read slides through `parse`; check the colors and
+        // opacity it hands to svg2pdf, then that the deck converts.
+        let svg = modern_colors_svg();
+        let tree = parse(&svg).unwrap();
+        let fills: Vec<(u8, u8, u8, f32)> = tree
+            .root()
+            .children()
+            .iter()
+            .skip(1)
+            .map(|node| match node {
+                usvg::Node::Path(path) => {
+                    let fill = path.fill().expect("swatch has a fill");
+                    match fill.paint() {
+                        usvg::Paint::Color(c) => (c.red, c.green, c.blue, fill.opacity().get()),
+                        other => panic!("unexpected paint {other:?}"),
+                    }
+                }
+                other => panic!("unexpected node {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            fills,
+            vec![
+                (0, 200, 0, 128.0 / 255.0),
+                (0, 200, 0, 128.0 / 255.0),
+                (20, 184, 20, 1.0),
+                (24, 184, 20, 128.0 / 255.0),
+                (20, 184, 20, 1.0),
+                (20, 184, 20, 1.0),
+                (102, 51, 153, 1.0),
+            ]
+        );
+        let bytes = pdf(&[svg]).unwrap();
+        assert_eq!(page_count(&bytes), 1);
     }
 
     #[test]

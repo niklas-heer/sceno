@@ -7,6 +7,7 @@
 //! wrapped in `<g data-node="ID">` for interactive inspection.
 
 mod color;
+pub use color::valid_color;
 mod geom;
 mod highlight;
 mod icons;
@@ -16,6 +17,7 @@ pub use sketch::sketch_svg;
 
 use crate::layout::{ContentLayout, content_layout};
 use crate::layout::{Weight, text_advance, text_width, text_width_weight};
+use crate::model::expand_tabs;
 use crate::model::{Diagram, Edge, Node, Point, Props, Rect};
 use std::fmt::Write as _;
 
@@ -135,6 +137,17 @@ struct Palette {
     code_string: String,
     code_comment: String,
     code_number: String,
+}
+
+/// Only validated colors from the SVG palette enter the HTML wrapper.
+pub fn page_colors(d: &Diagram) -> (String, String) {
+    let p = Palette::resolve(d);
+    let bg = if p.bg_canvas.eq_ignore_ascii_case("none") {
+        "transparent".into()
+    } else {
+        p.bg_canvas
+    };
+    (bg, p.fg_primary)
 }
 
 impl Palette {
@@ -923,24 +936,6 @@ fn code_block(b: &mut String, v: &NodeView, paint: &Palette) {
         line_y += CODE_LINE_H;
     }
     b.push_str("</g>");
-}
-
-/// Expands tabs to 4-column stops before highlighting so tokens keep their
-/// column positions.
-fn expand_tabs(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut column = 0usize;
-    for c in line.chars() {
-        if c == '\t' {
-            let n = 4 - column % 4;
-            out.extend(std::iter::repeat_n(' ', n));
-            column += n;
-        } else {
-            out.push(c);
-            column += 1;
-        }
-    }
-    out
 }
 
 // ---------------------------------------------------------------------------
