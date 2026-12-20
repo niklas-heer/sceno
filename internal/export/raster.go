@@ -31,7 +31,7 @@ func rasterizeSVGImage(svg string, scale float64, newScanner func(*image.RGBA) r
 		return nil, fmt.Errorf("PNG scale must be finite")
 	}
 	if scale <= 0 {
-		scale = 2
+		scale = DefaultPNGScale
 	}
 	svg, err := prepareSVGForRaster(svg)
 	if err != nil {
@@ -42,17 +42,10 @@ func rasterizeSVGImage(svg string, scale float64, newScanner func(*image.RGBA) r
 		return nil, fmt.Errorf("parse svg: %w", err)
 	}
 	width, height := icon.ViewBox.W*scale, icon.ViewBox.H*scale
-	// Bound memory before converting floats or allocating image/scanner buffers.
-	// Vector exports remain available for canvases beyond this raster budget.
-	const maxDimension, maxPixels = 32768, 32_000_000
-	if math.IsNaN(width) || math.IsNaN(height) || math.IsInf(width, 0) || math.IsInf(height, 0) || width > maxDimension || height > maxDimension || width*height > maxPixels {
-		return nil, fmt.Errorf("PNG dimensions exceed the limit of %d px per side or %d pixels; reduce the export scale or use SVG/PDF", maxDimension, maxPixels)
+	if err := CheckPNGSize(width, height); err != nil {
+		return nil, err
 	}
-	w := int(width)
-	h := int(height)
-	if w < 1 || h < 1 {
-		return nil, fmt.Errorf("invalid svg dimensions %dx%d", w, h)
-	}
+	w, h := int(width), int(height)
 	// SetTarget subtracts viewBox origins before scaling, leaving nonzero
 	// origins shifted at export scales other than 1. Map world coordinates
 	// to pixels explicitly, using the actual rounded raster dimensions.

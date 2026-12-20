@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/niklas-heer/sceno/internal/diag"
+	"github.com/niklas-heer/sceno/internal/export"
 	"github.com/niklas-heer/sceno/internal/model"
 	"github.com/niklas-heer/sceno/internal/pipeline"
 	"github.com/niklas-heer/sceno/internal/render"
@@ -38,13 +39,14 @@ type State struct {
 }
 
 type Slide struct {
-	Index   int                 `json:"index"`
-	Title   string              `json:"title"`
-	SVG     string              `json:"svg"`
-	Canvas  model.Rect          `json:"canvas"`
-	Nodes   []Node              `json:"nodes"`
-	Issues  []Issue             `json:"issues"`
-	Spacing scene.SpacingReport `json:"spacing"`
+	PNGUnavailable bool                `json:"png_unavailable,omitempty"`
+	Index          int                 `json:"index"`
+	Title          string              `json:"title"`
+	SVG            string              `json:"svg"`
+	Canvas         model.Rect          `json:"canvas"`
+	Nodes          []Node              `json:"nodes"`
+	Issues         []Issue             `json:"issues"`
+	Spacing        scene.SpacingReport `json:"spacing"`
 }
 
 type Node struct {
@@ -160,6 +162,7 @@ func buildState(source []byte, path string) (out State, result pipeline.Result) 
 				w, h := render.SlideSize(diagram.SlideAspect)
 				view.Canvas = model.Rect{W: w, H: h}
 			}
+			view.PNGUnavailable = export.CheckPNGSize(view.Canvas.W*export.DefaultPNGScale, view.Canvas.H*export.DefaultPNGScale) != nil
 			view.SVG = renderPreviewSVG(diagram)
 			view.SVG = safeSVG(view.SVG)
 			if view.SVG == "" {

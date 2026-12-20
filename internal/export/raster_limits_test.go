@@ -5,6 +5,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/niklas-heer/sceno/internal/model"
 )
 
 func TestRasterRejectsUnboundedAllocations(t *testing.T) {
@@ -17,5 +19,13 @@ func TestRasterRejectsUnboundedAllocations(t *testing.T) {
 	_, err := RasterizeSVG(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10000 10000"/>`, 1)
 	if err == nil || !strings.Contains(err.Error(), "reduce the export scale") {
 		t.Fatalf("missing actionable limit: %v", err)
+	}
+}
+
+func TestSketchRejectsOversizedPNG(t *testing.T) {
+	for _, scale := range []float64{1e10, math.NaN(), math.Inf(1)} {
+		if _, err := RenderPNG(model.Diagram{}, StyleSketch, scale); err == nil {
+			t.Errorf("accepted sketch scale %g", scale)
+		}
 	}
 }

@@ -2,10 +2,9 @@ package export
 
 import (
 	"bytes"
+	"fmt"
 	"image/png"
 	"math"
-
-	"fmt"
 	"strings"
 
 	"github.com/niklas-heer/sceno/internal/fonts"
@@ -17,10 +16,25 @@ import (
 	"github.com/fogleman/gg"
 )
 
+const DefaultPNGScale = 2
+
+// CheckPNGSize bounds memory before converting pixel dimensions to integers
+// or allocating image buffers. Vector exports can use larger canvases.
+func CheckPNGSize(width, height float64) error {
+	const maxDimension, maxPixels = 32768, 32_000_000
+	if !(width >= 1 && height >= 1) {
+		return fmt.Errorf("invalid PNG dimensions %g×%g", width, height)
+	}
+	if width > maxDimension || height > maxDimension || width*height > maxPixels {
+		return fmt.Errorf("PNG dimensions exceed the limit of %d px per side or %d pixels; reduce the export scale or use SVG/PDF", maxDimension, maxPixels)
+	}
+	return nil
+}
+
 // RenderPNG draws the diagram. Polished mode rasterizes SVG for pixel parity.
 func RenderPNG(d model.Diagram, style RenderStyle, scale float64) ([]byte, error) {
 	if scale <= 0 {
-		scale = 2
+		scale = DefaultPNGScale
 	}
 	if style == StylePolished {
 		svg := render.PolishedSVGWithOptions(d, render.SVGOptions{OmitFonts: true})
@@ -31,6 +45,9 @@ func RenderPNG(d model.Diagram, style RenderStyle, scale float64) ([]byte, error
 
 func renderPNGVector(d model.Diagram, style RenderStyle, scale float64) ([]byte, error) {
 	vp := render.ViewportFrom(d)
+	if err := CheckPNGSize(vp.Width*scale, vp.Height*scale); err != nil {
+		return nil, err
+	}
 	w, h := vp.PixelSize(scale)
 	dc := gg.NewContext(w, h)
 	dc.SetRGB(1, 1, 1)

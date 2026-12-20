@@ -440,6 +440,10 @@ func (a *App) export(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid_slide", "Slide number is out of range.")
 		return
 	}
+	if format == export.FormatPNG && state.Slides[index-1].PNGUnavailable {
+		writeError(w, 422, "png_too_large", "This canvas is too large for PNG. Download SVG or PDF instead.")
+		return
+	}
 	dir, err := os.MkdirTemp("", "sceno-export-*")
 	if err != nil {
 		writeError(w, 500, "export_failed", err.Error())

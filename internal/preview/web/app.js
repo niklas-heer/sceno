@@ -202,6 +202,9 @@
   }
   function renderCanvas() {
     const slide = currentSlide();
+    const png = document.querySelector('[data-export="png"]');
+    png.disabled = Boolean(slide?.png_unavailable);
+    png.querySelector("small").textContent = png.disabled ? "Too large · use SVG" : "High resolution";
     $("slide-title").textContent = slide?.title || "Preview";
     const bounds = rect(slide?.canvas);
     $("canvas-size").textContent = bounds ? `${format(bounds.w)} × ${format(bounds.h)}` : "—";

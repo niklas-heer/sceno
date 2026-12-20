@@ -107,7 +107,7 @@ func Write(d model.Diagram, path string, format Format, opt Options) error {
 		return err
 	}
 	if opt.Scale <= 0 {
-		opt.Scale = 2
+		opt.Scale = DefaultPNGScale
 	}
 	dir := filepath.Dir(path)
 	if dir != "" && dir != "." {
@@ -145,7 +145,7 @@ func WriteDeck(deck model.Deck, path string, format Format, opt Options) error {
 		return err
 	}
 	if opt.Scale <= 0 {
-		opt.Scale = 2
+		opt.Scale = DefaultPNGScale
 	}
 	// Normalize each slide's aspect once so --all and explicit format exports
 	// use the same framing, including decks constructed directly by callers.

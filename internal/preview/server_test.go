@@ -243,3 +243,17 @@ func TestDeckPreviewUsesLocalFontsAndStandaloneDownload(t *testing.T) {
 		t.Error("download must include the selected slide and its fonts")
 	}
 }
+
+func TestOversizedPreviewKeepsVectorExport(t *testing.T) {
+	app := testApp(t, "diagram layout=free {\n shape box a \"A\" x=0 y=0 w=18000 h=80\n}\n")
+	state := stateResponse(t, call(t, app, "GET", "/api/state", nil))
+	if !state.RenderReady || len(state.Slides) != 1 || !state.Slides[0].PNGUnavailable {
+		t.Fatalf("expected a vector-only canvas, got %s, %v", state.Summary, state.Issues)
+	}
+	if w := call(t, app, "GET", "/api/export?format=svg", nil); w.Code != 200 {
+		t.Fatalf("SVG failed: %d", w.Code)
+	}
+	if w := call(t, app, "GET", "/api/export?format=png", nil); w.Code != 422 || !strings.Contains(w.Body.String(), "png_too_large") {
+		t.Fatalf("expected a PNG size warning, got %d", w.Code)
+	}
+}
