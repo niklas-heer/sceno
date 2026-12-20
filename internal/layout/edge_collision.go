@@ -57,19 +57,15 @@ func RerouteCollidingEdges(d *model.Diagram) int {
 	}
 	byID := index(d.Nodes)
 
-	// Process node crossings first (errors), then edge crossings.
+	// FindEdgeCollisions reports node crossings first. One route can appear
+	// many times, but every attempt already checks all nodes and all routes.
+	// Retry it in the next pass only if another route actually changed.
+	seen := make(map[string]bool, len(d.Routed))
 	for _, c := range colls {
-		if c.Kind != "node_crossing" {
+		if seen[c.EdgeKey] {
 			continue
 		}
-		if rerouteEdge(d, byID, c) {
-			fixed++
-		}
-	}
-	for _, c := range colls {
-		if c.Kind == "node_crossing" {
-			continue
-		}
+		seen[c.EdgeKey] = true
 		if rerouteEdge(d, byID, c) {
 			fixed++
 		}
@@ -98,9 +94,12 @@ func rerouteEdge(d *model.Diagram, byID map[string]*model.Node, c model.EdgeColl
 		for lane := 0; lane < 48; lane++ {
 			pts := routeWithLane(start, end, obs, d.Gap, float64(lane)*d.Gap*0.5, fs, ts)
 			pts = geom.CollapseJogs(pts, jogTolerance)
-			if !pathHitsNodes(pts, d.Nodes, re.Edge.From, re.Edge.To, routeBorderClearance) &&
-				!pathConflictsWithRoutes(pointsToPath(pts), d.Routed, re.Key) {
-				re.Points = pointsToPath(pts)
+			if pathHitsNodes(pts, d.Nodes, re.Edge.From, re.Edge.To, routeBorderClearance) {
+				continue
+			}
+			path := pointsToPath(pts)
+			if !pathConflictsWithRoutes(path, d.Routed, re.Key) {
+				re.Points = path
 				d.EdgePaths[re.Key] = re.Points
 				return true
 			}

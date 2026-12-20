@@ -15,6 +15,9 @@ const jogTolerance = 8.0
 const (
 	minInteriorSegment   = 16.0
 	routeBorderClearance = 8.0
+	// nodeCrossingPenalty outweighs every aesthetic penalty a clean route can
+	// collect (reversals cost 100000 each).
+	nodeCrossingPenalty = 10_000_000.0
 )
 
 // RouteEdges builds obstacle-aware orthogonal paths snapped to node borders.
@@ -45,7 +48,11 @@ func RouteEdges(d *model.Diagram) {
 		}
 		key := fmt.Sprintf("%s-%s-%d", e.From, e.To, i)
 		path := pointsToPath(pts)
-		re := model.RoutedEdge{Edge: e, Key: key, Points: path} // e carries resolved sides
+		re := model.RoutedEdge{
+			Edge: e, Key: key, Points: path,
+			AutoFrom: d.Edges[i].FromSide == "" || d.Edges[i].FromSide == model.SideAuto,
+			AutoTo:   d.Edges[i].ToSide == "" || d.Edges[i].ToSide == model.SideAuto,
+		}
 		d.Routed = append(d.Routed, re)
 		d.EdgePaths[key] = path
 	}
@@ -187,8 +194,9 @@ func chooseRoute(e model.Edge, a, b model.Node, obstacles []model.Node, pad floa
 		if pair.to != idealTo {
 			score += 240
 		}
+		segments := pointsToPath(path)
 		for _, routed := range existing {
-			if pathsCross(pointsToPath(path), routed.Points) {
+			if pathsCross(segments, routed.Points) {
 				score += 20000
 			}
 		}
@@ -277,10 +285,21 @@ func routeWithLane(start, end geom.Point, obstacles []model.Node, pad, laneOff f
 		if len(c) < 2 {
 			continue
 		}
-		sc := scorePath(c, obstacles, start, end, pad, fromSide, toSide)
+		sc := scorePathUntil(c, obstacles, start, end, pad, fromSide, toSide, bestScore)
 		if betterPath(sc, c, bestScore, best) {
 			bestScore = sc
 			best = c
+		}
+	}
+	if bestScore >= nodeCrossingPenalty && laneOff == 0 {
+		// Every few-bend candidate crosses a node: search for a longer way
+		// around instead of returning a route validation must reject. The
+		// search ignores laneOff, so lane retries would only repeat it.
+		margin := math.Max(2*routeBorderClearance, pad*0.5)
+		if found, ok := searchRoute(start, end, innerStart, innerEnd, fromSide, toSide, obstacles, margin, pad); ok {
+			if sc := scorePath(found, obstacles, start, end, pad, fromSide, toSide); sc < bestScore {
+				best = found
+			}
 		}
 	}
 	return snapPathEnds(best, start, end)
@@ -398,7 +417,14 @@ func corridorRoute(start, end geom.Point, pad float64, vertical bool) []geom.Poi
 }
 
 func scorePath(pts []geom.Point, obstacles []model.Node, start, end geom.Point, pad float64, fromSide, toSide model.Side) float64 {
-	score := pathLength(pts)
+	return scorePathUntil(pts, obstacles, start, end, pad, fromSide, toSide, math.Inf(1))
+}
+
+// scorePathUntil stops once nonnegative obstacle penalties put a candidate
+// beyond the current winner, including betterPath's tie tolerance.
+func scorePathUntil(pts []geom.Point, obstacles []model.Node, start, end geom.Point, pad float64, fromSide, toSide model.Side, limit float64) float64 {
+	length := pathLength(pts)
+	score := length
 	for i := 1; i < len(pts); i++ {
 		length := math.Hypot(pts[i].X-pts[i-1].X, pts[i].Y-pts[i-1].Y)
 		if i > 1 && i < len(pts)-1 && length < minInteriorSegment {
@@ -421,21 +447,6 @@ func scorePath(pts []geom.Point, obstacles []model.Node, start, end geom.Point, 
 			score += 3000
 		}
 	}
-	for _, n := range obstacles {
-		for i := 1; i < len(pts); i++ {
-			a, b := pts[i-1], pts[i]
-			if geom.SegmentHitsRect(a, b, n.Rect, 0) {
-				score += 50000
-				continue
-			}
-			if geom.SegmentHitsRect(a, b, n.Rect, pad) {
-				score += 2000
-			}
-			if clearance := segmentRectDistance(a, b, n.Rect); clearance < routeBorderClearance {
-				score += (routeBorderClearance - clearance) * 1500
-			}
-		}
-	}
 	score += float64(len(pts)) * 60
 	if len(pts) == 2 && math.Abs(pts[0].Y-pts[1].Y) < 1 {
 		score -= 800
@@ -445,8 +456,35 @@ func scorePath(pts []geom.Point, obstacles []model.Node, start, end geom.Point, 
 	}
 	// Penalize routes that extend far beyond the node bounding span
 	span := math.Hypot(end.X-start.X, end.Y-start.Y)
-	if pathLength(pts) > span*1.8+pad*2 {
+	if length > span*1.8+pad*2 {
 		score += 5000
+	}
+	for j := range obstacles {
+		if score > limit+1e-6 {
+			return score
+		}
+		r := obstacles[j].Rect
+		for i := 1; i < len(pts); i++ {
+			a, b := pts[i-1], pts[i]
+			// Validation reports any segment within routeBorderClearance of a
+			// node as a blocking crossing, so such a route must lose to every
+			// clean one, including a U-shaped detour around the blocker.
+			if geom.SegmentHitsRect(a, b, r, routeBorderClearance) {
+				score += nodeCrossingPenalty
+				continue
+			}
+			if geom.SegmentHitsRect(a, b, r, pad) {
+				score += 2000
+			}
+			// An orthogonal segment outside the padded box is at
+			// least that far from the node. Only diagonals need a distance check.
+			if a.X == b.X || a.Y == b.Y {
+				continue
+			}
+			if clearance := segmentRectDistance(a, b, r); clearance < routeBorderClearance {
+				score += (routeBorderClearance - clearance) * 1500
+			}
+		}
 	}
 	return score
 }

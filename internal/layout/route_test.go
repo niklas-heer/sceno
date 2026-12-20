@@ -187,3 +187,17 @@ func TestScorePathPenalizesEightPixelObstacleBrush(t *testing.T) {
 		t.Fatalf("7px obstacle brush score %.0f must exceed clear route %.0f", nearScore, farScore)
 	}
 }
+
+func TestSearchRoutePreservesSubpixelStubCoordinates(t *testing.T) {
+	start, end := geom.Point{X: 0, Y: 0}, geom.Point{X: 60.25, Y: 100.25}
+	a, b := geom.Point{X: 30, Y: 0}, geom.Point{X: 30.25, Y: 100.25}
+	path, ok := searchRoute(start, end, a, b, model.SideRight, model.SideLeft, nil, 16, 24)
+	if !ok || path[0] != start || path[len(path)-1] != end {
+		t.Fatalf("route lost the endpoint: %v", path)
+	}
+	for i := 1; i < len(path); i++ {
+		if path[i].X != path[i-1].X && path[i].Y != path[i-1].Y {
+			t.Fatalf("non-orthogonal route: %v", path)
+		}
+	}
+}

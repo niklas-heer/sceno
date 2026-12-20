@@ -116,9 +116,11 @@ type Edge struct {
 
 // RoutedEdge is a laid-out connector.
 type RoutedEdge struct {
-	Edge   Edge
-	Key    string
-	Points [][]float64
+	// Edge carries resolved sides. Keep which ones the router was free to choose.
+	AutoFrom, AutoTo bool `json:"-"`
+	Edge             Edge
+	Key              string
+	Points           [][]float64
 }
 
 // Diagram is the fully resolved scene.

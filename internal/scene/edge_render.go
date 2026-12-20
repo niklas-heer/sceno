@@ -33,38 +33,32 @@ func edgeRenderFindings(d *model.Diagram) []Finding {
 }
 
 func checkEdgeAnchorSides(d *model.Diagram, re model.RoutedEdge) []Finding {
-	byID := map[string]model.Node{}
-	for _, n := range d.Nodes {
-		byID[n.ID] = n
-	}
-	a, okA := byID[re.Edge.From]
-	b, okB := byID[re.Edge.To]
-	if !okA || !okB || !geom.StackedVertically(a, b) {
-		return nil
-	}
-	idealF, idealT := geom.BestSides(a, b)
+	// Horizontal ports can be necessary to bypass a blocker between stacked
+	// nodes. Only flag horizontal sides that the author explicitly selected.
 	fs, ts := re.Edge.FromSide, re.Edge.ToSide
-	explicit := (fs != "" && fs != model.SideAuto) || (ts != "" && ts != model.SideAuto)
-	if fs == "" || fs == model.SideAuto {
-		fs = idealF
-	}
-	if ts == "" || ts == model.SideAuto {
-		ts = idealT
-	}
-	if !geom.IsHorizontalSide(fs) && !geom.IsHorizontalSide(ts) {
+	if (re.AutoFrom || !geom.IsHorizontalSide(fs)) && (re.AutoTo || !geom.IsHorizontalSide(ts)) {
 		return nil
 	}
-	sev := "hint"
-	if explicit {
-		sev = "warning"
+	var from, to *model.Node
+	for i := range d.Nodes {
+		if d.Nodes[i].ID == re.Edge.From {
+			from = &d.Nodes[i]
+		}
+		if d.Nodes[i].ID == re.Edge.To {
+			to = &d.Nodes[i]
+		}
 	}
+	if from == nil || to == nil || !geom.StackedVertically(*from, *to) {
+		return nil
+	}
+	idealFrom, idealTo := geom.BestSides(*from, *to)
 	key := re.Edge.From + "→" + re.Edge.To
 	return []Finding{{
-		RuleID: "edge_clarity", Severity: sev, Plane: PlaneEdge,
+		RuleID: "edge_clarity", Severity: "warning", Plane: PlaneEdge,
 		Code:    string(diag.CodeEdgeSideMismatch),
 		Message: fmt.Sprintf("edge %s is vertical but uses side anchors (%s→%s); prefer top/bottom", key, fs, ts),
-		Fix:     "Omit fromSide/toSide for auto top/bottom, or set fromSide=bottom toSide=top when stacked.",
-		Example: `edge gate -> blocked fromSide=bottom toSide=top`,
+		Fix:     "Remove fromSide and toSide to let the router choose, or use the facing sides.",
+		Example: fmt.Sprintf("edge %s -> %s fromSide=%s toSide=%s", re.Edge.From, re.Edge.To, idealFrom, idealTo),
 		Items:   []string{re.Edge.From, re.Edge.To},
 	}}
 }
