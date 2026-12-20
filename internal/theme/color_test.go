@@ -18,7 +18,7 @@ func TestValidColor(t *testing.T) {
 	}
 	for _, value := range []string{
 		"", "#12", "#12345", "#ggg", "7c3aed", "notacolor", "red;}", `red"/><script>`, "red</style>",
-		"url(#x)", "javascript:alert(1)", "var(--x)", "rgb(1,2)", "rgb(1,2,3);color:red", "rgb(a,b,c)", "red\n",
+		"url(#x)", "javascript:alert(1)", "var(--x)", "rgb(1,2)", "rgb(1,2,3);color:red", "rgb(a,b,c)", "rgb(1deg 2 3)", "hsl(20% 50% 50%)", "rgba(0 1 2 / 1rad)", "red\n",
 	} {
 		if ValidColor(value) {
 			t.Errorf("accepted %q", value)

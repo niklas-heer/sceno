@@ -3,6 +3,7 @@ package export
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -176,5 +177,24 @@ func TestPNGCodeTabsMatchSpacesWithoutMissingGlyphs(t *testing.T) {
 	}
 	if !bytes.Equal(tabs, spaces) {
 		t.Fatal("tab-indented code differs from equivalent spaces (possible missing tab glyph)")
+	}
+}
+
+func TestRasterPaintUsesValidatedCSSColors(t *testing.T) {
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 20">
+	<rect width="20" height="20" fill="hsl(120deg 100% 50% / 50%)"/>
+	<rect x="20" width="20" height="20" fill="#ff000080" fill-opacity="0.5"/>
+	<rect x="40" width="20" height="20" fill="rebeccapurple"/>
+	<path d="M60 10H80" stroke="rgba(0,0,255,0.5)" stroke-width="4" stroke-opacity="0.5"/>
+	</svg>`
+	data, err := RasterizeSVG(svg, 1)
+	img := decodeRaster(t, data, err)
+	for i, want := range [][4]int{{0, 255, 0, 128}, {255, 0, 0, 64}, {102, 51, 153, 255}, {0, 0, 255, 64}} {
+		c := color.NRGBAModel.Convert(img.At(i*20+10, 10)).(color.NRGBA)
+		for j, v := range []uint8{c.R, c.G, c.B, c.A} {
+			if delta := int(v) - want[j]; delta < -2 || delta > 2 {
+				t.Fatalf("swatch %d: got %v, want %v", i, c, want)
+			}
+		}
 	}
 }

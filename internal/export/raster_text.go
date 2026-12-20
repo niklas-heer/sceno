@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/niklas-heer/sceno/internal/fonts"
+	"github.com/niklas-heer/sceno/internal/theme"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
@@ -57,44 +58,22 @@ func prepareSVGForRaster(svg string) (string, error) {
 			}
 			continue
 		}
+		changed := rasterAttributes(&el)
 		if el.Name.Local != "text" {
-			end := decoder.InputOffset()
-			raw := svg[start:end]
-			var rx, ry string
-			// oksvg interprets scale(s) as scale(s, 0), collapsing inline
-			// icons and complete slide scenes. Keep both axes explicit.
-			for _, a := range el.Attr {
-				if a.Name.Local == "rx" {
-					rx = a.Value
-				}
-				if a.Name.Local == "ry" {
-					ry = a.Value
-				}
-				if a.Name.Local != "transform" {
-					continue
-				}
-				value := scalarSVGScale.ReplaceAllString(a.Value, "scale($1,$1)")
-				if value == a.Value {
-					continue
-				}
-				raw = strings.Replace(raw, a.Value, value, 1)
-			}
-			// SVG inherits an omitted rectangle radius from the other axis;
-			// oksvg otherwise leaves it zero and paints square corners.
-			if el.Name.Local == "rect" && (rx == "") != (ry == "") {
-				key, value := "ry", rx
-				if rx == "" {
-					key, value = "rx", ry
-				}
-				pos := strings.LastIndex(raw, ">")
-				if pos > 0 && raw[pos-1] == '/' {
-					pos--
-				}
-				raw = raw[:pos] + " " + key + `="` + value + `"` + raw[pos:]
-			}
-			if raw != svg[start:end] {
+			if changed {
+				end := decoder.InputOffset()
 				out.WriteString(svg[copied:start])
-				out.WriteString(raw)
+				// Sceno emits unprefixed SVG elements with quoted attributes.
+				out.WriteString("<" + el.Name.Local)
+				for _, a := range el.Attr {
+					if err := writeSVGAttribute(&out, a); err != nil {
+						return "", err
+					}
+				}
+				if strings.HasSuffix(svg[start:end], "/>") {
+					out.WriteByte('/')
+				}
+				out.WriteByte('>')
 				copied = end
 			}
 			continue
@@ -128,15 +107,9 @@ func prepareSVGForRaster(svg string) (string, error) {
 		for _, a := range el.Attr {
 			switch a.Name.Local {
 			case "fill", "fill-opacity", "opacity", "transform", "clip-path":
-				out.WriteString(" " + a.Name.Local + `="`)
-				value := a.Value
-				if a.Name.Local == "transform" {
-					value = scalarSVGScale.ReplaceAllString(value, "scale($1,$1)")
-				}
-				if err := xml.EscapeText(&out, []byte(value)); err != nil {
+				if err := writeSVGAttribute(&out, a); err != nil {
 					return "", err
 				}
-				out.WriteByte('"')
 			}
 		}
 		out.WriteString(`/>`)
@@ -147,6 +120,75 @@ func prepareSVGForRaster(svg string) (string, error) {
 	}
 	out.WriteString(svg[copied:])
 	return out.String(), nil
+}
+
+func writeSVGAttribute(out *strings.Builder, a xml.Attr) error {
+	out.WriteString(" " + a.Name.Local + `="`)
+	if err := xml.EscapeText(out, []byte(a.Value)); err != nil {
+		return err
+	}
+	out.WriteByte('"')
+	return nil
+}
+
+// rasterAttributes adapts Sceno's SVG subset to the syntax oksvg supports.
+func rasterAttributes(el *xml.StartElement) bool {
+	changed := false
+	var rx, ry string
+	for i, a := range el.Attr {
+		switch a.Name.Local {
+		case "rx":
+			rx = a.Value
+		case "ry":
+			ry = a.Value
+		case "transform":
+			// oksvg treats scale(s) as scale(s, 0), collapsing slide content.
+			value := scalarSVGScale.ReplaceAllString(a.Value, "scale($1,$1)")
+			if value != a.Value {
+				el.Attr[i].Value = value
+				changed = true
+			}
+		case "fill", "stroke":
+			// Leave ordinary opaque hex and absent paint on the fast path.
+			if a.Value == "none" || (strings.HasPrefix(a.Value, "#") && (len(a.Value) == 7 || len(a.Value) == 4)) {
+				continue
+			}
+			c, ok := theme.ParseColor(a.Value)
+			if !ok {
+				if !strings.EqualFold(a.Value, "currentcolor") {
+					continue // e.g. a gradient reference
+				}
+				c.A = 1 // standalone SVG inherits black
+			}
+			el.Attr[i].Value = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+			if c.A < 1 {
+				multiplyOpacity(el, a.Name.Local+"-opacity", c.A)
+			}
+			changed = true
+		}
+	}
+	// A rectangle with one corner radius inherits it on the other axis.
+	if el.Name.Local == "rect" && (rx == "") != (ry == "") {
+		key, value := "ry", rx
+		if rx == "" {
+			key, value = "rx", ry
+		}
+		el.Attr = append(el.Attr, xml.Attr{Name: xml.Name{Local: key}, Value: value})
+		changed = true
+	}
+	return changed
+}
+
+func multiplyOpacity(el *xml.StartElement, name string, alpha float64) {
+	for i, attr := range el.Attr {
+		if attr.Name.Local == name {
+			if op, err := strconv.ParseFloat(attr.Value, 64); err == nil {
+				el.Attr[i].Value = strconv.FormatFloat(op*alpha, 'f', -1, 64)
+			}
+			return
+		}
+	}
+	el.Attr = append(el.Attr, xml.Attr{Name: xml.Name{Local: name}, Value: strconv.FormatFloat(alpha, 'f', -1, 64)})
 }
 
 func svgTextNumber(attrs map[string]string, key string, fallback float64) (float64, error) {
