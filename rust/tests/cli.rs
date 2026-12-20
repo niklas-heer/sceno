@@ -5,7 +5,7 @@ use std::{
 };
 
 fn invoke(args: &[&str], input: &str, code: i32) -> Output {
-    let output = Command::new(env!("CARGO_BIN_EXE_sceno-rs"))
+    let output = Command::new(env!("CARGO_BIN_EXE_sceno"))
         .args(args)
         .args(["-i", input])
         .output()
@@ -35,16 +35,19 @@ fn report_commands_distinguish_invalid_input_from_failed_inspection() {
     )
     .unwrap();
     for (command, code) in [("validate", 1), ("describe", 0), ("advise", 0)] {
-        let r = invoke(&[command, "--json"], path, code);
+        let r = invoke(&[command, "--compact"], path, code);
         let report: serde_json::Value = serde_json::from_slice(&r.stdout).unwrap();
         assert_eq!(report["ok"], false);
         assert_eq!(report["errors"][0]["code"], "collision");
     }
     let text = String::from_utf8(invoke(&["describe"], path, 0).stdout).unwrap();
-    assert!(text.contains("box b \"B\" at (20, 20)"), "{text}");
+    assert!(
+        text.contains("overlap") && text.contains("ASCII map"),
+        "{text}"
+    );
     fs::write(&file, "bogus").unwrap();
     invoke(&["describe", "--json"], path, 2);
-    invoke(&["advise", "--json"], path, 0);
+    invoke(&["advise", "--json"], path, 2);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -63,11 +66,11 @@ fn nested_outputs_preserve_extensions_and_use_all_font_weights() {
         "../examples/fixtures/sketch-organic.kdl",
         0,
     );
-    assert!(String::from_utf8_lossy(&output.stderr).contains("style=sketch"));
+    assert!(output.status.success());
     let svg = fs::read_to_string(&file).unwrap();
     assert!(svg.contains("The Inter Project Authors"));
     for weight in [400, 500, 600, 700] {
-        assert!(svg.contains(&format!("font-weight:{weight};src:url(data:font/woff2")));
+        assert!(svg.contains(&format!("font-weight:{weight};src:url(data:font/ttf")));
     }
     assert!(file.with_extension("html").exists());
     fs::remove_dir_all(dir).unwrap();
@@ -90,4 +93,195 @@ fn uppercase_pdf_and_format_all() {
         assert!(file.with_extension(ext).exists(), "{ext}");
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn validate_and_render_return_machine_readable_input_errors() {
+    let dir = directory("missing");
+    let path = dir.join("absent.kdl");
+    let input = path.to_str().unwrap();
+    let validate = invoke(&["check", "--json"], input, 1);
+    let render = invoke(&["render", "-o", "absent.svg", "--json-errors"], input, 1);
+    for stream in [validate.stdout, render.stderr] {
+        let data: serde_json::Value = serde_json::from_slice(&stream).unwrap();
+        assert_eq!(data["ok"], false);
+        assert_eq!(data["errors"][0]["code"], "parse_error");
+        assert!(
+            data["errors"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(input)
+        );
+    }
+}
+
+#[test]
+fn stages_all_requested_formats_before_replacing_previous_output() {
+    let dir = directory("staged");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("flow.svg");
+    fs::write(&path, "previous").unwrap();
+    fs::create_dir(dir.join("flow.html")).unwrap();
+    invoke(
+        &["render", "-o", path.to_str().unwrap(), "--format=svg,html"],
+        "examples/orders.kdl",
+        2,
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), "previous");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn sketch_is_explicit_and_a_standalone_presentation_defaults_to_widescreen() {
+    let dir = directory("styles");
+    let file = dir.join("flow.svg");
+    let path = file.to_str().unwrap();
+    invoke(
+        &["render", "-o", path, "--format=svg,slides"],
+        "examples/orders.kdl",
+        0,
+    );
+    let polished = fs::read_to_string(&file).unwrap();
+    assert!(polished.contains("url(#shadow)"));
+    let html = fs::read_to_string(dir.join("flow.slides.html")).unwrap();
+    assert!(html.contains("viewBox=\"0 0 1920 1080\""));
+    invoke(
+        &["render", "-o", path, "--style=sketch"],
+        "examples/orders.kdl",
+        0,
+    );
+    let sketch = fs::read_to_string(&file).unwrap();
+    assert!(!sketch.contains("url(#shadow)"));
+    assert!(sketch.contains("data-node="));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(feature = "export")]
+#[test]
+fn default_png_and_explicit_format_keep_user_filenames() {
+    let dir = directory("default");
+    let base = dir.join("name");
+    invoke(
+        &["render", "-o", base.to_str().unwrap()],
+        "examples/orders.kdl",
+        0,
+    );
+    assert!(
+        fs::read(base.with_extension("png"))
+            .unwrap()
+            .starts_with(b"\x89PNG")
+    );
+    let custom = base.with_extension("art");
+    invoke(
+        &["render", "-o", custom.to_str().unwrap(), "-format", "svg"],
+        "examples/orders.kdl",
+        0,
+    );
+    assert!(fs::read_to_string(&custom).unwrap().starts_with("<svg"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn export_preserves_dotted_names_and_checks_the_final_path() {
+    let dir = directory("dotted");
+    let base = dir.join("design-v1.2");
+    fs::create_dir_all(&base).unwrap();
+    invoke(
+        &[
+            "render",
+            "-o",
+            base.to_str().unwrap(),
+            "-format",
+            "html,svg",
+        ],
+        "examples/orders.kdl",
+        0,
+    );
+    assert!(dir.join("design-v1.2.svg").exists());
+    assert!(!dir.join("design-v1.svg").exists());
+    invoke(
+        &[
+            "render",
+            "-o",
+            &format!("{}/", base.display()),
+            "-format",
+            "html,svg",
+        ],
+        "examples/orders.kdl",
+        2,
+    );
+    invoke(
+        &["render", "-o", dir.to_str().unwrap(), "-format", "html"],
+        "examples/orders.kdl",
+        0,
+    );
+    fs::remove_file(dir.with_extension("html")).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn html_keeps_the_title_and_theme_without_requiring_scripts() {
+    let dir = directory("page");
+    fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("page.kdl");
+    fs::write(
+        &src,
+        "diagram title=\"Orders & <Returns>\" background=transparent {\n shape box a \"A\"\n}",
+    )
+    .unwrap();
+    let dest = dir.join("out.html");
+    invoke(
+        &[
+            "render",
+            "-o",
+            dest.to_str().unwrap(),
+            "-format",
+            "html,slides",
+        ],
+        src.to_str().unwrap(),
+        0,
+    );
+    for path in [&dest, &dest.with_extension("slides.html")] {
+        let page = fs::read_to_string(path).unwrap();
+        assert!(page.contains("<title>Orders &amp; &lt;Returns&gt;</title>"));
+        assert!(page.contains("body{background:transparent;"));
+        assert_eq!(page.contains("<script>"), path != &dest);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn source_limit_precedes_utf8_decoding() {
+    let dir = directory("size");
+    fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("page.kdl");
+    fs::write(&src, " ".repeat(sceno_rs::parser::MAX_SOURCE_BYTES) + "界").unwrap();
+    let out = invoke(&["validate", "--json"], src.to_str().unwrap(), 1);
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        r["errors"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("2 MiB")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn ai_command_preserves_quoted_arguments() {
+    let out = invoke(
+        &[
+            "advise",
+            "--json",
+            "--ai",
+            "--ai-cmd",
+            "printf '%s' 'Keep spaces'",
+        ],
+        "examples/orders.kdl",
+        0,
+    );
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(r["ai_review"], "Keep spaces");
 }

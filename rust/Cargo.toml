@@ -5,11 +5,12 @@ edition = "2024"
 publish = false
 license = "MIT"
 
-[lib]
-crate-type = ["rlib", "cdylib"]
+[[bin]]
+name = "sceno"
+path = "src/main.rs"
 
 [features]
-default = []
+default = ["export", "morrow"]
 export = ["dep:resvg", "dep:svg2pdf", "dep:pdf-writer"]
 morrow = ["dep:morrow-lang"]
 
@@ -23,6 +24,9 @@ pdf-writer = { version = "0.12", optional = true }
 morrow-lang = { version = "=1.5.1", optional = true, default-features = false, features = ["compiler", "std-core"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tiny_http = "0.12"
+shlex = "2.0.1"
+sha2 = "0.10"
 ttf-parser = "0.25"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -39,3 +43,7 @@ strip = true
 inherits = "release"
 opt-level = "s"
 strip = "debuginfo"
+
+[[example]]
+name = "site"
+path = "src/site.rs"

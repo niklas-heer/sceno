@@ -1,7 +1,7 @@
 // Run with mask test-preview after installing the website's Playwright tools.
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
-const { once } = require("node:events");
+const { createInterface } = require("node:readline");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
@@ -15,13 +15,17 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   const file = path.join(dir, "slides.kdl");
   const original = await fs.readFile("examples/slides-demo.kdl", "utf8");
   await fs.writeFile(file, original);
-  const server = spawn("./sceno", ["preview", file, "--no-open"]);
+  const server = spawn(process.env.SCENO_BIN || "./sceno", ["preview", file, "--no-open"]);
   t.after(async () => {
     server.kill();
     await fs.rm(dir, { recursive: true, force: true });
   });
-  const [data] = await once(server.stdout, "data");
-  const url = data.toString().match(/http:\/\/\S+/)[0];
+  let url;
+  for await (const line of createInterface({ input: server.stdout })) {
+    url = line.match(/http:\/\/\S+/)?.[0];
+    if (url) break;
+  }
+  assert.ok(url, "Preview exited before reporting its address");
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -46,6 +50,7 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   assert.ok(Math.abs((await target.boundingBox()).width - whole.width) < 1);
   await target.press("Enter");
   assert.ok(await target.evaluate(el => el === document.activeElement));
+  assert.match(await page.textContent("#selection-spacing"), /Space to nearby shapes/);
   await page.click("#selection-source");
   const editor = page.locator("#source-editor");
   assert.match(await editor.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), /shape actor devs/);

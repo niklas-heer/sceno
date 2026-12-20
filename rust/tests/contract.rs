@@ -198,8 +198,8 @@ fn refuse_overwriting_a_source_or_link() {
     let source = include_str!("../examples/orders.kdl");
     fs::write(&kdl, source).unwrap();
     let reject = |dest: &Path| {
-        let result = Command::new(env!("CARGO_BIN_EXE_sceno-rs"))
-            .args(["render", "-i"])
+        let result = Command::new(env!("CARGO_BIN_EXE_sceno"))
+            .args(["render", "-format", "svg", "-i"])
             .arg(&kdl)
             .arg("-o")
             .arg(dest)

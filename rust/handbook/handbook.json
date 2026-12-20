@@ -1,0 +1,1224 @@
+{
+  "catalog": {
+    "description": "Offline reference for Sceno commands, KDL and layout checks.",
+    "start_here": "sceno docs guide --json",
+    "topics": {
+      "architecture": "Source-of-truth chain — geometry vs semantics, engine::Report, paint order contract",
+      "errors": "Error and warning codes with fix and example for every validation issue",
+      "goals": "Product mission, quality bar, ecosystem best practices",
+      "guide": "Agent handbook — workflow, commands, examples, properties, stack_model, visual_rules",
+      "icons": "Allowed icon names",
+      "practices": "Authoring workflow, iterate loop, best practices, common mistakes, visual rules",
+      "shapes": "Allowed shape kinds including info, tip, warning callouts",
+      "spec": "KDL diagrams, shapes, edges, layout and themes",
+      "stack": "Stacked 2D plane validation model — lanes, edges, annotations, nodes, labels",
+      "validation": "validate + advise commands, error codes, visual rules, stack model summary",
+      "visual": "Measurable visual quality contract — composition, spacing, icons, connectors, review loop"
+    },
+    "commands": {
+      "sceno advise -i f --json": "Stack engine + visual score + recommendations",
+      "sceno describe -i f --json": "Layout feedback without viewing images",
+      "sceno docs": "List topics (add --json for catalog)",
+      "sceno docs architecture --json": "Geometry + semantics SoT, engine entry point",
+      "sceno docs errors --json": "Error code repair catalog",
+      "sceno docs goals --json": "Product mission, quality bar, ecosystem practices",
+      "sceno docs guide --json": "Full agent handbook",
+      "sceno docs practices --json": "Best practices + common mistakes + visual rules",
+      "sceno docs spec": "KDL specification",
+      "sceno docs stack [--json]": "Stack validation model + visual rules",
+      "sceno docs validation --json": "Validation + advise reference",
+      "sceno docs visual --json": "Visual principles, exact spacing metrics, and review loop",
+      "sceno init --list --json": "List validated starter templates",
+      "sceno preview file.kdl": "Local live editing, measured geometry, verified repairs, and export",
+      "sceno validate -i f --json": "Validate spec after every edit"
+    }
+  },
+  "guide": {
+    "description": "Local-first declarative diagrams in KDL. One spec file → SVG, PNG, PDF, HTML, and slide decks. Optimized for AI edit/validate/render loops.",
+    "workflow": [
+      "sceno init -o sceno.kdl",
+      "Edit sceno.kdl (KDL only — see spec_minimal)",
+      "sceno validate -i sceno.kdl --json",
+      "If ok is false: apply each errors[].fix and errors[].example, then validate again",
+      "sceno advise -i sceno.kdl --json  (visual score + stack rules + recommendations)",
+      "sceno describe -i sceno.kdl --json  (optional: spatial layout without viewing PNG)",
+      "sceno render -i sceno.kdl -o output/sceno"
+    ],
+    "iterate_loop": [
+      "Always run validate --json after editing the KDL file",
+      "Read agent.next_steps and agent.summary in the JSON response",
+      "For interactive work, sceno preview -i file.kdl watches saved changes; select findings to inspect source and preview supported repairs before Apply",
+      "Run advise --json for visual design rules (whitespace, hierarchy, slide focus)",
+      "Never invent shape kinds or icon names — use lists in this guide",
+      "Grid coordinates must be 0–10000; numeric geometry must be finite with absolute magnitude at most 1000000",
+      "Use rightOf, leftOf, above, below or near with a grid shape ID on this slide. Choose one relation or numbered coordinates. Use dx/dy for small nudges.",
+      "For collisions, inspect geometry.bounds/overlap and try one repairs[] property edit before validating again",
+      "Quote labels with spaces: title=\"My Platform\" not title=My Platform",
+      "Use \\n inside quotes for line breaks: \"API\\nGateway\"",
+      "Use info/tip/warning/infobox for callouts; iconPos=top-left for icons",
+      "Edges only connect node ids defined in the same diagram or slide { } block",
+      "Use sceno describe --json and inspect slides[n].engine.scene_stack for exact shape and content geometry; sceno docs stack explains the plane model",
+      "Read slides[n].engine.spacing for measured clearance and padding; negative insets indicate overflow, and bounds-based gaps are not silhouette distances"
+    ],
+    "commands": {
+      "sceno advise -i f --json": "Stack engine + visual design rules + recommendations (--ai for external CLI)",
+      "sceno describe -i f --json": "2D scene, exact silhouette/content geometry, routed edges, engine findings, and ascii_map",
+      "sceno docs [--json]": "Self-doc hub — guide, spec, goals, shapes, icons, errors, …",
+      "sceno docs errors --json": "Error code repair catalog",
+      "sceno docs goals --json": "Product mission and quality bar",
+      "sceno docs guide --json": "Agent handbook — start here",
+      "sceno docs icons": "Icon catalog",
+      "sceno docs shapes": "Shape kinds and aliases",
+      "sceno docs spec": "Full KDL specification",
+      "sceno docs stack --json": "Stack validation model + visual rules",
+      "sceno docs validation --json": "validate + advise reference",
+      "sceno init [-o file.kdl]": "Create a validated starter; --template selects a pattern, --list lists templates, --force replaces an existing file",
+      "sceno preview -i file.kdl": "Local live preview, source editing, geometry inspection, verified repair preview/apply/undo, and exports (--no-open, --port)",
+      "sceno expand -i component.mr --data input.txt": "Run a Morrow component and print validated KDL",
+      "sceno render -i f -o out -format slides": "HTML presentation (16:9 by default; slide=4x3 supported)",
+      "sceno render -i f -o out": "Export PNG by default; -format svg,pdf for more; --all for every format",
+      "sceno validate -i f --json": "Check spec + layout; returns ok, errors, next_steps",
+      "sceno version [--json]": "Tool version and build metadata"
+    },
+    "diagram_properties": {
+      "accent": "Override accent color",
+      "background": "transparent — no canvas fill (PNG/SVG overlays)",
+      "border": "Override border color",
+      "card": "Override card/surface color",
+      "foreground": "Override text color with a CSS color literal",
+      "gap": "Spacing between nodes (default 28)",
+      "layout": "auto (default), hybrid (grid plus fixed x,y), free (x,y on every shape)",
+      "muted": "Override muted surface color",
+      "padding": "Canvas padding (default 20)",
+      "slide": "16x9 or 4x3 — frame exports as presentation slides",
+      "style": "polished (default), sketch",
+      "subtitle": "Subtitle under title",
+      "theme": "light or dark — colors for slides/SVG/HTML",
+      "title": "Diagram title (quoted if spaces)",
+      "var.NAME": "custom theme variable (e.g. var.card=#18181b)"
+    },
+    "shape_properties": {
+      "above": "First free grid slot above a shape in the same column",
+      "accent": "Callout stripe color (CSS)",
+      "at": "Shorthand layer,row e.g. at=1,2",
+      "below": "First free grid slot below a shape in the same column",
+      "dx, dy": "Post-layout nudge in pixels; keeps the auto-layout slot",
+      "fill": "Background color (CSS)",
+      "fontSize": "Preferred label size in pixels. Sceno can shrink the text to fit the shape.",
+      "icon": "Catalog icon name",
+      "iconPos": "Icon placement: top-left (default inline), top, top-right, center, bottom-left, bottom, bottom-right",
+      "lang": "Code language (go, json, yaml, bash, kdl)",
+      "layer": "Column index (auto layout)",
+      "leftOf": "First free grid slot to the left of a shape in the same row",
+      "near": "Try right, below, left and above the named shape, then repeat one step farther out",
+      "overlap": "allow for intentional overlap; source order controls front/back within a semantic plane",
+      "parent": "Parent lane/container id",
+      "rightOf": "First free grid slot to the right of a shape on this slide, e.g. rightOf=api",
+      "row": "Row within column",
+      "source": "Code body for shape code (use \\n)",
+      "stroke": "Border color (CSS)",
+      "subtitle": "Second line of text",
+      "w, h": "Minimum width/height (auto-expands for text)",
+      "x, y": "Absolute position; set both (hybrid/free placement)"
+    },
+    "edge_properties": {
+      "color": "Connector color (CSS)",
+      "dashed": "true for dashed line",
+      "fromSide / toSide": "auto, top, right, bottom, left",
+      "label": "Text on the connector (quoted string or label=\"...\")"
+    },
+    "spec_minimal": "diagram title=\"My Platform\" layout=auto style=polished gap=32 padding=24 {\n\n  shape actor ops \"Operators\"\n  shape box api \"API Gateway\" icon=api rightOf=ops\n  shape cylinder db \"Database\" icon=database below=api\n\n  edge ops -> api fromSide=right toSide=left label=\"requests\"\n  edge api -> db \"SQL\"\n}",
+    "spec_slides": "diagram title=\"Talk\" slide=16x9 layout=auto gap=36 {\n\n  slide \"Overview\" {\n    shape callout note \"Summary\" icon=info at=0,0\n  }\n\n  slide \"Architecture\" {\n    shape box api \"API\" icon=api layer=1\n    shape box db \"DB\" icon=database layer=2\n    edge api -> db\n  }\n}",
+    "common_mistakes": [
+      "Using YAML/JSON — only .kdl is accepted",
+      "title=My Platform without quotes — use title=\"My Platform\"",
+      "edge to missing node — define shape before edge in the same block",
+      "layout=free without x= and y= on every shape",
+      "setting only x or only y — fixed placement always requires both coordinates",
+      "icon=unknown — run sceno docs icons --json (catalog has categories + suggested shapes)",
+      "icon on every node in a dense slide — pick one icon per focal component",
+      "Shapes only in slide { } but edges reference ids from another slide",
+      "Duplicate node ids in the same diagram or slide"
+    ],
+    "best_practices": [
+      "Spec is source of truth — never hand-tweak exports; change KDL and re-render",
+      "Validate → describe → render (agents: use --json on validate and describe)",
+      "For shape text, trust writable_bounds and effective_font_size rather than the outer bbox; text_overflow reports exact shape/content geometry",
+      "For decks, advise slides[] retains each slide's full engine; engine_slide_index identifies the lowest-score slide behind top-level geometry, and merged findings carry slide_index",
+      "Set fromSide/toSide when edges cross nodes; increase gap for dense diagrams",
+      "Use theme=dark for slide decks; background=transparent for embed overlays",
+      "Group related nodes in columns (layer/at); avoid single-node orphan columns when possible",
+      "Preview uses polished shapes. Pass --style sketch to draw hand-drawn outlines on a light canvas in every CLI export. Use polished for distinct shape silhouettes and dark themes.",
+      "Slides: one slide block per screen; mix sceno shapes and code blocks as needed",
+      "Use infobox, info, tip, warning, or note for callouts — accent stripe + subtitle",
+      "Pair icons with shape kind: database→cylinder, cloud→cloud; sceno docs icons for pairings",
+      "Run sceno advise --json for stack-plane validation and visual design recommendations",
+      "Prefer dx/dy for small feedback-driven adjustments; switch only breakout elements to x/y with layout=hybrid",
+      "Use overlap=allow sparingly and only when the overlap is part of the composition"
+    ],
+    "render_formats": [
+      "png (default without a recognized output extension)",
+      "svg",
+      "pdf",
+      "html",
+      "slides",
+      "all",
+      "comma-separated: png,svg,pdf"
+    ],
+    "goals_summary": "Run sceno docs goals for mission, quality bar, and ecosystem best practices (d2, Mermaid, Excalidraw, slides, theming, scene analysis).",
+    "describe_output": {
+      "slides[n].edges[].route": "step-by-step connector route derived from rendered points",
+      "slides[n].engine.scene_stack.planes.*[]": "semantic paint-plane items with exact computed geometry",
+      "slides[n].engine.scene_stack.planes.*[].content": "exact icon, title, and subtitle bounds",
+      "slides[n].engine.scene_stack.planes.*[].effective_font_size": "largest readable font selected for the writable region",
+      "slides[n].engine.scene_stack.planes.*[].internal_lines": "visible seams, folds, rims, or disjoint figure strokes",
+      "slides[n].engine.scene_stack.planes.*[].outline": "sampled visible silhouette used by shape-aware measurement",
+      "slides[n].engine.scene_stack.planes.*[].writable_bounds": "border- and seam-safe rectangle available to icon and text",
+      "slides[n].engine.spacing": "pixel measurements from computed geometry: bounds-based peer clearance, content padding, parent insets, canvas margins; also available per slide in advise",
+      "slides[n].engine.spacing.nodes": "signed top/right/bottom/left insets of content in writable and outer bounds, plus child bounds in their parent; negative means overflow",
+      "slides[n].engine.spacing.pairs": "nearest-neighbor and below-clearance node pairs with signed gap_x/gap_y, rectangle distance (zero for overlap), and intentional-overlap status; shared spacing.required_clearance is half the diagram gap and applies on either axis; Euclidean distance is descriptive; inspect truncated before assuming completeness",
+      "slides[n].visual_problems": "findings with exact geometry and candidate repairs"
+    },
+    "preview": {
+      "exports": "Export checks the visible revision and waits for structural issues to be resolved. SVG, PNG and HTML download the selected slide. PDF and slides include the entire deck. PNG supports up to 32000000 pixels and 32768 pixels per side. The preview disables PNG above either limit. Use SVG, PDF or smaller slides for larger diagrams.",
+      "inspection": "Select a node or finding for exact bounds, dimensions, measured spacing, and source lines; keyboard users can Tab to shapes and press Enter or Space; zoom buttons and 0 fit the canvas",
+      "intentional_edits": "Labels, deletions, styling, and overlap=allow are edited explicitly in source rather than applied as automatic repairs",
+      "invalid_source": "Invalid source is saved for repair but never newly rendered; the last valid view is marked stale and geometry overlays are disabled",
+      "repairs": "Select Review a repair to compare the source and measured movement for a proposed collision fix. Apply repair is available only when the move resolves that collision without adding or worsening structural findings. Other findings can remain.",
+      "source": "Edit in Source or your preferred editor. Ctrl/Cmd+S and Ctrl/Cmd+Enter save. Escape leaves the editor. If the file changes on disk, Sceno preserves the draft and flags the conflict.",
+      "start": "sceno preview file.kdl opens an authenticated loopback browser session; --no-open prints its URL and --port chooses a port; Ctrl-C stops the session",
+      "style": "Preview uses polished shapes. Pass --style sketch to draw hand-drawn outlines on a light canvas in every CLI export. Use polished for distinct shape silhouettes and dark themes.",
+      "undo": "Undo change restores session source saves or repairs; external file changes invalidate pending repair proposals and Undo history"
+    },
+    "code_shape": "code (lang=, source=) — syntax-highlighted block for slides"
+  },
+  "shapes": {
+    "usage": "shape KIND id \"Label\" props...",
+    "notes": [
+      "info, warning, tip are semantic infobox variants with default accent colors",
+      "icons default to a centered inline icon + text group; iconPos=top is an explicit tall-card treatment"
+    ],
+    "catalog": [
+      {
+        "kind": "box",
+        "aliases": [
+          "card",
+          "process"
+        ],
+        "use": "Default card"
+      },
+      {
+        "kind": "ellipse",
+        "aliases": [
+          "actor",
+          "circle"
+        ],
+        "use": "People / roles"
+      },
+      {
+        "kind": "diamond",
+        "aliases": [
+          "decision"
+        ],
+        "use": "Branching"
+      },
+      {
+        "kind": "hexagon",
+        "aliases": [],
+        "use": "External / API"
+      },
+      {
+        "kind": "octagon",
+        "aliases": [],
+        "use": "Stop / boundary"
+      },
+      {
+        "kind": "cylinder",
+        "aliases": [
+          "database",
+          "db"
+        ],
+        "use": "Data store"
+      },
+      {
+        "kind": "cloud",
+        "aliases": [],
+        "use": "Cloud service"
+      },
+      {
+        "kind": "document",
+        "aliases": [
+          "doc"
+        ],
+        "use": "Document / subprocess"
+      },
+      {
+        "kind": "parallelogram",
+        "aliases": [
+          "input",
+          "output",
+          "io"
+        ],
+        "use": "I/O"
+      },
+      {
+        "kind": "triangle",
+        "aliases": [],
+        "use": "Merge / split"
+      },
+      {
+        "kind": "pill",
+        "aliases": [
+          "terminal",
+          "start",
+          "end"
+        ],
+        "use": "Start / end"
+      },
+      {
+        "kind": "textbox",
+        "aliases": [],
+        "use": "Light annotation"
+      },
+      {
+        "kind": "note",
+        "aliases": [
+          "sticky",
+          "postit"
+        ],
+        "use": "Sticky note (yellow)"
+      },
+      {
+        "kind": "infobox",
+        "aliases": [
+          "callout"
+        ],
+        "use": "Accent callout + subtitle"
+      },
+      {
+        "kind": "info",
+        "aliases": [],
+        "use": "Blue infobox (default accent #3b82f6)"
+      },
+      {
+        "kind": "warning",
+        "aliases": [
+          "warn"
+        ],
+        "use": "Amber infobox (default accent #f59e0b)"
+      },
+      {
+        "kind": "tip",
+        "aliases": [
+          "hint"
+        ],
+        "use": "Green infobox (default accent #10b981)"
+      },
+      {
+        "kind": "lane",
+        "aliases": [
+          "container"
+        ],
+        "use": "Dashed swimlane"
+      },
+      {
+        "kind": "frame",
+        "aliases": [
+          "group"
+        ],
+        "use": "Solid group"
+      },
+      {
+        "kind": "code",
+        "aliases": [
+          "codeblock"
+        ],
+        "use": "Syntax-highlighted block (lang=, source=)"
+      }
+    ]
+  },
+  "icons": {
+    "usage": "Add icon=name on shape lines; pair with shape kind (database→cylinder, cloud→cloud).",
+    "icon_pos": [
+      "top-left",
+      "top",
+      "top-right",
+      "center",
+      "bottom-left",
+      "bottom",
+      "bottom-right"
+    ],
+    "tips": [
+      "Use icon=name on shape lines — never invent names; run sceno docs icons --json",
+      "Icons default to a compact inline icon + text group; use iconPos=top only for intentionally tall cards",
+      "Pair icons with shape kind: database→cylinder, cloud→cloud, policy→infobox",
+      "One icon per primary node; avoid icons on every shape in dense diagrams",
+      "Icons render consistently in SVG, PNG, PDF, HTML, and slide exports"
+    ],
+    "default_icon_pos": "top-left",
+    "catalog": [
+      {
+        "id": "user",
+        "category": "people",
+        "label": "User",
+        "use": "Single person, actor, persona",
+        "suggested_shapes": [
+          "actor",
+          "ellipse",
+          "box"
+        ]
+      },
+      {
+        "id": "users",
+        "category": "people",
+        "label": "Users",
+        "use": "Teams, groups, developers",
+        "suggested_shapes": [
+          "actor",
+          "box"
+        ]
+      },
+      {
+        "id": "api",
+        "category": "integration",
+        "label": "API",
+        "use": "HTTP APIs, gateways, code interfaces",
+        "suggested_shapes": [
+          "box",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "workflow",
+        "category": "integration",
+        "label": "Workflow",
+        "use": "Pipelines, orchestration, portals",
+        "suggested_shapes": [
+          "box",
+          "pill"
+        ]
+      },
+      {
+        "id": "queue",
+        "category": "integration",
+        "label": "Queue",
+        "use": "Job queues, async buffers",
+        "suggested_shapes": [
+          "box",
+          "cylinder"
+        ]
+      },
+      {
+        "id": "link",
+        "category": "integration",
+        "label": "Link",
+        "use": "Integrations, webhooks, coupling",
+        "suggested_shapes": [
+          "box",
+          "cloud"
+        ]
+      },
+      {
+        "id": "server",
+        "category": "compute",
+        "label": "Server",
+        "use": "VMs, runners, bare metal",
+        "suggested_shapes": [
+          "box"
+        ]
+      },
+      {
+        "id": "cpu",
+        "category": "compute",
+        "label": "CPU",
+        "use": "Workers, functions, processing",
+        "suggested_shapes": [
+          "box",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "k8s",
+        "category": "compute",
+        "label": "Kubernetes",
+        "use": "Clusters, EKS/GKE/AKS components",
+        "suggested_shapes": [
+          "hexagon",
+          "box"
+        ]
+      },
+      {
+        "id": "docker",
+        "category": "compute",
+        "label": "Docker",
+        "use": "Containers, images",
+        "suggested_shapes": [
+          "box",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "cloud",
+        "category": "compute",
+        "label": "Cloud",
+        "use": "Managed services, SaaS, regions",
+        "suggested_shapes": [
+          "cloud",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "globe",
+        "category": "compute",
+        "label": "Globe",
+        "use": "Internet, CDN, public endpoints",
+        "suggested_shapes": [
+          "cloud",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "database",
+        "category": "data",
+        "label": "Database",
+        "use": "SQL/NoSQL stores",
+        "suggested_shapes": [
+          "cylinder"
+        ]
+      },
+      {
+        "id": "storage",
+        "category": "data",
+        "label": "Storage",
+        "use": "Buckets, volumes, blob stores",
+        "suggested_shapes": [
+          "cylinder",
+          "box"
+        ]
+      },
+      {
+        "id": "folder",
+        "category": "data",
+        "label": "Folder",
+        "use": "Repos, directories, assets",
+        "suggested_shapes": [
+          "document",
+          "box"
+        ]
+      },
+      {
+        "id": "chart",
+        "category": "data",
+        "label": "Chart",
+        "use": "Metrics, analytics, dashboards",
+        "suggested_shapes": [
+          "box",
+          "infobox"
+        ]
+      },
+      {
+        "id": "lock",
+        "category": "security",
+        "label": "Lock",
+        "use": "Secrets, encryption, auth",
+        "suggested_shapes": [
+          "box",
+          "cylinder"
+        ]
+      },
+      {
+        "id": "shield",
+        "category": "security",
+        "label": "Shield",
+        "use": "Security controls, WAF",
+        "suggested_shapes": [
+          "box",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "policy",
+        "category": "security",
+        "label": "Policy",
+        "use": "Policy-as-code, compliance",
+        "suggested_shapes": [
+          "infobox",
+          "box"
+        ]
+      },
+      {
+        "id": "key",
+        "category": "security",
+        "label": "Key",
+        "use": "API keys, credentials",
+        "suggested_shapes": [
+          "box"
+        ]
+      },
+      {
+        "id": "info",
+        "category": "annotation",
+        "label": "Info",
+        "use": "Callouts, tips (pairs with info/tip shapes)",
+        "suggested_shapes": [
+          "info",
+          "infobox",
+          "note"
+        ]
+      },
+      {
+        "id": "check",
+        "category": "annotation",
+        "label": "Check",
+        "use": "Success, validation passed",
+        "suggested_shapes": [
+          "tip",
+          "pill"
+        ]
+      },
+      {
+        "id": "bell",
+        "category": "annotation",
+        "label": "Bell",
+        "use": "Alerts, notifications",
+        "suggested_shapes": [
+          "infobox",
+          "warning"
+        ]
+      },
+      {
+        "id": "zap",
+        "category": "annotation",
+        "label": "Zap",
+        "use": "Events, triggers, fast path",
+        "suggested_shapes": [
+          "pill",
+          "box"
+        ]
+      },
+      {
+        "id": "git",
+        "category": "dev",
+        "label": "Git",
+        "use": "Repositories, version control",
+        "suggested_shapes": [
+          "document",
+          "box"
+        ]
+      },
+      {
+        "id": "code",
+        "category": "dev",
+        "label": "Code",
+        "use": "Modules, libraries (not API gateway)",
+        "suggested_shapes": [
+          "box",
+          "document"
+        ]
+      },
+      {
+        "id": "terminal",
+        "category": "dev",
+        "label": "Terminal",
+        "use": "CLI, shell, runners",
+        "suggested_shapes": [
+          "box",
+          "code"
+        ]
+      },
+      {
+        "id": "settings",
+        "category": "dev",
+        "label": "Settings",
+        "use": "Config, admin, control plane",
+        "suggested_shapes": [
+          "box",
+          "infobox"
+        ]
+      },
+      {
+        "id": "network",
+        "category": "network",
+        "label": "Network",
+        "use": "VPC, subnets, topology",
+        "suggested_shapes": [
+          "lane",
+          "box",
+          "cloud"
+        ]
+      },
+      {
+        "id": "layers",
+        "category": "network",
+        "label": "Layers",
+        "use": "Stacked infra, planes",
+        "suggested_shapes": [
+          "lane",
+          "frame"
+        ]
+      },
+      {
+        "id": "box",
+        "category": "network",
+        "label": "Package",
+        "use": "Components, artifacts, bundles",
+        "suggested_shapes": [
+          "box",
+          "hexagon"
+        ]
+      },
+      {
+        "id": "mail",
+        "category": "integration",
+        "label": "Mail",
+        "use": "Email, notifications",
+        "suggested_shapes": [
+          "box",
+          "cloud"
+        ]
+      }
+    ]
+  },
+  "stack": {
+    "model_suffix": "Collision and routing checks project onto reduced planes.",
+    "planes": [
+      {
+        "name": "background",
+        "contents": "Canvas bounds",
+        "purpose": "Whitespace and density rules"
+      },
+      {
+        "name": "lanes",
+        "contents": "lane, container swimlanes",
+        "purpose": "Grouping backdrop"
+      },
+      {
+        "name": "structure",
+        "contents": "frame, group",
+        "purpose": "Structural grouping"
+      },
+      {
+        "name": "edges",
+        "contents": "Connector paths",
+        "purpose": "Routing plane checks"
+      },
+      {
+        "name": "annotations",
+        "contents": "infobox, info, tip, warning, note, textbox",
+        "purpose": "Callouts without blocking flow"
+      },
+      {
+        "name": "nodes",
+        "contents": "Primary flow shapes (box, cloud, …)",
+        "purpose": "Main diagram content"
+      },
+      {
+        "name": "labels",
+        "contents": "Edge label boxes",
+        "purpose": "Horizontal / vertical label placement"
+      },
+      {
+        "name": "chrome",
+        "contents": "Title / subtitle band",
+        "purpose": "Visual hierarchy"
+      }
+    ],
+    "commands": {
+      "sceno advise -i f --ai": "Optional: SCENO_AI_CMD external CLI review",
+      "sceno advise -i f --json": "Visual score + stack planes + rule findings",
+      "sceno describe -i f --json": "Includes scene.stack and slides[n].engine",
+      "sceno validate -i f --json": "Blocking errors + stack rule warnings"
+    }
+  },
+  "paint_order": [
+    "Paint order (back → front) is fixed and shared by render and engine:",
+    "1. canvas background",
+    "2. lanes, then frames/groups (container backgrounds)",
+    "3. edges (connector strokes)",
+    "4. annotations, then primary nodes",
+    "5. edge labels",
+    "6. arrowheads",
+    "render::svg paints in this order and the engine stack planes follow it; export formats reuse the same SVG."
+  ],
+  "visual_rules": [
+    {
+      "id": "hierarchy",
+      "name": "Visual hierarchy",
+      "source": "NN/g, IxDF",
+      "description": "Titles and focal nodes should dominate; supporting detail recedes via size and spacing."
+    },
+    {
+      "id": "whitespace",
+      "name": "Whitespace",
+      "source": "Gestalt proximity",
+      "description": "Reserve at least 36px between subtitle baseline and content; keep side/bottom insets balanced and avoid stranded canvas."
+    },
+    {
+      "id": "alignment",
+      "name": "Alignment",
+      "source": "PowerPoint grids",
+      "description": "Same column/row nodes share center lines; icons and labels balance on a 4px interior grid."
+    },
+    {
+      "id": "content_grid",
+      "name": "Silhouette-aware content grid",
+      "source": "Sceno geom + measure",
+      "description": "Shape outlines, centered border strokes, and internal seams define writable_bounds; icon and text placement plus effective_font_size consume that same geometry."
+    },
+    {
+      "id": "anchor_sides",
+      "name": "Anchor sides",
+      "source": "Sceno geom",
+      "description": "Stacked nodes connect top/bottom; horizontal pipelines use left/right."
+    },
+    {
+      "id": "edge_clarity",
+      "name": "Edge clarity",
+      "source": "d2/Mermaid",
+      "description": "Use direct obstacle-free orthogonal routes; reserve 18px of visible shaft around labels and a 27px straight target approach including the arrowhead."
+    },
+    {
+      "id": "element_budget",
+      "name": "Element budget",
+      "source": "C4 / architecture",
+      "description": "Prefer ≤15 primary nodes per view; split slides or add lanes for more."
+    },
+    {
+      "id": "slide_focus",
+      "name": "One idea per slide",
+      "source": "10/20/30, Visme",
+      "description": "Each slide should communicate one core idea with a clear focal point."
+    },
+    {
+      "id": "annotations",
+      "name": "Callouts & notes",
+      "source": "PowerPoint",
+      "description": "Use infobox/note/tip for context without blocking the main flow."
+    },
+    {
+      "id": "collision_2d",
+      "name": "2D collision plane",
+      "source": "Sceno stack",
+      "description": "Node plane overlaps are checked on a reduced 2D projection."
+    },
+    {
+      "id": "routing_plane",
+      "name": "Routing plane",
+      "source": "Sceno stack",
+      "description": "Edges are validated on the edge plane against node obstacles."
+    },
+    {
+      "id": "icons",
+      "name": "Icon clarity",
+      "source": "Sceno render",
+      "description": "Use catalog icons only; iconPos must clear labels; pair icon with shape kind (database→cylinder)."
+    }
+  ],
+  "error_codes": {
+    "annotation_blocks": {
+      "meaning": "A callout/note sits on the main connector flow.",
+      "fix": "Move annotation to top/bottom row or side margin column.",
+      "severity": "warning"
+    },
+    "arrow_detached": {
+      "meaning": "Connector misses the target border, or lacks the required straight approach — the head looks disconnected, floating, or hooked.",
+      "fix": "Route must reach the target border with a straight 27px approach: 18px visible shaft plus the 9px arrowhead.",
+      "example": "diagram gap=80 layout=auto {\n  shape box a \"Request\" at=0,0\n  shape box b \"Response\" at=1,0\n  edge a -> b fromSide=right toSide=left label=\"ok?\"\n}",
+      "severity": "error or warning"
+    },
+    "arrow_hidden": {
+      "meaning": "Arrow tip sits inside a shape fill instead of on the border — may be invisible under the node.",
+      "fix": "Ensure routing terminates on the border anchor; arrowheads render after nodes.",
+      "severity": "warning"
+    },
+    "arrowhead_cluster": {
+      "meaning": "Multiple arrowheads land too close together on the same node side.",
+      "fix": "Fan out ports along the target side, increase the target size, or route one edge to an adjacent side.",
+      "severity": "warning"
+    },
+    "collision": {
+      "meaning": "Two nodes overlap or violate minimum clearance after auto layout and explicit nudges.",
+      "fix": "Read geometry and repairs in JSON; try one dx/dy, x/y, or at edit. Use overlap=allow only when intentional.",
+      "example": "diagram gap=40 padding=28 layout=auto {\n  shape box a \"A\" at=0,0\n  shape box b \"B\" at=0,1\n}",
+      "severity": "error"
+    },
+    "dense_layout": {
+      "meaning": "Diagram density is high — hard to scan (stack engine / whitespace rule).",
+      "fix": "Increase gap and padding, split into slides, or group with lanes.",
+      "severity": "warning"
+    },
+    "edge_collision": {
+      "meaning": "A connector crosses a node (routing obstacle).",
+      "fix": "Set fromSide/toSide on the edge, reorder layers, or increase gap.",
+      "example": "shape box api \"API\" at=0,0\nshape box db \"Database\" at=1,0\nedge api -> db fromSide=right toSide=left",
+      "severity": "error or warning"
+    },
+    "edge_detour": {
+      "meaning": "A connector is much longer or more bent than the direct span between its anchors.",
+      "fix": "Use directionally sensible fromSide/toSide anchors, move blockers, or reorder grid slots to follow the reading direction.",
+      "example": "shape box source \"Source\" at=0,0\nshape box target \"Target\" at=1,0\nedge source -> target fromSide=right toSide=left",
+      "severity": "warning"
+    },
+    "edge_hidden": {
+      "meaning": "A connector runs behind nodes and is hard to see.",
+      "fix": "Set fromSide/toSide, increase gap, or use layout=auto with clearer layer columns.",
+      "example": "shape box a \"A\" at=0,0\nshape box b \"B\" at=1,0\nedge a -> b fromSide=right toSide=left",
+      "severity": "warning"
+    },
+    "edge_label_chrome_overlap": {
+      "meaning": "Edge label overlaps the title/subtitle band or is wider than the node gap.",
+      "fix": "Increase the gap between shapes or shorten the label so it fits on the connector.",
+      "example": "shape box write \"Editor\" at=0,0\nshape box spec \"Spec\" at=1,0\nedge write -> spec fromSide=right toSide=left label=\"write\"",
+      "severity": "warning"
+    },
+    "edge_label_off_axis": {
+      "meaning": "Edge label is not centered on the connector line.",
+      "fix": "Labels render on the connector with an opaque box — avoid placing them above the header.",
+      "severity": "warning"
+    },
+    "edge_label_overlap": {
+      "meaning": "Two edge labels occupy the same visible area.",
+      "fix": "Route one edge on different fromSide/toSide anchors, increase gap, or shorten/remove one label.",
+      "example": "shape box rejected \"Rejected\" at=0,0\nshape box input \"Input\" at=1,0\nedge rejected -> input fromSide=bottom toSide=bottom label=\"retry\"",
+      "severity": "warning"
+    },
+    "edge_side_mismatch": {
+      "meaning": "The connector uses a side that conflicts with its direction or the positions of its endpoints.",
+      "fix": "Remove fromSide and toSide to let Sceno route the connector, or choose sides that face each other.",
+      "example": "shape box a \"Start\" at=0,0\nshape box b \"Finish\" at=0,1\nedge a -> b fromSide=bottom toSide=top",
+      "severity": "warning"
+    },
+    "layout_error": {
+      "meaning": "Sceno could not place a shape. Check for cycles, fixed anchors or a full grid.",
+      "fix": "Start each relative chain with a grid shape on the same slide. Leave room within rows and columns 0 to 10000. In free layout, give each shape x and y.",
+      "severity": "error"
+    },
+    "misaligned": {
+      "meaning": "Nodes or labels are not visually aligned within a column or icon row.",
+      "fix": "Use consistent layer/column, at=col,row, or shorten labels.",
+      "example": "shape box api \"API\" icon=api at=1,0\nshape box db \"DB\" icon=database at=1,1",
+      "severity": "warning"
+    },
+    "missing_node": {
+      "meaning": "An edge, parent or relative placement names a shape that is missing from this diagram or slide.",
+      "fix": "Check the case-sensitive shape ID or add the missing shape on the same slide.",
+      "example": "shape box api \"API\" layer=1\nshape box db \"Database\" layer=2\nedge api -> db",
+      "severity": "error"
+    },
+    "missing_position": {
+      "meaning": "Fixed placement requires x and y together; layout=free requires both on every shape.",
+      "fix": "Add x= and y=, use layout=hybrid for mixed placement, or use auto layer/row/at with dx/dy.",
+      "example": "shape box n \"Node\" x=100 y=80",
+      "severity": "error"
+    },
+    "occluded": {
+      "meaning": "A node drawn on top overlaps another (2D paint order / z-index).",
+      "fix": "Fix collisions, separate at=col,row, or increase gap so groups do not stack.",
+      "example": "shape box a \"A\" at=0,0\nshape box b \"B\" at=0,1",
+      "severity": "warning"
+    },
+    "parse_error": {
+      "meaning": "KDL syntax or structure is invalid.",
+      "fix": "Use only .kdl files. Check braces, quotes, and shape/edge statements.",
+      "example": "diagram title=\"My Diagram\" layout=auto gap=32 padding=24 {\n  shape box start \"Start\" icon=server at=0,0\n  shape box end \"End\" icon=server at=1,0\n  edge start -> end fromSide=right toSide=left\n}",
+      "severity": "error"
+    },
+    "slide_crowded": {
+      "meaning": "Slide has too many shapes for one-idea-per-slide clarity.",
+      "fix": "Split content across slides; keep ≤9 primary shapes per slide.",
+      "severity": "warning"
+    },
+    "routing_budget_exhausted": {
+      "meaning": "The router stopped looking for detours after reaching its work limit.",
+      "fix": "Inspect the reported crossings. Move obstacles, reduce the number of connectors, or split the diagram into slides.",
+      "severity": "warning"
+    },
+    "sparse_layout": {
+      "meaning": "Diagram uses very little of the canvas — optional polish hint.",
+      "fix": "Reduce gap or tighten column spacing.",
+      "severity": "hint"
+    },
+    "suggest_annotation": {
+      "meaning": "Complex diagram could use an infobox/note for context.",
+      "fix": "Add shape infobox, info, tip, or note with icon and subtitle.",
+      "example": "shape info legend \"Context\" icon=info subtitle=\"Read left to right\" at=0,2",
+      "severity": "hint"
+    },
+    "suggest_compact": {
+      "meaning": "Layout is valid but sparse — optional improvement.",
+      "fix": "Lower gap, reuse layer numbers, or stack with row=.",
+      "severity": "hint"
+    },
+    "text_overflow": {
+      "meaning": "Label, subtitle, or icon does not fit the silhouette-safe writable region even after automatic font fitting.",
+      "fix": "Inspect shape, writable, and content bounds; apply the proposed w/h repair, shorten text, or use \\n for line breaks.",
+      "example": "shape box api \"API Gateway\" icon=api",
+      "severity": "error or warning"
+    },
+    "too_many_elements": {
+      "meaning": "More than ~15 primary nodes in one view (architecture readability).",
+      "fix": "Split into slides or lanes; one focused view per diagram.",
+      "severity": "warning"
+    },
+    "unknown_icon": {
+      "meaning": "icon= name is not in the catalog.",
+      "fix": "Run sceno docs icons or sceno docs guide --json for the allowed list.",
+      "example": "shape box api \"API\" icon=api",
+      "severity": "error"
+    },
+    "weak_hierarchy": {
+      "meaning": "Many nodes but no title — missing visual anchor.",
+      "fix": "Add diagram title=\"…\" and optional subtitle.",
+      "severity": "hint"
+    }
+  },
+  "spec": {
+    "example": "diagram title=\"My Platform\" subtitle=\"Optional\" layout=auto gap=32 padding=24 {\n\n  shape box api \"API Gateway\" icon=api iconPos=top-left\n  shape cylinder db \"PostgreSQL\" icon=database rightOf=api\n  shape info note \"Context\" icon=info subtitle=\"Read left to right\" below=api\n\n  edge api -> db fromSide=right toSide=left label=\"SQL\"\n}",
+    "color_syntax": "#rgb, #rrggbb (optionally with alpha), rgb(), rgba(), hsl(), hsla(), a CSS color name, none, or transparent",
+    "code_languages": [
+      "go",
+      "json",
+      "yaml",
+      "bash",
+      "kdl",
+      "text"
+    ]
+  },
+  "validation": {
+    "validate_command": "sceno validate -i FILE --json",
+    "advise_command": "sceno advise -i FILE --json [--ai] [--ai-cmd CMD]"
+  },
+  "goals": {
+    "mission": "Bridge text and visual work for humans and AI agents: one deterministic KDL file produces both polished exports and an exact machine-readable account of the canvas. Agents must be able to understand what exists, where it is, what conflicts, and how to repair it in a validate → advise → describe → render loop — locally, without cloud lock-in or export surprises.",
+    "product_goals": [
+      "**KDL-only specs** — One human-friendly format; no YAML/JSON/Lua drift.",
+      "**Agent-readable visual state** — Exact canvas, shape content, routes, stack planes, collisions, and repair candidates without requiring image vision.",
+      "**Quantified spacing** — Report actual node clearance, content padding, parent insets, and canvas margins in pixels, with explicit bounds-based semantics and intentional-overlap status.",
+      "**Export parity** — SVG, PNG, PDF, HTML, and slides must look like the same diagram.",
+      "**Shapes fit text** — Visible silhouettes and internal lines define writable space; Inter metrics select the largest readable font and labels never clip.",
+      "**Trustworthy layout** — Collision-free auto grid, obstacle-aware routing, readable labels, attached arrowheads, and deterministic results.",
+      "**Controlled visual freedom** — Hybrid/free placement, dx/dy nudges, annotations, and intentional overlap without hiding geometry from feedback.",
+      "**Stack scene understanding** — Stacked 2D planes; paint order, occlusion, edge visibility via describe/advise/validate.",
+      "**Visual design validation** — Measurable whitespace, hierarchy, content grid, connector clearance, element budget, slide focus, and annotation placement.",
+      "**Local editing experience** — Live preview, clickable bounds and source locations, draft-safe source edits, verified repair review with Apply/Undo, and exports from the same evaluated geometry.",
+      "**AI-ready feedback** — JSON everywhere; exact geometry plus fix/example/repair hints; optional advise --ai with SCENO_AI_CMD.",
+      "**PowerPoint familiarity** — Shapes, lanes, callouts (info/tip/warning), iconPos, dashed policy lines.",
+      "**Slide-ready export** — slide blocks, 16x9, HTML deck, per-slide PNG/SVG.",
+      "**Theming** — theme=dark, background=transparent, var.* overrides.",
+      "**Code on slides** — Syntax-highlighted code blocks in slides HTML and SVG."
+    ],
+    "ecosystem": [
+      {
+        "Tool": "d2",
+        "Takes": "Declarative source of truth; themes; validate before export"
+      },
+      {
+        "Tool": "Mermaid",
+        "Takes": "Text-first diagrams; familiar edges; dark/light themes"
+      },
+      {
+        "Tool": "Excalidraw",
+        "Takes": "Sketch aesthetic (style=sketch); organic connectors"
+      },
+      {
+        "Tool": "PlantUML",
+        "Takes": "Precise architecture layout; code in decks"
+      },
+      {
+        "Tool": "Structurizr",
+        "Takes": "Consistent notation; clear layers; ≤15 elements per view"
+      },
+      {
+        "Tool": "PowerPoint / Keynote",
+        "Takes": "Slide titles, 16:9, callouts, one idea per slide"
+      },
+      {
+        "Tool": "Figma / shadcn",
+        "Takes": "Design tokens, subtle borders, dark mode"
+      }
+    ],
+    "layout_rules": [
+      "Logical grouping — columns/layers and proximity clusters",
+      "Collision-free defaults — auto layout routes around shapes and existing connectors",
+      "Visible connectors — attached arrowheads, direct paths, and clear labeled shafts",
+      "Aligned content — inline icon/text groups and row/column alignment checks",
+      "Readable density — aesthetic score; dense_layout / sparse_layout hints",
+      "Annotations — info/tip/warning/infobox for context off the main flow"
+    ],
+    "agent_workflow": [
+      "sceno docs guide --json once per session",
+      "Edit KDL → sceno validate --json until ok: true",
+      "sceno advise --json; resolve every structural visual finding",
+      "sceno describe --json; inspect slides[n].engine.scene_stack outlines, internal lines, writable/content bounds, effective font sizes, routes, repairs, and ascii_map",
+      "sceno render --all; visually sample each target format",
+      "Repository changes: mask verify; every shipped example scores at least 80 with no blocked visual code"
+    ],
+    "conventions": [
+      "Quote strings with spaces: title=\"My Platform\"",
+      "Use \\n in labels for line breaks",
+      "Define shapes before edges in the same block",
+      "Prefer layout=auto with layer/row/at and dx/dy; use hybrid + x/y for breakout elements",
+      "Use semantic callouts: shape info, tip, warning, infobox, note"
+    ],
+    "non_goals": [
+      "Real-time collaborative editing",
+      "WYSIWYG drag-and-drop canvas (free placement via x/y is supported)",
+      "Import from Visio/Lucidchart",
+      "Animation timelines inside slides",
+      "Embedded general-purpose scripting — deterministic declarative constraints keep feedback explainable",
+      "Built-in LLM — use sceno advise --ai with your CLI instead"
+    ],
+    "quality_bar": [
+      {
+        "Area": "Typography",
+        "Target": "Embedded Inter (OFL), measured widths, silhouette-safe writable bounds, automatic font fitting with a 10px floor"
+      },
+      {
+        "Area": "Icons",
+        "Target": "Embedded vector catalog; parity across SVG/PNG/PDF/HTML/slides"
+      },
+      {
+        "Area": "Arrows",
+        "Target": "Obstacle-free orthogonal routes; 18px visible shaft + 9px head; tips on borders"
+      },
+      {
+        "Area": "Scene",
+        "Target": "One shared geometry model for stack planes, describe, advise, validate, and render"
+      },
+      {
+        "Area": "Feedback",
+        "Target": "Deterministic measurements with units and bounds basis; slide-scoped geometry and repairs; explicit truncation rather than silently incomplete spacing reports"
+      },
+      {
+        "Area": "Corpus",
+        "Target": "Every shipped KDL scores ≥80 with no collision, detour, hidden/detached arrow, label overlap, side mismatch, occlusion, or text overflow"
+      },
+      {
+        "Area": "Slides",
+        "Target": "slide blocks; ≤9 shapes per slide (hint)"
+      },
+      {
+        "Area": "Preview",
+        "Target": "Invalid source never renders; proposals require current evidence, preserve source formatting, and must resolve their target without adding or worsening structural findings; external edits invalidate pending writes"
+      },
+      {
+        "Area": "CLI",
+        "Target": "Single binary; JSON everywhere; self-doc from code"
+      }
+    ],
+    "principles": [
+      "Spec is source of truth — diagram is computed, not hand-tweaked per format",
+      "Feedback and pixels share geometry — an agent sees the same canvas the renderer exports",
+      "Fail with advice — errors include fix and example KDL",
+      "See without pixels — describe/advise/stack when agents cannot view PNG",
+      "The CLI includes an offline handbook and the parser’s shape and icon catalogs."
+    ]
+  },
+  "visual": {
+    "principles": [
+      "Hierarchy first: title, primary flow, supporting detail, then chrome.",
+      "Whitespace must be intentional: reserve a header band, keep outer insets balanced, and avoid stranded empty canvas.",
+      "Derive writable space from the visible silhouette, centered border stroke, and internal seams; fit icon and text inside that region.",
+      "Choose the largest readable font that fits the writable region; never shrink automatic text below 10px.",
+      "Treat icon and text as one content group; default inline when they fit and stack only for deliberate tall cards.",
+      "Connectors should be direct, orthogonal, obstacle-free, and long enough to read before the arrowhead.",
+      "Labels belong on clear connector spans and must not consume the complete shaft or overlap other labels.",
+      "Prefer consistent alignment, restrained color, and one dominant reading direction per view."
+    ],
+    "metrics": {
+      "arrowhead_depth": "9px",
+      "canvas_side_bottom_extra": "20px plus diagram padding",
+      "content_grid": "4px",
+      "edge_label_visible_run": "18px on each side",
+      "header_to_content_min": "36px after subtitle baseline",
+      "inline_icon_text_gap": "12px",
+      "measured_spacing": "slides[n].engine.spacing: px, axis-aligned node bounds; signed padding, explicit truncation, and overlap exemptions",
+      "minimum_automatic_font_size": "10px readability floor",
+      "minimum_node_clearance": "half the diagram gap, measured on each axis; at least one axis must meet it",
+      "minimum_target_approach": "27px straight run including arrowhead",
+      "recommended_primary_elements": "15 or fewer per view",
+      "shape_border_clearance": "6px inside the visible border after accounting for its centered stroke width"
+    },
+    "review_loop": [
+      "validate until ok=true; geometry errors block rendering",
+      "advise and resolve every collision, edge crossing, hidden edge, detached arrow, and label overlap",
+      "describe and inspect slides[n].engine.scene_stack: outline, internal_lines, writable_bounds, effective_font_size, content boxes, routes, and ascii_map",
+      "inspect slides[n].engine.spacing for actual gaps and padding; negative insets mean overflow; inspect truncated before treating pair feedback as complete",
+      "render every target format and visually sample dense, vertical, dark, icon-heavy, and hybrid cases",
+      "regenerate the complete corpus and reject new visual findings or score regressions"
+    ]
+  },
+  "architecture": {
+    "summary": "Sceno separates geometry (where things are) from semantics (whether the diagram reads well). One evaluation builds both; every command consumes the same report.",
+    "pipeline": [
+      "KDL file",
+      "parser::parse — syntax, colors, bounds and referential integrity; one model::Diagram per slide",
+      "layout::place — geometry: measured node sizes, grid, relative, hybrid and free positions, collisions",
+      "routing::route — orthogonal connector routes, arrow approach and edge label boxes",
+      "advice::analyze per slide — semantics: visual rules, findings, visual_score",
+      "validate / advise / describe / preview / render — consumers of engine::Report"
+    ],
+    "geometry_source_of_truth": "model::Diagram after layout::place and routing::route (node rects, grid slots, writable regions and content boxes from layout::content_layout, routed edge points, label boxes)",
+    "composition_source_of_truth": "layout title offset and the polished renderer's canvas and title chrome (render::svg), shared by export and analysis",
+    "semantics_source_of_truth": "advice::analyze (findings and visual_score per slide, merged into engine::Report)",
+    "entry_point": "engine::evaluate(source) → engine::Report",
+    "consumers": {
+      "sceno advise": "Per-slide engine geometry and spacing, plus merged score/findings; engine_slide_index identifies the representative lowest-score slide",
+      "sceno describe": "engine::Report slides — scene + engine per slide",
+      "sceno preview": "Evaluates current bytes once per revision; sanitized SVG and source-linked geometry share engine::Report; repair verifies proposed edits before explicit Apply",
+      "sceno render": "engine::Report slides — pixels from render::svg; PNG and PDF export the same SVG",
+      "sceno validate": "engine::Report errors and warnings — blocking errors + stack warnings"
+    },
+    "principles": [
+      "Evaluate once per command — validate and render share one engine::Report",
+      "Local preview binds loopback with session authentication, watches atomic editor saves, checks revisions before writes, and preserves invalid source for repair without rendering it",
+      "Repair preview re-evaluates exact offered source edits and reports measured movement; Apply rechecks the current revision and evidence; Undo is limited to changes from the current session",
+      "Preview always uses polished SVG; invalid source retains a marked last-valid canvas with inspection disabled; exports are checked against the visible source revision",
+      "PNG and PDF export rasterize or convert the polished SVG and return errors instead of silently switching to a different renderer",
+      "Preview uses polished shapes. Pass --style sketch to draw hand-drawn outlines on a light canvas in every CLI export. Use polished for distinct shape silhouettes and dark themes.",
+      "Render projects geometry; it must not re-derive validation rules",
+      "Visual rules live in one catalog shared by validate, advise and docs",
+      "Paint order and container backgrounds follow the stack planes; render and analysis use the same order",
+      "Shape silhouettes, borders and seams are shared by measurement, render and diagnostics",
+      "Writable shape space: layout::content_layout gives the border-safe region, effective font size, and icon and label bands",
+      "Agent visibility: slides[n].engine.scene_stack items expose bounds, outline, internal_lines, writable_bounds, effective_font_size, and exact icon/title/subtitle content boxes",
+      "Spacing reports bounds-based node clearance, signed content/parent padding, canvas margins, and explicit pair truncation in pixels",
+      "Deck feedback: slide indices are 1-based; merged findings retain slide_index, and advise.slides[] preserves every slide's complete engine for AI review",
+      "Edge anchors: top/bottom when nodes are stacked, left/right for horizontal pipelines",
+      "Arrow geometry: render and validation share tip, stroke end, and a straight 27px target approach",
+      "Resolve relative grid positions before measuring row heights and reserving room for connector labels. Place directional chains before near hints.",
+      "Grid placement: at=col,row pins the column so layer 0 columns are not overridden by edge ranks",
+      "Hybrid layout: auto grid-snaps flow nodes; dx/dy nudges preserve slots; hybrid x/y shapes float independently",
+      "Intentional overlap: overlap=allow suppresses collision findings while semantic plane + source order remain visible in slides[n].engine.scene_stack",
+      "Determinism: routing and layout break ties by score, bend count and coordinates; no hash map order leaks into results"
+    ],
+    "anti_patterns": [
+      "Evaluating the source again after validate in the same command",
+      "Duplicating overlap or edge-crossing checks outside the engine",
+      "Inventing paint order in render that contradicts engine stack planes",
+      "Re-deriving viewport, chrome, shape silhouettes, writable regions, font fitting, or arrow geometry separately in an export backend"
+    ]
+  },
+  "templates": [
+    {
+      "name": "service-architecture",
+      "title": "Service architecture",
+      "description": "An API service, persistent data, and asynchronous workers with clear component roles."
+    },
+    {
+      "name": "deployment-pipeline",
+      "title": "Deployment pipeline",
+      "description": "A delivery path from source through build, verification, release, and production."
+    },
+    {
+      "name": "request-flow",
+      "title": "Request flow",
+      "description": "An authenticated request with explicit success and rejection paths."
+    },
+    {
+      "name": "presentation",
+      "title": "Architecture presentation",
+      "description": "Three focused slides covering the audience, system design, and delivery plan."
+    }
+  ]
+}

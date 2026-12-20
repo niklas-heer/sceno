@@ -638,12 +638,15 @@ $('generate').onclick = async () => {
     if (id === expansion) $('generate').disabled = false
   }
 }
-function standalone(svg) {
+function fontStyles() {
   const fonts = [...document.styleSheets[0].cssRules]
     .filter((r) => r.type === CSSRule.FONT_FACE_RULE && r.style.fontFamily === 'Inter')
     .map((r) => r.cssText)
     .join('')
-  return svg.replace('>', () => '><style>/*' + resources.interLicense + '*/' + fonts + '</style>')
+  return '/*' + resources.interLicense + '*/' + fonts
+}
+function standalone(svg) {
+  return svg.replace('>', () => '><style>' + fontStyles() + '</style>')
 }
 async function png(svg) {
   const { width, height } = paper.firstChild.viewBox.baseVal
@@ -678,15 +681,24 @@ async function download(format) {
     if (format === 'svg') blob = new Blob([standalone(svgs[index])], { type: 'image/svg+xml' })
     if (format === 'png') blob = await png(standalone(svgs[index]))
     if (format === 'html') {
-      const slides = svgs.map(
-        (svg, i) =>
-          '<section><img alt="Slide ' +
-          (i + 1) +
-          '" src="data:image/svg+xml;charset=utf-8,' +
-          encodeURIComponent(standalone(svg)) +
-          '"></section>',
-      )
-      blob = new Blob([resources.deck, ...slides], { type: 'text/html' })
+      const slides = svgs.map((svg, i) => {
+        const root = drawing(svg)
+        root.querySelector('#shadow')?.setAttribute('id', 'shadow-' + i)
+        for (const node of root.querySelectorAll('[filter="url(#shadow)"]'))
+          node.setAttribute('filter', 'url(#shadow-' + i + ')')
+        return '<section><div class="slide-inner">' + root.outerHTML + '</div></section>'
+      })
+      const title = document.createElement('title')
+      title.textContent = report.slides[0].title || file || 'Sceno'
+      const theme = document.createElement('div')
+      const canvas = drawing(svgs[0]).querySelector(':scope > rect')
+      const fill = canvas?.getAttribute('fill')
+      theme.style.backgroundColor = fill === 'none' ? 'transparent' : fill || ''
+      const header = resources.deck
+        .replace('/*THEME*/', () => 'body{' + theme.style.cssText + '}')
+        .replace('/*FONTS*/', () => fontStyles())
+        .replace('<title>Sceno slides</title>', () => title.outerHTML)
+      blob = new Blob([header, ...slides, '</main></body></html>'], { type: 'text/html' })
     }
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)

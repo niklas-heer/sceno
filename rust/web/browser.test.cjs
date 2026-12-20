@@ -10,7 +10,7 @@ const { chromium, webkit } = browserRequire('playwright')
 const axe = browserRequire('axe-core')
 const root = path.resolve(__dirname, '../..')
 const target = path.resolve(root, 'rust/target')
-const engine = path.join(target, 'release/sceno-rs')
+const engine = path.join(target, 'release/sceno')
 const tmp = fs.mkdtempSync(path.join(target, 'browser-'))
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const errors = []
@@ -50,7 +50,9 @@ test('offline worker and native Rust agree on every report and SVG', async () =>
   for (const [name, ref] of Object.entries(require('../tests/contract.json'))) {
     const file = ref.source ? path.join(tmp, name + '.kdl') : path.join(root, name)
     if (ref.source) fs.writeFileSync(file, ref.source)
-    const validation = spawnSync(engine, ['validate', '-i', file, '--json'], { maxBuffer: 32 * 1024 * 1024 })
+    const validation = spawnSync(engine, ['validate', '-i', file, '--compact'], {
+      maxBuffer: 32 * 1024 * 1024,
+    })
     assert.equal(validation.status, ref.exit, name)
     const native = JSON.parse(validation.stdout)
     const data = await p.evaluate(
@@ -241,7 +243,14 @@ test('slide selection, local import and real downloads', async () => {
       assert.match(bytes.toString(), /The Inter Project Authors/)
       assert.match(bytes.toString(), /Example code/)
     }
-    if (fmt === 'html') assert.equal(bytes.toString().match(/<section>/g).length, 2)
+    if (fmt === 'html') {
+      const html = bytes.toString()
+      assert.equal(html.match(/<section>/g).length, 2)
+      assert.equal(html.match(/@font-face/g).length, 4)
+      assert.match(html, /<svg /)
+      assert.match(html, /Example code/)
+      assert.doesNotMatch(html, /<img /)
+    }
   }
 })
 

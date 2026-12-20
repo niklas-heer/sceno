@@ -10,11 +10,13 @@ const dir = 'target/web'
 mkdirSync(dir, { recursive: true })
 if (!process.argv.includes('--bundle-only')) {
   run('cargo', [
-    'build',
+    'rustc',
+    '--crate-type=cdylib',
     '--lib',
     '--profile',
     'studio',
     '--locked',
+    '--no-default-features',
     '--target',
     'wasm32-unknown-unknown',
     '--features',
