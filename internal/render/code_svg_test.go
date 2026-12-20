@@ -35,8 +35,9 @@ func TestCodeSVGPreservesIndentAndMeasuredUnicodeSpans(t *testing.T) {
 	var doc struct {
 		Group struct {
 			Text []struct {
-				X    string `xml:"x,attr"`
-				Body string `xml:",chardata"`
+				X    string  `xml:"x,attr"`
+				Y    float64 `xml:"y,attr"`
+				Body string  `xml:",chardata"`
 			} `xml:"text"`
 		} `xml:"g"`
 	}
@@ -51,6 +52,9 @@ func TestCodeSVGPreservesIndentAndMeasuredUnicodeSpans(t *testing.T) {
 	x := n.Rect.X + codePadX
 	var reconstructed strings.Builder
 	for _, span := range doc.Group.Text {
+		if span.Y != n.Rect.Y+codePadY+codeFontSize {
+			t.Fatalf("first code baseline at %g", span.Y)
+		}
 		got, err := strconv.ParseFloat(span.X, 64)
 		if err != nil {
 			t.Fatal(err)

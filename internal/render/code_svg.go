@@ -39,7 +39,7 @@ func codeBlockSVG(n model.Node) string {
 		b.WriteString(textEl(n.Label, r.X+codePadX, r.Y+14, 11, paint.FgMuted, "600"))
 	}
 	x := r.X + codePadX
-	y := r.Y + codePadY
+	y := r.Y + codePadY + codeFontSize
 	if n.Label != "" && n.Label != body {
 		y += 18
 	}
