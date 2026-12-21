@@ -133,7 +133,7 @@ function jump(line, focus = true) {
 function setReady(value) {
   ready = value
   paper.inert = !value
-  for (const b of document.querySelectorAll('[data-format]:not([data-format=kdl]),#nav button,#present'))
+  for (const b of document.querySelectorAll('[data-format]:not([data-format=kdl]),#nav button,#present,#cardStyle'))
     b.disabled = !value
   if (!value) deselect()
 }
@@ -359,6 +359,8 @@ function showSlide(n, keepID) {
   index = n
   paper.replaceChildren(svg)
   const d = report.slides[n]
+  $('cardStyle').value = d.props.style
+  $('cardStyle').querySelector('[value=sketch]').hidden = d.props.style !== 'sketch'
   $('counts').textContent =
     d.nodes.length + ' shapes · ' + d.edges.length + ' connectors · Score ' + report.slide_scores[n] + '/100'
   $('nav').hidden = svgs.length < 2
@@ -480,6 +482,55 @@ function select(node, group, quiet = false) {
   $('placement').hidden = false
 }
 // Only rewrite one unambiguous node statement. Keep quoted text and comments intact.
+// Edit only a diagram header. Quoted labels and comments can contain
+// "style=" too, so treat them as indivisible tokens.
+function withStyle(text, next) {
+  const header = /^([ \t]*diagram\b)([^\n]*)/m
+  const statement = /^([ \t]*style(?:[ \t]*=[ \t]*|[ \t]+))(?:"(?:illustrated|polished|sketch)"|(?:illustrated|polished|sketch)\b)/gm
+  if (statement.test(text)) return text.replace(statement, (_, prefix) => prefix + next)
+  if (!header.test(text)) return 'style ' + next + '\n' + text
+  return text.replace(header, (line, keyword, rest) => {
+    let found = false
+    const updated = rest.replace(
+      /"(?:[^"\\]|\\.)*"|\/\/.*|[{};].*|(\s+style\s*=\s*)(?:"(?:[^"\\]|\\.)*"|[\w-]+)/g,
+      (part, prefix) => {
+        if (!prefix) return part
+        found = true
+        return prefix + next
+      },
+    )
+    return keyword + (found ? updated : ' style=' + next + rest)
+  })
+}
+$('cardStyle').onchange = async (e) => {
+  const next = e.target.value
+  const previous = report.slides[index].props.style
+  const proposed = withStyle(source.value, next)
+  const version = revision
+  e.target.disabled = true
+  try {
+    const checked = await run({ source: proposed })
+    if (version !== revision) return
+    if (!checked.report.ok) {
+      notify('Style unchanged. ' + (checked.report.errors[0]?.message || 'Check the diagram layout.'))
+      return
+    }
+    if (checked.report.slides.some((slide) => slide.props.style !== next)) {
+      notify('Set style=' + next + ' in the source. Check for another style setting.')
+      return
+    }
+    remember()
+    source.value = proposed
+    update(true, undefined, checked)
+  } catch (error) {
+    if (version === revision) notify(error.message)
+  } finally {
+    if (version === revision) {
+      e.target.value = previous
+      e.target.disabled = !ready
+    }
+  }
+}
 async function change(node, remove, append) {
   if (!ready || !node || selection !== node || paper.inert) return
   const lines = source.value.split('\n'),
@@ -597,9 +648,9 @@ $('file').onchange = async () => {
 for (const [name, text] of Object.entries(resources.templates)) {
   const button = document.createElement('button')
   button.textContent = name
-  if (name === 'worker-outage.kdl') {
+  if (name === 'worker-outage.kdl' || name === 'illustrated.kdl') {
     const tag = document.createElement('small')
-    tag.textContent = 'Walkthrough'
+    tag.textContent = name === 'illustrated.kdl' ? 'Vector art' : 'Walkthrough'
     button.append(tag)
   }
   button.onclick = () => {

@@ -47,7 +47,26 @@ const fill = async (text) => {
 
 test('offline worker and native Rust agree on every report and SVG', async () => {
   const results = []
-  for (const [name, ref] of Object.entries(require('../tests/contract.json'))) {
+  const cases = {
+    ...require('../tests/contract.json'),
+    'rust/examples/illustrated.kdl': { exit: 0, ok: true },
+    illustratedDeck: {
+      exit: 0, ok: true,
+      source: `diagram style=illustrated theme=dark {
+        slide "Request" {
+          shape box a "API" icon=api
+        }
+        slide "Processing" {
+          shape box a "API" icon=api
+          shape box b "Queue" icon=queue below=a
+          shape box c "Worker" icon=cpu below=b
+          edge a -> b
+          edge b -> c
+        }
+      }`,
+    },
+  }
+  for (const [name, ref] of Object.entries(cases)) {
     const file = ref.source ? path.join(tmp, name + '.kdl') : path.join(root, name)
     if (ref.source) fs.writeFileSync(file, ref.source)
     const validation = spawnSync(engine, ['validate', '-i', file, '--compact'], {
@@ -451,12 +470,47 @@ test('walkthrough autoplay and dark transparent diagrams work without a mouse', 
 
 test('Studio links open bundled website examples and ignore unknown filenames', async () => {
   const url = pathToFileURL(path.join(target, 'sceno-studio.html'))
-  for (const name of ['services', 'approval', 'events', 'missing']) {
+  for (const name of ['services', 'approval', 'events', 'illustrated', 'missing']) {
     url.searchParams.set('example', name + '.kdl')
     await p.goto(url.href)
     await ready()
-    const file = name === 'missing' ? 'rust/examples/orders.kdl' : 'website/scenes/' + name + '.kdl'
+    const file = name === 'missing' ? 'rust/examples/orders.kdl'
+      : name === 'illustrated' ? 'rust/examples/illustrated.kdl' : 'website/scenes/' + name + '.kdl'
     assert.equal(await source(), fs.readFileSync(path.join(root, file), 'utf8').trimEnd())
     assert.equal(await p.innerText('#filename'), path.basename(file))
+  }
+})
+
+test('changing diagram style reflows cards, keeps quoted text, and undoes in one step', async () => {
+  const text = 'diagram title="A style=sketch guide" { // style=old\n  shape box a "API" icon=server\n}'
+  await fill(text)
+  const width = () => p.locator('[data-node="a"] rect').first().evaluate((el) => el.width.baseVal.value)
+  const original = await width()
+  await p.selectOption('#cardStyle', 'illustrated')
+  await p.waitForFunction(() => document.querySelector('#source').value.includes('style=illustrated'))
+  await ready()
+  assert.equal(await source(), text.replace('diagram ', 'diagram style=illustrated '))
+  assert.ok((await width()) > original)
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), text)
+  assert.equal(await p.inputValue('#cardStyle'), 'polished')
+  await p.click('#redo')
+  await ready()
+  assert.equal(await p.inputValue('#cardStyle'), 'illustrated')
+  await p.selectOption('#cardStyle', 'polished')
+  await p.waitForFunction(() => document.querySelector('#source').value.includes('style=polished'))
+  await ready()
+  assert.equal(await width(), original)
+})
+
+test('style changes also work with standalone statements', async () => {
+  const shape = 'shape box db "Store" icon=database'
+  for (const prefix of ['', 'style "polished" // keep this\n']) {
+    await fill(prefix + shape)
+    await p.selectOption('#cardStyle', 'illustrated')
+    await p.waitForFunction(() => document.querySelector('#source').value.startsWith('style illustrated'))
+    await ready()
+    assert.equal(await source(), 'style illustrated' + (prefix ? ' // keep this' : '') + '\n' + shape)
   }
 })
