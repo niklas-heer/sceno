@@ -1,10 +1,14 @@
-# Sceno
+# ![Sceno](docs/sceno.png)
 
-Write an architecture diagram in **[KDL](https://kdl.dev/)** and export it as SVG, PNG, PDF, HTML or a slide deck. Sceno reports the coordinates of overlaps, hidden connectors and other layout problems so you or an AI agent can fix them in the source.
+**Draw architecture diagrams from text and turn them into interactive walkthroughs.**
 
-**[Try the browser demo](https://sceno.nheer.io/#demo)**. Drag the yellow note onto Orders to see how Sceno measures the overlap and checks a repair.
+Describe services and connections in a [KDL](https://kdl.dev/) file. Sceno places the shapes, routes arrows and reports the exact bounds of overlaps. Keep the source alongside your code and export SVG, PNG, PDF, HTML or slides.
 
-The CLI and browser preview run locally from one binary. You can edit the same file in the preview and your preferred editor.
+[Open Studio](https://sceno.nheer.io/studio/) · [Read the docs](https://sceno.nheer.io/docs/) · [Play a walkthrough](https://sceno.nheer.io/walkthrough/) · [Install the CLI](#install)
+
+To see a repair, drag the yellow note onto Orders in the [repair demo](https://sceno.nheer.io/#demo). Review the proposed move and check the change to the source before applying it.
+
+For relative placement, Morrow components and walkthroughs, use [Studio](https://sceno.nheer.io/studio/) or [build the Rust CLI](#build-from-source). The v0.5.4 release predates these features.
 
 ## How it works
 
@@ -354,7 +358,7 @@ Show what happens when a worker goes offline. The [example deck](rust/examples/w
 
 Open the file offline. Click **Worker offline**, **Recovery** or **Scale out** to compare the outcomes. **Play** advances through the steps automatically. The file includes the diagrams, fonts and controls.
 
-To change the workload, open [Studio](rust/README.md#play-a-walkthrough) and choose **Morrow → Worker outage walkthrough**. You can also use any KDL deck directly. The player follows shapes by ID, animates solid connectors and leaves dashed connectors still.
+To change the workload, open [the example in Studio](https://sceno.nheer.io/studio/?example=worker-outage.kdl) and choose **Morrow → Worker outage walkthrough**. You can also use any KDL deck directly. The player follows shapes by ID, animates solid connectors and leaves dashed connectors still.
 
 ## Shapes & icons
 
