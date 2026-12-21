@@ -17,14 +17,16 @@ cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --
 
 ## Commands
 
+Run these commands from the repository root. Dagger reads the project directory by default and skips local builds, environment files and website dependencies before uploading the source.
+
 ```bash
 dagger functions                     # list pipeline functions
-dagger call test --source=.
-dagger call smoke --source=. --commit=$(git rev-parse HEAD)
-dagger call ci --source=. --commit=$(git rev-parse HEAD)
-dagger call build-all --source=. export --path=dist
-dagger call release-check --source=. --tag=v0.5.4
-dagger call release --source=. --tag=v0.5.4 export --path=dist   # Linux archives only
+dagger call test
+dagger call smoke --commit=$(git rev-parse HEAD)
+dagger call ci --commit=$(git rev-parse HEAD)
+dagger call build-all export --path=dist
+dagger call release-check --tag=v0.5.4
+dagger call release --tag=v0.5.4 export --path=dist   # Linux archives only
 
 ci/smoke.sh rust/target/release/sceno                            # smoke-test any native binary
 ci/package.sh aarch64-apple-darwin sceno_darwin_arm64.tar.gz dist # build, package, smoke on this host

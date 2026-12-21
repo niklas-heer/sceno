@@ -31,7 +31,6 @@ jobs:
           dagger-flags: "--progress plain"
           call: >-
             ci
-            --source=.
             --commit=${{ github.sha }}
             --built-at=${{ steps.metadata.outputs.date }}
 

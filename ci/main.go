@@ -1,4 +1,4 @@
-// Sceno CI/CD pipeline — run locally with: dagger call ci --source=.
+// Sceno CI/CD pipeline — run locally with: dagger call ci
 //
 // The pipeline builds and tests the native Rust sceno in rust/. It does not
 // build or run the Go implementation.
@@ -19,7 +19,7 @@ func (m *Sceno) Test(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 ) (string, error) {
 	ui, err := dag.Container().From("node:22-bookworm-slim").
@@ -42,7 +42,7 @@ func (m *Sceno) Smoke(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 	// Git commit SHA (shortened to seven characters)
 	// +optional
@@ -67,7 +67,7 @@ func (m *Sceno) LintScripts(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 ) (string, error) {
 	return lintScripts(source).Stdout(ctx)
@@ -78,7 +78,7 @@ func (m *Sceno) Build(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 	// x86_64-unknown-linux-musl or aarch64-unknown-linux-musl
 	// +optional
@@ -108,7 +108,7 @@ func (m *Sceno) BuildAll(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 	// +optional
 	commit string,
@@ -131,7 +131,7 @@ func (m *Sceno) Ci(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 	// +optional
 	commit string,
@@ -174,7 +174,7 @@ func (m *Sceno) ReleaseCheck(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 	// Release tag, e.g. v0.1.0
 	// +required
@@ -217,7 +217,7 @@ func (m *Sceno) Release(
 	ctx context.Context,
 	// +optional
 	// +defaultPath="/"
-	// +ignore=[".git","output","dist","rust/target","website/node_modules","website/dist","sceno"]
+	// +ignore=[".git",".env",".env.*",".wrangler","website/.wrangler","output","dist","rust/target","website/node_modules","website/dist","sceno"]
 	source *dagger.Directory,
 	// Release tag, e.g. v0.1.0
 	// +required

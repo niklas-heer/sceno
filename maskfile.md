@@ -113,7 +113,7 @@ echo "verify ok ($VERSION)"
 ```sh
 source scripts/lib.sh
 sceno_env
-dagger call ci --source=. --commit="$COMMIT" --built-at="$DATE"
+dagger call ci --commit="$COMMIT" --built-at="$DATE"
 ```
 
 ## ci-test
@@ -121,7 +121,7 @@ dagger call ci --source=. --commit="$COMMIT" --built-at="$DATE"
 > Run Rust and UI tests in Dagger
 
 ```sh
-dagger call test --source=.
+dagger call test
 ```
 
 ## ci-smoke
@@ -131,7 +131,7 @@ dagger call test --source=.
 ```sh
 source scripts/lib.sh
 sceno_env
-dagger call smoke --source=. --commit="$COMMIT" --built-at="$DATE"
+dagger call smoke --commit="$COMMIT" --built-at="$DATE"
 ```
 
 ## ci-release
@@ -141,7 +141,7 @@ dagger call smoke --source=. --commit="$COMMIT" --built-at="$DATE"
 ```sh
 source scripts/lib.sh
 sceno_env
-dagger call release --source=. --tag="v$VERSION" --commit="$COMMIT" --built-at="$DATE" export --path=dist
+dagger call release --tag="v$VERSION" --commit="$COMMIT" --built-at="$DATE" export --path=dist
 ls dist/*.tar.gz dist/SHA256SUMS dist/install.sh
 ```
 

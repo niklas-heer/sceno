@@ -414,7 +414,7 @@ mask ci                  # full pipeline: test, smoke, scripts, cross-build
 mask ci-test             # tests only
 mask ci-smoke            # build + integration smoke checks
 dagger functions         # list all pipeline commands
-dagger call ci --source=.
+dagger call ci
 ```
 
 GitHub Actions runs the Dagger pipeline and tests each release archive on its own OS and CPU. See the [CI guide](ci/README.md) for the pinned Dagger version and rootless Podman setup.

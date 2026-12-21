@@ -30,7 +30,6 @@ jobs:
           dagger-flags: "--progress plain"
           call: >-
             release-check
-            --source=.
             --tag=${{ github.ref_name }}
             --commit=${{ github.sha }}
             --built-at=${{ steps.metadata.outputs.date }}
