@@ -7,103 +7,91 @@ import (
 	"dagger/sceno/internal/dagger"
 )
 
-const (
-	goImage   = "golang:1.27.1-bookworm"
-	goVersion = "1.27.1"
-)
+// rustImage pins the toolchain for tests, smoke runs and Linux builds. The
+// release workflow installs the same version on its native runners.
+const rustImage = "rust:1.100.1-bookworm"
 
-var buildPlatforms = []struct {
-	GOOS, GOARCH, Name string
+// Dagger builds both static Linux binaries. GitHub Actions uses ci/package.sh
+// to build and smoke-test each Linux and macOS archive on its own platform.
+var linuxTargets = []struct {
+	Target, Name, Archive string
 }{
-	{"darwin", "arm64", "sceno-darwin-arm64"},
-	{"darwin", "amd64", "sceno-darwin-amd64"},
-	{"linux", "amd64", "sceno-linux-amd64"},
-	{"linux", "arm64", "sceno-linux-arm64"},
+	{"x86_64-unknown-linux-musl", "sceno-linux-amd64", "sceno_linux_amd64.tar.gz"},
+	{"aarch64-unknown-linux-musl", "sceno-linux-arm64", "sceno_linux_arm64.tar.gz"},
 }
 
-var releaseArchives = []struct {
-	GOOS, GOARCH, Archive string
-}{
-	{"darwin", "arm64", "sceno_darwin_arm64.tar.gz"},
-	{"darwin", "amd64", "sceno_darwin_amd64.tar.gz"},
-	{"linux", "amd64", "sceno_linux_amd64.tar.gz"},
-	{"linux", "arm64", "sceno_linux_arm64.tar.gz"},
-}
+// buildCommand is the one native build command; --target is appended for
+// cross builds.
+const buildCommand = "cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --bin sceno"
 
 func repoSource(source *dagger.Directory) *dagger.Directory {
 	return source.
 		WithoutDirectory(".git").
 		WithoutDirectory("dist").
-		WithoutDirectory("output")
+		WithoutDirectory("output").
+		WithoutDirectory("rust/target").
+		WithoutDirectory("website/node_modules")
 }
 
-func goTest(source *dagger.Directory) *dagger.Container {
+// rustBase is a Rust container with the repository at /src and shared Cargo
+// caches. The target directory is a cache volume, so callers copy binaries
+// out of it before returning them.
+func rustBase(source *dagger.Directory) *dagger.Container {
 	return dag.Container().
-		From(goImage).
-		WithExec([]string{"apt-get", "update"}).
-		WithExec([]string{"apt-get", "install", "-y", "--no-install-recommends", "gcc", "libc6-dev", "nodejs"}).
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("sceno-go-mod")).
-		WithMountedCache("/go/cache", dag.CacheVolume("sceno-go-build")).
-		WithEnvVariable("GOMODCACHE", "/go/pkg/mod").
-		WithEnvVariable("GOCACHE", "/go/cache").
-		WithEnvVariable("CGO_ENABLED", "1").
+		From(rustImage).
+		WithExec([]string{"rustup", "component", "add", "rustfmt", "clippy"}).
+		WithMountedCache("/usr/local/cargo/registry", dag.CacheVolume("sceno-cargo-registry")).
+		WithMountedCache("/usr/local/cargo/git", dag.CacheVolume("sceno-cargo-git")).
+		WithMountedCache("/cargo-target", dag.CacheVolume("sceno-cargo-target")).
+		WithEnvVariable("CARGO_TARGET_DIR", "/cargo-target").
+		WithEnvVariable("CARGO_TERM_COLOR", "never").
+		// aarch64 musl links with the bundled LLD, so no cross C toolchain is needed.
+		WithEnvVariable("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER", "rust-lld").
 		WithDirectory("/src", repoSource(source)).
 		WithWorkdir("/src").
-		WithExec([]string{"node", "--test", "internal/preview/web/state.test.cjs"}).
-		WithExec([]string{"go", "mod", "download"})
+		WithExec([]string{"cargo", "fetch", "--locked", "--manifest-path", "rust/Cargo.toml"})
 }
 
-func goBase(source *dagger.Directory) *dagger.Container {
-	return dag.Container().
-		From(goImage).
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("sceno-go-mod")).
-		WithMountedCache("/go/cache", dag.CacheVolume("sceno-go-build")).
-		WithEnvVariable("GOMODCACHE", "/go/pkg/mod").
-		WithEnvVariable("GOCACHE", "/go/cache").
-		WithEnvVariable("CGO_ENABLED", "0").
-		WithDirectory("/src", repoSource(source)).
-		WithWorkdir("/src").
-		WithExec([]string{"go", "mod", "download"})
+// withBuildInfo sets the variables the binary embeds through option_env!.
+func withBuildInfo(ctr *dagger.Container, commit, builtAt string) *dagger.Container {
+	return ctr.
+		WithEnvVariable("SCENO_COMMIT", shortCommit(commit)).
+		WithEnvVariable("SCENO_BUILD_DATE", buildDate(builtAt))
 }
 
-func ldflags(version, commit, builtAt string) string {
+func shortCommit(commit string) string {
 	commit = strings.TrimSpace(commit)
 	if commit == "" {
-		commit = "unknown"
+		return "unknown"
 	}
 	if len(commit) > 7 {
 		commit = commit[:7]
 	}
+	return commit
+}
+
+func buildDate(builtAt string) string {
 	builtAt = strings.TrimSpace(builtAt)
 	if builtAt == "" {
-		builtAt = "unknown"
+		return "unknown"
 	}
-	version = strings.TrimSpace(version)
-	if version == "" {
-		version = "dev"
-	}
-	// version may be a bash expression like ${VERSION}
-	return fmt.Sprintf("-s -w -X github.com/niklas-heer/sceno/internal/version.Version=%s -X github.com/niklas-heer/sceno/internal/version.Commit=%s -X github.com/niklas-heer/sceno/internal/version.Date=%s",
-		version, commit, builtAt)
+	return builtAt
+}
+
+// buildTarget compiles sceno for one Linux musl target and copies it to path.
+func buildTarget(ctr *dagger.Container, target, path string) *dagger.Container {
+	return ctr.
+		WithExec([]string{"rustup", "target", "add", target}).
+		WithExec([]string{"bash", "-ec", fmt.Sprintf(`
+%s --target %s
+mkdir -p "$(dirname %s)"
+cp /cargo-target/%s/release/sceno %s
+test -s %s
+`, buildCommand, target, path, target, path, path)})
 }
 
 func readVersionScript() string {
 	return `VERSION=$(tr -d '[:space:]' < internal/version/VERSION)`
-}
-
-func smokeScript() string {
-	return `
-set -euo pipefail
-./sceno version
-./sceno version --json | grep -q '"version"'
-./sceno docs --json | grep -q '"start_here"'
-./sceno docs guide --json | grep -q '"tool": "sceno"'
-./sceno docs errors --json | grep -q 'missing_node'
-./sceno goals | head -n 5 >/dev/null
-./sceno docs goals --json | grep -q '"mission"'
-SCENO_BIN=./sceno SCENO_VERIFY_OUT=/tmp/sceno-corpus ./scripts/verify-corpus.sh
-echo "smoke ok"
-`
 }
 
 func lintScripts(source *dagger.Directory) *dagger.Container {
@@ -112,7 +100,5 @@ func lintScripts(source *dagger.Directory) *dagger.Container {
 		WithExec([]string{"apk", "add", "--no-cache", "bash"}).
 		WithDirectory("/src", repoSource(source)).
 		WithWorkdir("/src").
-		WithExec([]string{"bash", "-n", "scripts/install.sh"}).
-		WithExec([]string{"bash", "-n", "scripts/bump-version.sh"}).
-		WithExec([]string{"bash", "-n", "scripts/verify-corpus.sh"})
+		WithExec([]string{"bash", "-ec", `for f in scripts/*.sh ci/*.sh; do bash -n "$f"; echo "ok $f"; done`})
 }

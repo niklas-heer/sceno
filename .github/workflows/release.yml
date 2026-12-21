@@ -6,29 +6,92 @@ on:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  # Keep in step with rustImage in ci/pipeline.go.
+  RUST_TOOLCHAIN: "1.100.1"
 
 jobs:
-  release:
-    name: Release (Dagger)
+  check:
+    name: Release check (Dagger)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read the commit date
+        id: metadata
+        run: echo "date=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Build and export release artifacts
+      - name: Verify tag, test and smoke-test
         uses: dagger/dagger-for-github@v8.4.1
         with:
           version: "1.0.0-beta.32"
           module: .
           dagger-flags: "--progress plain"
           call: >-
-            release
+            release-check
             --source=.
             --tag=${{ github.ref_name }}
             --commit=${{ github.sha }}
-            --built-at=${{ github.event.head_commit.timestamp || github.run_started_at }}
-            export
-            --path=dist
+            --built-at=${{ steps.metadata.outputs.date }}
+
+  # Each archive is built and smoke-tested on a runner of its own OS and CPU.
+  build:
+    name: Build ${{ matrix.archive }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { runner: macos-15, target: aarch64-apple-darwin, archive: sceno_darwin_arm64.tar.gz }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin, archive: sceno_darwin_amd64.tar.gz }
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl, archive: sceno_linux_amd64.tar.gz }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, archive: sceno_linux_arm64.tar.gz }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "${{ matrix.target }}"
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Build, package and smoke-test
+        env:
+          SCENO_COMMIT: ${{ github.sha }}
+        run: ci/package.sh "${{ matrix.target }}" "${{ matrix.archive }}" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums and installer
+        run: |
+          cd dist
+          test "$(ls *.tar.gz | wc -l)" -eq 4
+          sha256sum *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          cp ../scripts/install.sh install.sh
 
       - name: Generate release notes from CHANGELOG
         run: |

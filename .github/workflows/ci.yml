@@ -9,12 +9,19 @@ on:
 permissions:
   contents: read
 
+env:
+  # Keep in step with rustImage in ci/pipeline.go.
+  RUST_TOOLCHAIN: "1.100.1"
+
 jobs:
   ci:
     name: CI (Dagger)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read the commit date
+        id: metadata
+        run: echo "date=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Run CI pipeline
         uses: dagger/dagger-for-github@v8.4.0
@@ -26,4 +33,35 @@ jobs:
             ci
             --source=.
             --commit=${{ github.sha }}
-            --built-at=${{ github.event.head_commit.timestamp || github.run_started_at }}
+            --built-at=${{ steps.metadata.outputs.date }}
+
+  # Build and smoke-test every release archive on its own OS and CPU, the same
+  # way the release workflow does, so a macOS or arm64 break fails here first.
+  package:
+    name: Package (${{ matrix.archive }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: aarch64-apple-darwin, archive: sceno_darwin_arm64.tar.gz }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin, archive: sceno_darwin_amd64.tar.gz }
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl, archive: sceno_linux_amd64.tar.gz }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, archive: sceno_linux_arm64.tar.gz }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "${{ matrix.target }}"
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Build, package and smoke-test
+        env:
+          SCENO_COMMIT: ${{ github.sha }}
+        run: ci/package.sh "${{ matrix.target }}" "${{ matrix.archive }}" dist
