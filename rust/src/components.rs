@@ -14,8 +14,17 @@
 //!
 //! Scripts may import the bundled pure `std.*` core modules (`std.text`, `std.math`, ...).
 //! They cannot declare `extern fn`, so they have no host calls and no file or network access.
+//!
+//! Interactive callers expand the same script on every input change, so each thread keeps
+//! the last program that compiled and passed the contract checks, keyed by the exact script
+//! text. Only that verified, immutable program is reused: every call still checks the size
+//! limits, runs on a fresh VM with its own fuel and memory budget, and checks the output size.
+//! A script that fails to compile or breaks the contract empties the slot.
 
-use morrow::{CompileLimits, CompileOptions, HostValue, Limits, SourceSet, TypeRef};
+use std::cell::RefCell;
+use std::sync::Arc;
+
+use morrow::{CompileLimits, CompileOptions, HostValue, Limits, Program, SourceSet, TypeRef};
 
 /// Name of the function every component exports.
 pub const EXPORT: &str = "expand";
@@ -52,6 +61,50 @@ pub fn expand(script: &str, input: &str) -> Result<String, String> {
         ));
     }
 
+    let program = cached_program(script)?;
+
+    let args = [HostValue::String(input.to_owned())];
+    let kdl: String =
+        morrow::eval_pure(&program, EXPORT, &args, LIMITS).map_err(|err| match err {
+            morrow::ConfigError::Domain(message) => message,
+            other => format!("component failed: {other}"),
+        })?;
+    if kdl.len() > MAX_OUTPUT_BYTES {
+        return Err(format!(
+            "component produced {} bytes of KDL; the limit is {MAX_OUTPUT_BYTES}",
+            kdl.len()
+        ));
+    }
+    Ok(kdl)
+}
+
+thread_local! {
+    /// One slot per thread: the exact script text and its verified program.
+    static LAST_PROGRAM: RefCell<Option<(String, Arc<Program>)>> = const { RefCell::new(None) };
+}
+
+/// Return the verified program for `script`, reusing this thread's slot when the script text
+/// is identical. A failed compile or contract check clears the slot.
+fn cached_program(script: &str) -> Result<Arc<Program>, String> {
+    let hit = LAST_PROGRAM.with_borrow(|slot| match slot {
+        Some((cached, program)) if cached == script => Some(Arc::clone(program)),
+        _ => None,
+    });
+    if let Some(program) = hit {
+        return Ok(program);
+    }
+    let result = compile(script);
+    LAST_PROGRAM.with_borrow_mut(|slot| {
+        *slot = result
+            .as_ref()
+            .ok()
+            .map(|program| (script.to_owned(), Arc::clone(program)));
+    });
+    result
+}
+
+/// Compile `script` and check the component contract: pure, exporting `expand(String)`.
+fn compile(script: &str) -> Result<Arc<Program>, String> {
     let mut sources = SourceSet::new();
     sources
         .add(MODULE, script)
@@ -88,20 +141,7 @@ pub fn expand(script: &str, input: &str) -> Result<String, String> {
             describe_sig(&program.types, &func.sig.params, &func.sig.ret)
         ));
     }
-
-    let args = [HostValue::String(input.to_owned())];
-    let kdl: String =
-        morrow::eval_pure(&program, EXPORT, &args, LIMITS).map_err(|err| match err {
-            morrow::ConfigError::Domain(message) => message,
-            other => format!("component failed: {other}"),
-        })?;
-    if kdl.len() > MAX_OUTPUT_BYTES {
-        return Err(format!(
-            "component produced {} bytes of KDL; the limit is {MAX_OUTPUT_BYTES}",
-            kdl.len()
-        ));
-    }
-    Ok(kdl)
+    Ok(program)
 }
 
 fn describe_sig(types: &morrow::TypeTable, params: &[TypeRef], ret: &TypeRef) -> String {
@@ -229,5 +269,162 @@ mod tests {
                       }\n";
         let err = expand(script, "").unwrap_err();
         assert!(err.starts_with("component failed"), "{err}");
+    }
+
+    fn cached() -> Option<(String, Arc<Program>)> {
+        LAST_PROGRAM.with_borrow(Clone::clone)
+    }
+
+    fn clear_cache() {
+        LAST_PROGRAM.with_borrow_mut(|slot| *slot = None);
+    }
+
+    const ECHO: &str = "pub fn expand(input: String) -> String { input }\n";
+
+    #[test]
+    fn reuses_program_for_identical_script() {
+        clear_cache();
+        let first = expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap();
+        let (script, program) = cached().expect("cached after success");
+        assert_eq!(script, DEPLOY_SCRIPT);
+        let second = expand(DEPLOY_SCRIPT, "stage Only\n").unwrap();
+        assert!(Arc::ptr_eq(&program, &cached().unwrap().1));
+        assert!(second.contains("shape box only \"Only\""), "{second}");
+        assert_eq!(expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap(), first);
+        assert!(Arc::ptr_eq(&program, &cached().unwrap().1));
+    }
+
+    #[test]
+    fn keeps_one_slot_keyed_by_exact_script() {
+        clear_cache();
+        expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap();
+        // A one-byte difference is a different script and replaces the slot.
+        let edited = format!("{ECHO} ");
+        assert_eq!(expand(ECHO, "a").unwrap(), "a");
+        let echo = cached().unwrap();
+        assert_eq!(echo.0, ECHO);
+        assert_eq!(expand(&edited, "b").unwrap(), "b");
+        let (script, program) = cached().unwrap();
+        assert_eq!(script, edited);
+        assert!(!Arc::ptr_eq(&program, &echo.1));
+    }
+
+    #[test]
+    fn failed_compile_or_contract_clears_the_slot() {
+        clear_cache();
+        expand(ECHO, "a").unwrap();
+        let broken = "pub fn expand(input: String) -> String { nope }\n";
+        assert!(
+            expand(broken, "a")
+                .unwrap_err()
+                .starts_with("component does not compile")
+        );
+        assert!(cached().is_none());
+
+        expand(ECHO, "a").unwrap();
+        let wrong = "pub fn expand(n: Int) -> String { \"\" }\n";
+        assert!(
+            expand(wrong, "a")
+                .unwrap_err()
+                .contains("expected (String)")
+        );
+        assert!(cached().is_none());
+
+        expand(ECHO, "a").unwrap();
+        let impure = "extern fn read_file(path: String) -> String\n\
+                      pub fn expand(input: String) -> String { read_file(input) }\n";
+        assert!(expand(impure, "a").unwrap_err().contains("extern"));
+        assert!(cached().is_none());
+        // The failing script is compiled and rejected again, never served from the slot.
+        assert!(expand(broken, "a").is_err());
+        assert!(cached().is_none());
+    }
+
+    #[test]
+    fn runtime_errors_keep_the_verified_program() {
+        clear_cache();
+        let err = expand(DEPLOY_SCRIPT, "frobnicate x\n").unwrap_err();
+        assert_eq!(err, "line 1: unknown directive `frobnicate`");
+        let program = cached().expect("program compiled and passed checks").1;
+        expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap();
+        assert!(Arc::ptr_eq(&program, &cached().unwrap().1));
+    }
+
+    #[test]
+    fn enforces_limits_on_cached_program() {
+        clear_cache();
+        expand(ECHO, "warm").unwrap();
+        let big = "x".repeat(MAX_INPUT_BYTES + 1);
+        assert!(expand(ECHO, &big).unwrap_err().contains("input"));
+        let wide = "x".repeat(MAX_INPUT_BYTES);
+        let script = "pub fn expand(input: String) -> String {\n\
+                          let mut s = input\n\
+                          for _ in 0..4 { s = s + s }\n\
+                          s\n\
+                      }\n";
+        assert_eq!(expand(script, "ab").unwrap().len(), 32);
+        assert!(expand(script, &wide).unwrap_err().contains("KDL"));
+        assert!(cached().is_some());
+    }
+
+    #[test]
+    fn each_call_gets_fresh_fuel() {
+        clear_cache();
+        let script = "pub fn expand(input: String) -> String {\n\
+                          let mut n = 0\n\
+                          while n < 400000 { n += 1 }\n\
+                          input\n\
+                      }\n";
+        expand(script, "").unwrap();
+        let program = cached().unwrap().1;
+        let args = [HostValue::String(String::new())];
+        let used = morrow::eval_pure_value(&program, EXPORT, &args, LIMITS)
+            .unwrap()
+            .stats
+            .fuel_used;
+        assert!(used > LIMITS.fuel / 2 && used < LIMITS.fuel, "{used}");
+        // Two calls together exceed one budget, so each must start with a full tank.
+        for _ in 0..3 {
+            assert_eq!(expand(script, "ok").unwrap(), "ok");
+        }
+    }
+
+    #[test]
+    fn runaway_scripts_stay_cached_and_trap_every_call() {
+        clear_cache();
+        let script = "pub fn expand(input: String) -> String {\n\
+                          let mut n = 0\n\
+                          while true { n += 1 }\n\
+                          input\n\
+                      }\n";
+        for _ in 0..2 {
+            assert!(
+                expand(script, "")
+                    .unwrap_err()
+                    .starts_with("component failed")
+            );
+        }
+    }
+
+    /// Times repeated expansion of the deploy-flow component with and without the cache.
+    /// Run with `cargo test --release components::tests::measure_repeated_expansion -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "timing measurement"]
+    fn measure_repeated_expansion() {
+        use std::time::Instant;
+        const RUNS: u32 = 200;
+        let start = Instant::now();
+        for _ in 0..RUNS {
+            clear_cache();
+            expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap();
+        }
+        let cold = start.elapsed() / RUNS;
+        expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap();
+        let start = Instant::now();
+        for _ in 0..RUNS {
+            expand(DEPLOY_SCRIPT, DEPLOY_INPUT).unwrap();
+        }
+        let warm = start.elapsed() / RUNS;
+        println!("deploy-flow expand: compile every call {cold:?}, cached program {warm:?}");
     }
 }
