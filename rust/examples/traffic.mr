@@ -1,0 +1,261 @@
+// traffic: simulate one second of a request queue in front of an autoscaling worker pool.
+//
+// The host calls `expand(input)` and parses the returned KDL like any hand-written file.
+// The script is pure and deterministic: no externs, no files, no network, no clock.
+//
+// Input: one `key value` per line, whole numbers only. Blank lines and `#` comments are
+// ignored, and every key is optional (defaults shown).
+//
+//   traffic   2400   (requests arriving per second, 1-10000)
+//   capacity  1000   (requests one worker serves per second, 250-2500)
+//   workers   2      (active workers before this step, 1-6)
+//   queued    0      (requests waiting before this step, 0-1000000000)
+//   seconds   1      (1 runs one tick, 0 returns the current snapshot unchanged)
+//   auto      1      (1 lets the pool scale by one worker per tick, 0 keeps it fixed)
+//
+// Output: the first line is `// ` followed by one JSON object describing the state after
+// the step, so a host can read it without parsing KDL:
+//
+//   // {"traffic":2400,"capacity":1000,"workers":3,"queued":0,"processed":2400,"utilization":80}
+//
+// `processed` is requests served per second, `utilization` is the whole percent of active
+// capacity in use (0-100), and `workers` and `queued` are the values after the step. Every
+// tick conserves requests: queued before + traffic = processed + queued after.
+//
+// Autoscaling runs before the pool serves the tick. The pool needs enough workers to serve
+// this second's traffic plus the whole backlog. It adds at most one worker per tick toward
+// that need, up to six. It removes one only when the queue is empty and the remaining
+// workers would stay at or below 80% busy. Adding happens only above 100%, so the gap
+// between the two thresholds stops the pool from flapping.
+//
+// The diagram keeps three equal cards in one row with fixed coordinates, so a host that
+// redraws every tick sees colours and text change while the geometry stays put.
+
+const MAX_TRAFFIC: Int = 10000
+const MIN_CAPACITY: Int = 250
+const MAX_CAPACITY: Int = 2500
+const MAX_WORKERS: Int = 6
+const MAX_QUEUED: Int = 1000000000
+// Scale down only if the smaller pool stays at or below this percent busy.
+const SCALE_DOWN_PERCENT: Int = 80
+// The pool counts as busy (amber) from this percent.
+const BUSY_PERCENT: Int = 85
+
+const W: Int = 224
+const H: Int = 184
+const COL_INGRESS: Int = 0
+const COL_QUEUE: Int = 352
+const COL_POOL: Int = 704
+const ROW: Int = 0
+
+const INK: String = "#1f2933"
+const SKY: String = "#e6f0fb"
+const SKY_LINE: String = "#7ea7d8"
+const NEUTRAL: String = "#f6f7f8"
+const NEUTRAL_LINE: String = "#c9ced4"
+const TEAL: String = "#dff3ee"
+const TEAL_LINE: String = "#6fbfae"
+const AMBER: String = "#fdefd3"
+const AMBER_LINE: String = "#e2a33c"
+const CORAL: String = "#fde3dd"
+const CORAL_LINE: String = "#e48d7a"
+
+pub record Model {
+    traffic: Int,
+    capacity: Int,
+    workers: Int,
+    queued: Int,
+    seconds: Int,
+    auto: Int,
+}
+
+pub record Step {
+    workers: Int,
+    queued: Int,
+    processed: Int,
+    utilization: Int,
+}
+
+pub record Card {
+    id: String,
+    label: String,
+    detail: String,
+    icon: String,
+    fill: String,
+    stroke: String,
+    x: Int,
+}
+
+fn escape(s: String) -> String {
+    s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", " ")
+}
+
+fn quoted(s: String) -> String {
+    "\"" + escape(s) + "\""
+}
+
+// 12345 -> "12,345"
+fn grouped(n: Int) -> String {
+    let digits = n.to_string()
+    let len = digits.char_len()
+    let mut out = ""
+    let mut i = 0
+    for c in digits.chars() {
+        if i > 0 && (len - i) % 3 == 0 {
+            out = out + ","
+        }
+        out = out + c
+        i += 1
+    }
+    out
+}
+
+fn ceil_div(a: Int, b: Int) -> Int {
+    (a + b - 1) / b
+}
+
+fn smaller(a: Int, b: Int) -> Int {
+    if a < b { a } else { b }
+}
+
+fn split_head(line: String) -> List<String> {
+    let chars = line.trim().chars()
+    let mut at = 0
+    while at < chars.len() && chars[at] != " " && chars[at] != "\t" {
+        at += 1
+    }
+    [chars.slice(0, at).join(""), chars.slice(at, chars.len()).join("").trim()]
+}
+
+fn number(line_no: Int, key: String, rest: String, lo: Int, hi: Int) -> Result<Int, String> {
+    let Some(n) = rest.parse_int() else {
+        return Err(f"line {line_no}: {key} needs a whole number")
+    }
+    if n < lo || n > hi {
+        return Err(f"line {line_no}: {key} must be between {lo} and {hi}")
+    }
+    Ok(n)
+}
+
+fn parse(input: String) -> Result<Model, String> {
+    let mut traffic = 2400
+    let mut capacity = 1000
+    let mut workers = 2
+    let mut queued = 0
+    let mut seconds = 1
+    let mut auto = 1
+    let mut seen: List<String> = []
+    let mut line_no = 0
+    for raw in input.lines() {
+        line_no += 1
+        let line = raw.trim()
+        if line == "" || line.starts_with("#") {
+            continue
+        }
+        let head = split_head(line)
+        let key = head[0].to_ascii_lower()
+        let rest = head[1]
+        if seen.contains(key) {
+            return Err(f"line {line_no}: `{key}` is set twice")
+        }
+        if key == "traffic" {
+            traffic = number(line_no, key, rest, 1, MAX_TRAFFIC)?
+        } else if key == "capacity" {
+            capacity = number(line_no, key, rest, MIN_CAPACITY, MAX_CAPACITY)?
+        } else if key == "workers" {
+            workers = number(line_no, key, rest, 1, MAX_WORKERS)?
+        } else if key == "queued" {
+            queued = number(line_no, key, rest, 0, MAX_QUEUED)?
+        } else if key == "seconds" {
+            seconds = number(line_no, key, rest, 0, 1)?
+        } else if key == "auto" {
+            auto = number(line_no, key, rest, 0, 1)?
+        } else {
+            return Err(f"line {line_no}: unknown key `{key}`; use traffic, capacity, workers, queued, seconds or auto")
+        }
+        seen.push(key)
+    }
+    Ok(Model(traffic: traffic, capacity: capacity, workers: workers, queued: queued,
+        seconds: seconds, auto: auto))
+}
+
+// Workers for this tick: one step toward the need, with a dead band between up and down.
+fn scaled(m: Model) -> Int {
+    let w = m.workers
+    if m.auto == 0 || m.seconds == 0 {
+        return w
+    }
+    let needed = ceil_div(m.traffic + m.queued, m.capacity)
+    if needed > w && w < MAX_WORKERS {
+        return w + 1
+    }
+    let fewer = w - 1
+    if fewer >= 1 && m.queued == 0 && m.traffic * 100 <= fewer * m.capacity * SCALE_DOWN_PERCENT {
+        return fewer
+    }
+    w
+}
+
+fn step(m: Model) -> Result<Step, String> {
+    let workers = scaled(m)
+    let active = workers * m.capacity
+    let processed = smaller(m.traffic + m.queued, active)
+    // A snapshot reports the current rates and leaves the queue as it is.
+    let queued = if m.seconds == 0 { m.queued } else { m.queued + m.traffic - processed }
+    if queued > MAX_QUEUED {
+        return Err(f"queue limit exceeded: {grouped(queued)} requests would wait, above {grouped(MAX_QUEUED)}")
+    }
+    Ok(Step(workers: workers, queued: queued, processed: processed,
+        utilization: processed * 100 / active))
+}
+
+fn card_line(c: Card) -> String {
+    let mut line = "  shape box " + c.id + " " + quoted(c.label)
+    line = line + " subtitle=" + quoted(c.detail) + " icon=" + c.icon
+    line = line + " fill=\"" + c.fill + "\" stroke=\"" + c.stroke + "\""
+    line + f" x={c.x} y={ROW} w={W} h={H}"
+}
+
+pub fn expand(input: String) -> Result<String, String> {
+    let m = parse(input)?
+    let s = step(m)?
+
+    let mut out: List<String> = []
+    let fields = [
+        "\"traffic\":" + m.traffic.to_string(),
+        "\"capacity\":" + m.capacity.to_string(),
+        "\"workers\":" + s.workers.to_string(),
+        "\"queued\":" + s.queued.to_string(),
+        "\"processed\":" + s.processed.to_string(),
+        "\"utilization\":" + s.utilization.to_string(),
+    ]
+    out.push("// {" + fields.join(",") + "}")
+    out.push("diagram theme=light layout=free style=illustrated padding=32"
+        + " background=\"#ffffff\" foreground=\"" + INK + "\" card=\"#ffffff\" border=\"#d5d9de\" muted=\"#f1f3f5\" {")
+
+    out.push(card_line(Card(id: "ingress", label: "Ingress", detail: f"{grouped(m.traffic)} req/s",
+        icon: "globe", fill: SKY, stroke: SKY_LINE, x: COL_INGRESS)))
+
+    // The queue warms as it fills and turns coral while it is still growing.
+    let growing = s.queued > m.queued
+    let queue_fill = if growing { CORAL } else if s.queued > 0 { AMBER } else { NEUTRAL }
+    let queue_line = if growing { CORAL_LINE } else if s.queued > 0 { AMBER_LINE } else { NEUTRAL_LINE }
+    let waiting = if s.queued == 0 { "Empty" } else { f"{grouped(s.queued)} waiting" }
+    out.push(card_line(Card(id: "queue", label: "Queue", detail: waiting,
+        icon: "queue", fill: queue_fill, stroke: queue_line, x: COL_QUEUE)))
+
+    // The pool is overloaded when work is left over after it runs flat out.
+    let overloaded = s.queued > 0 && s.utilization == 100
+    let busy = s.utilization >= BUSY_PERCENT
+    let pool_fill = if overloaded { CORAL } else if busy { AMBER } else { TEAL }
+    let pool_line = if overloaded { CORAL_LINE } else if busy { AMBER_LINE } else { TEAL_LINE }
+    let label = if s.workers == 1 { "1 worker" } else { f"{s.workers} workers" }
+    out.push(card_line(Card(id: "pool", label: label,
+        detail: f"{s.workers} × {grouped(m.capacity)} req/s · {s.utilization}% busy",
+        icon: "server", fill: pool_fill, stroke: pool_line, x: COL_POOL)))
+
+    out.push("  edge ingress -> queue fromSide=right toSide=left")
+    out.push("  edge queue -> pool fromSide=right toSide=left")
+    out.push("}")
+    Ok(out.join("\n") + "\n")
+}

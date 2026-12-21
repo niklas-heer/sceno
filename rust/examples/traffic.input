@@ -1,0 +1,6 @@
+traffic 2400
+capacity 1000
+workers 2
+queued 0
+seconds 1
+auto 1
