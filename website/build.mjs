@@ -62,11 +62,12 @@ try {
       .replace("<svg ", `<svg role="img" aria-label="${alt}" `);
   }
   const scenes = [
+    ["illustrated", "Illustrated", "Orders go from checkout through payment and storage to shipping and a dispatch email."],
     ["services", "Order processing", "The API sends jobs to the queue. A worker saves orders to the database."],
     ["approval", "Build pipeline", "A passing build goes to release. A failed build needs a fix."],
     ["events", "Event routing", "The event bus sends updates to the audit log, email and metrics services."],
   ].map(([id, label, alt]) => {
-    const source = read(at(`scenes/${id}.kdl`));
+    const source = read(at(id === "illustrated" ? "../rust/examples/illustrated.kdl" : `scenes/${id}.kdl`));
     return { id, label, source, image: diagram(source, id, alt) };
   });
   const tabs = scenes

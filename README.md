@@ -8,7 +8,23 @@ Describe services and connections in a [KDL](https://kdl.dev/) file. Sceno place
 
 To see a repair, drag the yellow note onto Orders in the [repair demo](https://sceno.nheer.io/#demo). Review the proposed move and check the change to the source before applying it.
 
-For relative placement, Morrow components and walkthroughs, use [Studio](https://sceno.nheer.io/studio/) or [build the Rust CLI](#build-from-source). The v0.5.4 release predates these features.
+For illustrated diagrams, relative placement, Morrow components and walkthroughs, use [Studio](https://sceno.nheer.io/studio/) or [build the Rust CLI](#build-from-source). The v0.5.4 release predates these features.
+
+## Draw an illustrated diagram
+
+[Open this example in Studio](https://sceno.nheer.io/studio/?example=illustrated.kdl) and switch between **Illustrated** and **Polished** below the canvas. Sceno updates the KDL and lays out the diagram again.
+
+![Order fulfillment from the storefront through payment and storage to shipping and a dispatch email](docs/illustrated.png)
+
+Add `style=illustrated` to the diagram header and give each box or actor an `icon`. Use `iconPos=top-left` to keep an individual icon small. You can also try the style on an existing file without editing it.
+
+```bash
+sceno render -i rust/examples/illustrated.kdl -o docs/illustrated.png
+sceno validate -i architecture.kdl --style illustrated
+sceno render -i architecture.kdl --style illustrated -o architecture.svg
+```
+
+[View the source for this diagram](rust/examples/illustrated.kdl) · [Browse icons and shapes](https://sceno.nheer.io/docs/shapes/)
 
 ## How it works
 
@@ -52,7 +68,7 @@ Once you resolve the structural issues, **Export** downloads the selected slide 
 
 PNG exports use 2× resolution and support up to 32 million pixels total and 32,768 pixels per side. If the canvas exceeds either limit, the preview disables PNG. You can still download SVG or PDF.
 
-The preview uses polished rendering. In KDL, `style=sketch` changes connector routing. For hand-drawn outlines in any CLI export, add `--style sketch` to `sceno render`. Sketch uses a light canvas and simplifies most shapes to boxes. Use polished rendering for distinct silhouettes and dark themes.
+The preview supports polished and illustrated diagrams. In KDL, `style=sketch` changes connector routing. For hand-drawn outlines in any CLI export, add `--style sketch` to `sceno render`. Sketch simplifies most shapes to boxes.
 
 ## For AI agents
 

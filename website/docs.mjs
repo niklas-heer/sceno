@@ -6,7 +6,15 @@ const edit = (name, label = "Edit in Studio") =>
 const figure = (svg) => `<div class="drawing">${svg}</div>`;
 const section = (id, title, body) => ({ id, title, body });
 const pathOf = (slug) => (slug ? `/docs/${slug}/` : "/docs/");
-const plain = (text) => escape(text.replaceAll(" — ", ". ").replaceAll("; ", ". "));
+// Handbook values use dashes and semicolons. Split them into sentences and
+// capitalize the next word, unless it is an identifier such as --force or
+// slide=4x3, which must keep its exact spelling.
+const identifier = /^(?:-|\S*[=_./:\d])|^\S*[a-z][A-Z]/;
+export const sentences = (text) =>
+  text.replace(/ — |; /g, ". ").replace(/\. (\S+)/g, (whole, word) =>
+    identifier.test(word) ? whole : ". " + word[0].toUpperCase() + word.slice(1),
+  );
+const plain = (text) => escape(sentences(text));
 function definitions(entries) {
   return `<dl>${Object.entries(entries)
     .map(([name, value]) => `<div><dt><code>${escape(name)}</code></dt><dd>${plain(value)}</dd></div>`)
@@ -36,13 +44,24 @@ function catalog(guide, diagram, icons) {
           return `viewBox="${x + (w - width) / 2} ${y + (h - height) / 2} ${width} ${height}"`;
         },
       );
-      return `<li id="${id}"><a href="#${id}">${svg}<code>${name}</code></a></li>`;
+      const art = icons ? diagram(
+        `diagram style=illustrated background=transparent {\n  shape box n " " icon=${name} fill=none stroke=none\n}`,
+        "art-" + name, name,
+      ).replace(/viewBox="[^"]+"/, (_, offset, full) => {
+        // Crop around the actual measured icon in the transparent card.
+        const match = full.match(/translate\(([\d.-]+),([\d.-]+)\) scale\(([\d.]+)\)/);
+        if (!match) throw Error("Missing illustrated icon " + name);
+        const [, x, y, scale] = match.map(Number);
+        const side = 96 * scale + 8;
+        return `viewBox="${x - 4} ${y - 4} ${side} ${side}"`;
+      }) : "";
+      return `<li id="${id}"><a href="#${id}">${svg}${art}<code>${name}</code></a></li>`;
     })
     .join("")}</ul>`;
 }
 
 function chapters({ guide, scenes, starter, diagram }) {
-  const service = scenes[0];
+  const { services: service, approval, events, illustrated } = Object.fromEntries(scenes.map((scene) => [scene.id, scene]));
   const example = `diagram gap=48 {
   shape box api "API" icon=api
   shape box jobs "Queue" rightOf=api icon=queue
@@ -52,6 +71,13 @@ function chapters({ guide, scenes, starter, diagram }) {
   edge api -> jobs
   edge jobs -> worker
   edge worker -> db label="save"
+}`;
+  const codeExample = `diagram theme=dark slide=16x9 gap=40 {
+  slide "Health check" caption="The handler returns before it touches the database." {
+    shape box api "API" icon=api at=0,0
+    code handler "health.go" lang=go source="func health(w http.ResponseWriter, r *http.Request) {\\n\\tw.WriteHeader(http.StatusOK)\\n}" rightOf=api w=440 h=120
+    edge api -> handler label="GET /health"
+  }
 }`;
   const deck = `diagram slide=16x9 {
   slide "Worker offline" caption="Jobs wait in the queue." meter="Jobs" start=0 end=1200 durationMs=1500 {
@@ -111,7 +137,7 @@ function chapters({ guide, scenes, starter, diagram }) {
         section(
           "rust",
           "Build the Rust CLI",
-          `<p>This guide covers the current source. The v0.5.4 release predates relative placement, Morrow and walkthroughs. Use stable Rust, Cargo and Git to install from source.</p>
+          `<p>This guide covers the current source. The v0.5.4 release predates illustrated diagrams, relative placement, walkthroughs, Morrow, <code>render --slide</code> and reading KDL from standard input with <code>-i -</code>. Use stable Rust, Cargo and Git to install from source.</p>
           ${snippet("git clone https://github.com/niklas-heer/sceno.git\ncd sceno\ncargo install --path rust --locked\nsceno version --json")}
           <p>Look for <code>"engine": "rust"</code>. If that field is missing, run <code>command -v sceno</code> to check which executable your shell found.</p>`,
         ),
@@ -168,7 +194,7 @@ function chapters({ guide, scenes, starter, diagram }) {
         section(
           "basics",
           "Names, labels and edges",
-          `${code(scenes[1].source, "approval.kdl")}${figure(scenes[1].image)}${edit("approval")}
+          `${code(approval.source, "approval.kdl")}${figure(approval.image)}${edit("approval")}
           <p>In <code>shape diamond test "Tests pass?"</code>, <code>diamond</code> picks the outline and <code>test</code> names it. The quoted text appears in the diagram. Each ID must be unique within its slide.</p>
           <p>An edge points from the first ID to the second. Use <code>label="yes"</code> for a caption and <code>dashed=true</code> for an optional path. Use <code>//</code> for comments and <code>\\n</code> inside a quoted label for a line break.</p>`,
         ),
@@ -219,17 +245,35 @@ function chapters({ guide, scenes, starter, diagram }) {
         section(
           "shapes",
           "Shape names",
-          `<p>Use one of these names after <code>shape</code>. Several names share an outline. For example, <code>database</code> and <code>cylinder</code> draw the same storage symbol.</p>${catalog(guide, diagram, false)}`,
+          `<p>Use these names after <code>shape</code>, except for <a href="#code"><code>code</code></a>, which starts its own statement. Several names share an outline. For example, <code>database</code> and <code>cylinder</code> draw the same storage symbol.</p>${catalog(guide, diagram, false)}`,
         ),
         section(
           "icons",
           "Icon names",
-          `<p>Add <code>icon=cloud</code> to a shape. Icons sit beside the label by default. Try <code>iconPos=top</code> to put one above it.</p>${catalog(guide, diagram, true)}`,
+          `<p>Add <code>icon=cloud</code> to a shape. Icons sit beside the label by default. Try <code>iconPos=top</code> to put one above it. On boxes and actors, <a href="#illustrated"><code>style=illustrated</code></a> gives the same icons a larger, full-color design.</p>
+          <label class="icon-mode"><input type="checkbox" id="show-art" checked> Show illustrated icons</label>
+          ${catalog(guide, diagram, true)}`,
+        ),
+        section(
+          "code",
+          "Code blocks",
+          `<p>A code block is its own statement. Write <code>code</code>, an ID, a quoted title, a language and the source, as in <code>code snip "main.go" lang=go source="return 1"</code>. Do not write <code>shape code</code>. Use <code>\\n</code> for a line break and <code>\\t</code> for a tab inside <code>source</code>. Set <code>lang</code> to <code>go</code>, <code>json</code>, <code>yaml</code>, <code>bash</code>, <code>kdl</code> or <code>text</code>.</p>
+          ${code(codeExample, "health.kdl")}
+          <p>Code blocks take the same placement properties as shapes. Set <code>w</code> and <code>h</code> so the longest line fits.</p>`,
+        ),
+        section(
+          "illustrated",
+          "Illustrated style",
+          `<p>Add <code>style=illustrated</code> to the diagram to draw a large illustration above the label of each box or actor with an icon. It works with the light and dark themes.</p>
+          ${code(illustrated.source, "illustrated.kdl")}${figure(illustrated.image)}${edit("illustrated", "Open the illustrated example in Studio")}
+          <p>Illustrations exist for icons such as <code>server</code>, <code>cloud</code>, <code>database</code>, <code>queue</code>, <code>box</code>, <code>mail</code>, <code>api</code> and <code>cpu</code>. The other icons appear on illustrated tiles. Other shapes keep their usual small icons. To keep one shape's icon inline, set <code>iconPos=top-left</code> on it.</p>
+          <p>Large icons need more room. When trying a style without editing the file, use the same flag with <code>validate</code>, <code>advise</code>, <code>describe</code> and <code>render</code>. Fixed coordinates may need adjusting.</p>
+          ${snippet("sceno validate -i services.kdl --style illustrated\nsceno render -i services.kdl --style illustrated -o output/services.svg")}`,
         ),
         section(
           "colors",
           "Colors and themes",
-          `<p>Set <code>theme=dark</code> for a dark palette or <code>background=transparent</code> for an overlay. Use <code>fill</code> and <code>stroke</code> on a shape and <code>color</code> on an edge. Quote values with spaces, such as <code>fill="rgb(219 234 254)"</code>.</p>${code(scenes[2].source, "events.kdl")}${edit("events")}`,
+          `<p>Set <code>theme=dark</code> for a dark palette or <code>background=transparent</code> for an overlay. Use <code>fill</code> and <code>stroke</code> on a shape and <code>color</code> on an edge. Quote values with spaces, such as <code>fill="rgb(219 234 254)"</code>.</p>${code(events.source, "events.kdl")}${edit("events")}`,
         ),
       ],
     },
@@ -275,7 +319,7 @@ function guides(deck, guide) {
           "files",
           "Render an image or PDF",
           `${snippet("sceno render -i services.kdl -o output/services.svg\nsceno render -i services.kdl -format png,pdf -o output/services")}
-          <p>Sceno infers the format from a recognized extension. Without one it defaults to PNG. To draw hand-drawn outlines, add <code>--style sketch</code> to the render command. The KDL setting <code>style=sketch</code> selects connector routing.</p>
+          <p>Sceno infers the format from a recognized extension. Without one it defaults to PNG. To draw hand-drawn outlines, add <code>--style sketch</code> to the render command. The KDL setting <code>style=sketch</code> selects connector routing. Use <code>--style illustrated</code> or <code>style=illustrated</code> for <a href="/docs/shapes/#illustrated">large icon illustrations</a>.</p>
           <p>A PNG can contain up to 32 million pixels, with at most 32,768 pixels on either side. Use SVG or PDF for larger diagrams.</p>`,
         ),
         section(
@@ -364,7 +408,7 @@ function guides(deck, guide) {
           "Inspect before rendering",
           `${snippet("sceno docs guide --json\nsceno validate -i services.kdl --json\nsceno advise -i services.kdl --json\nsceno describe -i services.kdl --json")}
           <p>Start with <code>validate</code>. Read <code>errors</code>, apply one change and run it again. When <code>ok</code> is true, use <code>advise</code> for readability and <code>describe</code> for exact shape positions, connector routes and a text map.</p>
-          <p>Use <code>-i -</code> to read KDL from standard input. Validation exits with 0 for success, 1 for an invalid diagram and 2 for a usage or input failure.</p>`,
+          <p>Use <code>-i -</code> to read KDL from standard input. <code>validate</code> exits with 0 when the diagram is valid. It exits with 1 when the diagram is invalid or the input file cannot be read, and with 2 for a usage error such as an unknown option.</p>`,
         ),
         section(
           "agent",
@@ -385,7 +429,7 @@ function guides(deck, guide) {
         section(
           name,
           name,
-          `<p>${plain(issue.meaning)}</p><p><strong>Try this</strong> &nbsp;${plain(issue.fix)}</p>`,
+          `<p>${plain(issue.meaning)}</p><p><strong>Try this</strong> ${plain(issue.fix)}</p>`,
         ),
       ),
     },
@@ -415,6 +459,9 @@ export function handbook(inputs) {
           .replace(/<[^>]+>/g, " ")
           .replaceAll("&quot;", '"')
           .replaceAll("&gt;", ">")
+          .replaceAll("&lt;", "<")
+          .replaceAll("&nbsp;", " ")
+          .replaceAll("&amp;", "&")
           .replace(/\s+/g, " ")
           .trim();
         index.push({ title, heading, href: path + "#" + id, text });

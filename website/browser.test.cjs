@@ -376,6 +376,11 @@ async function guide(browser) {
   await page.locator(".chapters").getByText("Shapes and icons").click();
   assert.ok(await page.locator(".catalog svg").count() > 50);
   assert.equal(await page.locator(".icons svg text").count(), 0, "An icon sample never paints the node ID over the icon");
+  const server = page.locator("#icon-server svg");
+  assert.ok(await server.nth(1).isVisible());
+  await page.locator("#show-art").uncheck();
+  assert.ok(await server.first().isVisible());
+  assert.equal(await server.nth(1).isVisible(), false);
   await page.locator("#toggle").click();
   await page.locator("#menu").getByText("Documentation").click();
   await page.waitForURL(origin + "/docs/");

@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { sentences } from "./docs.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const dist = resolve(process.env.SITE_DIST ?? at("dist"));
@@ -136,4 +137,47 @@ test("the Studio and walkthrough pages ship with their resources", () => {
       assert.ok(found && statSync(found).size > 0, `/${page}/ loads missing or empty ${ref}`);
     }
   }
+});
+
+test("handbook sentences start with a capital letter unless they start with an identifier", () => {
+  assert.equal(sentences("transparent — no canvas fill"), "transparent. No canvas fill");
+  assert.equal(sentences("Check spec + layout; returns ok"), "Check spec + layout. Returns ok");
+  assert.equal(sentences("Create a starter; --template selects one"), "Create a starter. --template selects one");
+  assert.equal(sentences("16:9 by default; slide=4x3 supported"), "16:9 by default. slide=4x3 supported");
+  assert.equal(sentences("Read routes; next_steps lists fixes"), "Read routes. next_steps lists fixes");
+  assert.equal(sentences("Set the size; fontSize shrinks"), "Set the size. fontSize shrinks");
+});
+
+test("search excerpts contain decoded text", () => {
+  const file = join(dist, "docs", "search.json");
+  assert.ok(existsSync(file), `${file} is missing; build the site first`);
+  const problems = JSON.parse(readFileSync(file, "utf8"))
+    .filter(({ text }) => /&(?:#\w+|[a-z]+);/i.test(text))
+    .map(({ href, text }) => `${href}: ${text.match(/&(?:#\w+|[a-z]+);/i)[0]}`);
+  assert.deepEqual(problems, []);
+});
+
+test("the docs explain code blocks, illustrated style and validate exit codes", () => {
+  const read = (path) => html.get(join(dist, "docs", path, "index.html")) ?? "";
+  const shapes = read("shapes");
+  assert.match(shapes, /id="code"/);
+  assert.match(decode(shapes), /<code>code snip "main\.go" lang=go source="return 1"<\/code>/);
+  const examples = [...shapes.matchAll(/<pre data-kdl[^>]*>([\s\S]*?)<\/pre>/g)].map(([, body]) =>
+    decode(body.replace(/<[^>]*>/g, "")),
+  );
+  assert.ok(
+    examples.some((source) => /^\s*code handler "health\.go" lang=go source=/m.test(source)),
+    "the code block example is missing",
+  );
+  assert.match(shapes, /id="illustrated"/);
+  assert.match(shapes, /href="\/studio\/\?example=illustrated\.kdl"/);
+  assert.match(shapes, /--style illustrated/);
+  assert.doesNotMatch(read("kdl"), /Code body for shape code/);
+  const cli = read("cli");
+  assert.match(cli, /exits with 0 when the diagram is valid/);
+  assert.match(cli, /cannot be read/);
+  assert.match(cli, /2 for a usage error/);
+  const install = read("install");
+  assert.match(install, /render --slide/);
+  assert.match(install, /<code>-i -<\/code>/);
 });

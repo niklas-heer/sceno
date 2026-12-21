@@ -86,6 +86,9 @@ figcaption { gap: .65rem; font-weight: 600; }
 .canvas figcaption { border-bottom: 1px solid var(--line); }
 .canvas > div { flex: 1; background: radial-gradient(#ccd2e0 .8px, transparent 1px) center/16px 16px; display:grid; place-items:center; padding:1.75rem; }
 .canvas > div > svg { display: block; width:100%; height:auto; max-height: 17rem; }
+#illustrated .canvas > div { background:#faf9f4; padding: .5rem; }
+#illustrated .canvas svg { max-height: 27rem; }
+#illustrated pre { font-size: .82rem; line-height: 1.7; }
 #events .canvas > div { background:#09090b; border-radius:0 0 13px 0; }
 .sample:not(#events) .canvas svg > rect:first-of-type { fill: none; }
 .caption,.limits { font-size: .925rem; margin-top: 1.2rem; color: var(--soft); }
