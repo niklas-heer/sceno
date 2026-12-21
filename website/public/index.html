@@ -1,184 +1,176 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sceno | Architecture diagrams that find their own overlaps</title>
-    <meta name="description" content="Write an architecture diagram as a short text file. Sceno draws it, measures every shape and suggests a fix when two overlap. Try it in your browser." />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#0e5a4b" />
-    <link rel="canonical" href="https://sceno.nheer.io/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://sceno.nheer.io/" />
-    <meta property="og:title" content="Sceno: architecture diagrams that find their own overlaps" />
-    <meta property="og:description" content="Drag a note onto a shape, see what Sceno measures and apply its repair." />
-    <meta property="og:image" content="https://sceno.nheer.io/social.png" />
-    <meta property="og:image:alt" content="A checkout diagram on a green floor. A yellow note overlaps the Orders database, and tape marks show where Sceno suggests moving it." />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/icon.svg" />
-    <link rel="preload" href="/fonts/BigShouldersStencil.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/Inter-Medium.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css" />
-    <script src="/app.js" type="module"></script>
-  </head>
-  <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <header class="floor">
-      <a class="brand" href="/">Sceno</a>
-      <nav aria-label="Main">
-        <a class="wide" href="#file">How it works</a>
-        <a href="https://github.com/niklas-heer/sceno#readme" data-count="github">Docs</a>
-        <a href="https://github.com/niklas-heer/sceno" data-count="github">GitHub</a>
-        <a class="button" href="#install">Install</a>
-      </nav>
-    </header>
-
-    <main id="main">
-      <section class="hero floor" aria-label="Try Sceno">
-        <div class="pitch">
-          <h1>Architecture diagrams that find their own overlaps</h1>
-          <p>
-            Write a diagram as a short text file. Sceno draws it, measures every
-            shape and suggests a fix when two overlap.
-            <strong>Drag the yellow note onto a shape.</strong>
-          </p>
-        </div>
-
-        <div class="work" id="demo">
-          <div id="stage">
-            <div id="drawing" role="img" aria-label="Checkout diagram. A shopper pays through the checkout API, which saves to orders and sends jobs through a queue to a mailer.">{{drawing}}</div>
-            <div id="marks" aria-hidden="true"></div>
-            <button type="button" id="note" disabled aria-describedby="note-help"></button>
-          </div>
-          <p id="note-help" class="sr">Use the arrow keys to move the note.</p>
-          <div class="controls">
-            <div class="arrows" role="group" aria-label="Move the note">
-              <button type="button" data-move="-1,0" aria-label="Move left" disabled>←</button>
-              <button type="button" data-move="0,-1" aria-label="Move up" disabled>↑</button>
-              <button type="button" data-move="0,1" aria-label="Move down" disabled>↓</button>
-              <button type="button" data-move="1,0" aria-label="Move right" disabled>→</button>
-            </div>
-            <button type="button" id="undo" disabled>Undo</button>
-            <div class="texts" role="group" aria-label="Note length">
-              <button type="button" data-text="0" aria-pressed="true" disabled>Short text</button>
-              <button type="button" data-text="1" aria-pressed="false" disabled>Longer text</button>
-            </div>
-            <button type="button" id="reset" disabled>Start over</button>
-          </div>
-        </div>
-
-        <div class="report" id="report" data-state="ok">
-          <div id="say" role="status">
-            <h2 id="verdict" tabindex="-1">No overlaps</h2>
-            <p id="detail">Every shape has the space it needs.</p>
-          </div>
-          <div id="line" class="code" aria-label="The note in checkout.kdl"></div>
-          <div id="actions"></div>
-          <details id="warnings" hidden>
-            <summary></summary>
-            <ul></ul>
-          </details>
-          <div class="save">
-            <button type="button" id="export" disabled>Download SVG</button>
-            <p id="saved" role="status">The same file Sceno writes on your computer.</p>
-          </div>
-          <noscript><p>The demo needs JavaScript. You can still read how Sceno works below.</p></noscript>
-        </div>
-
-        <p class="limits">
-          This demo uses one diagram and two note lengths. Sceno calculated
-          all {{results}} results before the page was published, and your browser looks
-          them up. Download the KDL below to keep editing this diagram on your computer.
-        </p>
-      </section>
-
-      <section class="band" id="file" aria-labelledby="file-title">
-        <div class="lead">
-          <h2 id="file-title">The diagram is a text file</h2>
-          <p>
-            Each shape and each arrow is one line of
-            <a href="https://kdl.dev/">KDL</a>, a small configuration language.
-            Edit it by hand or ask an AI agent to do it. The agent doesn’t need
-            to look at a picture: <code>sceno validate</code> tells it which
-            shapes overlap, by how much, and which moves to try.
-          </p>
-          <p>Both panels follow the demo above. To open the downloaded file locally, run <code>sceno preview checkout.kdl</code>.</p>
-        </div>
-        <div class="pair">
-          <figure>
-            <figcaption class="source-caption">checkout.kdl <button type="button" id="download-source" disabled>Download KDL</button></figcaption>
-            <pre id="source" class="code" tabindex="0" aria-label="checkout.kdl"></pre>
-          </figure>
-          <figure>
-            <figcaption>Excerpt from <code>sceno validate -i checkout.kdl --json</code></figcaption>
-            <pre id="json" class="code" tabindex="0" aria-label="Part of the validation result"></pre>
-          </figure>
-        </div>
-      </section>
-
-      <section class="band mint" aria-labelledby="starter-title">
-        <div class="lead">
-          <h2 id="starter-title">Start from a working diagram</h2>
-          <p>
-            Sceno includes four starters. This one is the service architecture,
-            as Sceno draws it. The live preview opens in your browser, updates
-            when you save the file, and checks each repair before you apply it.
-          </p>
-          <div class="command">
-            <pre tabindex="0" aria-label="Commands to start a diagram">sceno init --template service-architecture -o architecture.kdl
-sceno preview architecture.kdl</pre>
-          </div>
-          <p>
-            Export the result as SVG, PNG, PDF, HTML or slides. Everything runs
-            on your computer.
-          </p>
-        </div>
-        <div class="sheet" tabindex="0" role="region" aria-label="Starter diagram">{{starter}}</div>
-      </section>
-
-      <section class="band tape" id="install" aria-labelledby="install-title">
-        <h2 id="install-title">Install Sceno</h2>
-        <div class="ways">
-          <div>
-            <h3>macOS and Linux with Homebrew</h3>
-            <div class="command">
-              <pre tabindex="0" aria-label="Homebrew command">brew install niklas-heer/tap/sceno</pre>
-              <button type="button" data-copy>Copy</button>
-            </div>
-          </div>
-          <div>
-            <h3>macOS and Linux without Homebrew</h3>
-            <div class="command">
-              <pre tabindex="0" aria-label="Install script command">curl -fsSL https://raw.githubusercontent.com/niklas-heer/sceno/main/scripts/install.sh | bash</pre>
-              <button type="button" data-copy>Copy</button>
-            </div>
-            <p>The script checks the download and installs to <code>/usr/local/bin</code>.</p>
-          </div>
-        </div>
-        <p>
-          For Arch Linux, Nix and source builds, follow
-          <a href="https://github.com/niklas-heer/sceno#install" data-count="github">the steps in the README</a>.
-          Run <code>sceno docs</code> for the full manual in your terminal, or read
-          <a href="https://github.com/niklas-heer/sceno/releases/tag/v{{version}}" data-count="github">what’s new in v{{version}}</a>.
-        </p>
-        <p id="copied" class="sr" role="status"></p>
-      </section>
-    </main>
-
-    <footer class="floor">
-      <nav aria-label="Footer">
-        <a href="https://nheer.io/?v=1">More projects</a>
-        <a href="https://github.com/niklas-heer/sceno" data-count="github">GitHub</a>
-        <a href="https://github.com/niklas-heer/sceno/blob/main/LICENSE" data-count="github">MIT license</a>
-        <a href="https://nheer.com/imprint/">Imprint</a>
-      </nav>
-      <p>Built by <a href="https://nheer.com/">Niklas Heer</a>.</p>
+<section class="hero">
+  <div class="wrap intro">
+    <div class="pitch">
+      <h1>
+        Architecture<br />
+        diagrams<br />
+        <em>from text.</em>
+      </h1>
       <p>
-        This site keeps daily totals of page loads, edits, repairs, undos,
-        downloads, install copies and GitHub clicks, each at most once per page
-        load. It uses no cookies or visitor IDs. Do Not Track and Global Privacy
-        Control turn the totals off.
+        Describe your system in a text file. Sceno draws the connections, catches overlaps and turns your diagrams
+        into interactive walkthroughs.
       </p>
-    </footer>
-  </body>
-</html>
+      <div class="actions">
+        <a class="button" href="/docs/">Get started {{arrow}}</a>
+        <a class="button light" href="/walkthrough/">{{play}} Play walkthrough</a>
+      </div>
+    </div>
+    <div class="illustration">
+      <img src="/architecture.webp" fetchpriority="high" width="1448" height="1086" alt="" />
+    </div>
+  </div>
+</section>
+<section class="band" id="examples" aria-labelledby="samples">
+  <div class="wrap">
+    <div class="section-top">
+      <h2 id="samples">Try an example</h2>
+      <div class="tabs" role="group" aria-label="Select example">{{tabs}}</div>
+    </div>
+    {{examples}}
+    <p class="caption">
+      Edit the source in <a href="/studio/">Studio</a> or copy it into a <a href="/docs/kdl/">KDL file</a> in your
+      repository.
+    </p>
+  </div>
+</section>
+<section class="story" aria-labelledby="story-title">
+  <div class="wrap">
+    <div>
+      <span class="label">Interactive walkthrough</span>
+      <h2 id="story-title">What happens when a worker goes offline?</h2>
+      <p>
+        At 120 jobs a minute, a ten-minute outage leaves 1,200 jobs waiting. Compare how long it takes to clear the
+        queue with one worker or three.
+      </p>
+      <div class="actions">
+        <a href="/walkthrough/" class="button">{{play}} Play walkthrough</a>
+        <a class="link" href="/docs/morrow/">Change the inputs {{arrow}}</a>
+      </div>
+    </div>
+    <figure class="scenario">
+      <figcaption>Time to clear the queue</figcaption>
+      <div><span>One worker</span> <b>40 min</b></div>
+      <div class="bar"></div>
+      <div><span>Three workers</span> <b>4 min</b></div>
+      <div class="bar fast"></div>
+      <p>Each worker handles 150 jobs per minute while new jobs keep arriving.</p>
+    </figure>
+  </div>
+</section>
+<section class="band repair" aria-labelledby="repair-title">
+  <div class="wrap">
+    <div class="lead">
+      <h2 id="repair-title">Find and fix an overlap</h2>
+      <p>
+        Drag the yellow note onto Orders or select <strong>Show me an overlap</strong>. Review the change to see where
+        the note will move before you apply it.
+      </p>
+    </div>
+    <div class="experiment">
+      <div class="work" id="demo">
+        <div id="stage">
+          <div
+            id="drawing"
+            role="img"
+            aria-label="Checkout diagram. A shopper pays through the checkout API, which saves to orders and sends jobs through a queue to a mailer."
+          >
+            {{drawing}}
+          </div>
+          <div id="marks" aria-hidden="true"></div>
+          <button type="button" id="note" disabled aria-describedby="note-help"></button>
+        </div>
+        <p id="note-help" class="sr">Use the arrow keys to move the note.</p>
+        <div class="controls">
+          <div class="arrows" role="group" aria-label="Move the note">
+            <button type="button" data-move="-1,0" aria-label="Move left" disabled>←</button>
+            <button type="button" data-move="0,-1" aria-label="Move up" disabled>↑</button>
+            <button type="button" data-move="0,1" aria-label="Move down" disabled>↓</button>
+            <button type="button" data-move="1,0" aria-label="Move right" disabled>→</button>
+          </div>
+          <button type="button" id="undo" disabled>Undo</button>
+          <div class="texts" role="group" aria-label="Note length">
+            <button type="button" data-text="0" aria-pressed="true" disabled>Short text</button>
+            <button type="button" data-text="1" aria-pressed="false" disabled>Longer text</button>
+          </div>
+          <button type="button" id="reset" disabled>Start over</button>
+        </div>
+      </div>
+
+      <div class="report" id="report" data-state="ok">
+        <div id="say" role="status">
+          <h3 id="verdict" tabindex="-1">No overlaps</h3>
+          <p id="detail">Every shape has the space it needs.</p>
+        </div>
+        <div id="line" class="code" aria-label="The note in checkout.kdl"></div>
+        <div id="actions"></div>
+        <details id="warnings" hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
+        <div class="save">
+          <button type="button" id="export" disabled>Download SVG</button>
+          <p id="saved" role="status">The same file Sceno writes on your computer.</p>
+        </div>
+        <noscript><p>The demo needs JavaScript. You can still read how Sceno works below.</p></noscript>
+      </div>
+    </div>
+    <p class="limits">
+      This demo uses {{results}} positions and text combinations checked in advance by Sceno.
+      <a href="/docs/repairs/">How repairs work {{arrow}}</a>
+    </p>
+    <details id="file">
+      <summary>Inspect the source and validation report</summary>
+      <p>
+        Both panels update as you edit. Download the file and run <code>sceno preview checkout.kdl</code> to continue
+        locally.
+      </p>
+      <div class="pair">
+        <figure>
+          <figcaption class="source-caption">
+            checkout.kdl <button type="button" id="download-source" disabled>Download KDL</button>
+          </figcaption>
+          <pre id="source" class="code" tabindex="0" aria-label="checkout.kdl"></pre>
+        </figure>
+        <figure>
+          <figcaption>Excerpt from <code>sceno validate -i checkout.kdl --json</code></figcaption>
+          <pre id="json" class="code" tabindex="0" aria-label="Part of the validation result"></pre>
+        </figure>
+      </div>
+    </details>
+  </div>
+</section>
+<section class="band install" id="install" aria-labelledby="install-title">
+  <div class="wrap">
+    <h2 id="install-title">Install Sceno</h2>
+    <p>
+      These commands install the published CLI. For relative placement, Morrow and walkthroughs,
+      <a href="/docs/install/#rust">build the Rust CLI</a> or <a href="/studio/">use Studio in your browser</a>.
+    </p>
+    <div class="ways">
+      <div>
+        <h3>macOS and Linux with Homebrew</h3>
+        <div class="command">
+          <pre tabindex="0" aria-label="Homebrew command">brew install niklas-heer/tap/sceno</pre>
+          <button type="button" data-copy>Copy</button>
+        </div>
+      </div>
+      <div>
+        <h3>macOS and Linux without Homebrew</h3>
+        <div class="command">
+          <pre tabindex="0" aria-label="Install script command">
+curl -fsSL https://raw.githubusercontent.com/niklas-heer/sceno/main/scripts/install.sh | bash</pre>
+          <button type="button" data-copy>Copy</button>
+        </div>
+        <p>The script checks the download and installs to <code>/usr/local/bin</code>.</p>
+      </div>
+    </div>
+    <p>
+      Find Arch Linux and Nix instructions in
+      <a href="https://github.com/niklas-heer/sceno#install" data-count="github">the README</a>. Run
+      <code>sceno docs</code> for the offline manual or read
+      <a href="https://github.com/niklas-heer/sceno/releases/tag/v{{version}}" data-count="github"
+        >what’s new in v{{version}}</a
+      >.
+    </p>
+  </div>
+</section>

@@ -1,10 +1,18 @@
 # sceno.nheer.io
 
-The website is a static page with a [demo diagram](https://sceno.nheer.io/#demo). Visitors move a note, cause an overlap, read what Sceno measured, review a repair, apply it and undo it. A Cloudflare Worker named `sceno` serves the page.
+The static site includes a [repair demo](https://sceno.nheer.io/#demo), a searchable handbook, Studio and a playable worker outage walkthrough. A Cloudflare Worker named `sceno` serves the files. Studio runs entirely in the browser.
 
 ## Build and test
 
-You need stable Rust, Node.js 22 or newer and [mask](https://github.com/jacobdeichert/mask). `mask site` builds the page in `website/dist`, which Git ignores. It reads the version from `internal/version/VERSION`.
+Use stable Rust, Node.js 22 or newer and [mask](https://github.com/jacobdeichert/mask). The Studio build needs the WebAssembly target and a matching wasm-bindgen CLI. Install them once.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+mask site
+```
+
+The build writes to the ignored `website/dist` directory. Set `WASM_BINDGEN` to an executable path if the tool is outside your PATH. The example diagrams, CLI reference, shape and icon catalogs, and error list come from the Rust binary built from this checkout. The release link uses `internal/version/VERSION`.
 
 The browser tests need Playwright and axe-core. Install them once, then run everything:
 
@@ -16,6 +24,7 @@ mask test-preview
 ```
 
 - `mask test-preview` opens a temporary local deck in Chromium. It checks the source editor, alternative repairs, undo, external edits, downloads and accessibility.
+- `docs.test.mjs` checks internal links and runs the KDL examples through the CLI.
 - `unit.test.mjs` compares every result in the demo with `sceno validate`, and a sample of the downloads with `sceno render`. It also tests the Worker and the generated configuration.
 - `browser.test.cjs` gives the built files to Chromium under the live site's content security policy. It uses the demo by mouse, keyboard and touch. It checks ten widths, accessibility, the download, the copied commands and the exact requests a visit would send. The touch part also runs in WebKit when it is installed. Add `--shots DIR` to save screenshots.
 
@@ -29,6 +38,13 @@ rm website/.wrangler/production.json
 ```
 
 To look at the page, serve the folder, for example with `python3 -m http.server -d website/dist`.
+
+## Editing the site
+
+- Edit the homepage in `public/index.html`. The build wraps it and the docs in the navigation and page metadata from `layout.mjs`.
+- Update chapters in `docs.mjs`. Each section gets a permanent link and a search entry. Search loads its index only when opened. Keep existing chapter and section IDs when revising the text.
+- The three homepage examples live in `scenes/`. Their filenames also select Studio templates through the `example` query parameter. New examples need an entry in `build.mjs` and `../rust/web/build.mjs`.
+- The build checks that Morrow still produces the committed outage example. It then exports the walkthrough and copies the offline Studio build. Each standalone HTML file includes its own content security policy. The homepage, docs and 404 page use a same-origin policy. Shared framing restrictions live in `public/_headers`.
 
 ## The demo
 
@@ -74,6 +90,6 @@ To undo a deployment, open the `sceno` Worker in Cloudflare, choose the last goo
 
 ## Assets
 
-The headings use [Big Shoulders Stencil](https://github.com/xotypeco/big_shoulders) at weight 800, reduced to the characters the page needs ([license](public/fonts/BigShoulders-OFL.txt)). The text uses Inter, reduced in the same way from `internal/fonts/data`. The build copies Inter's license and its full fonts for the download.
+The site uses Inter. Studio also uses Big Shoulders Stencil. The font licenses ship alongside the fonts. The build copies the full Inter fonts for SVG downloads.
 
-`public/social.png` is the 1200 × 630 picture for link previews. After a change to the headline or the demo, run `node website/browser.test.cjs --shots DIR` and copy `DIR/social.png`.
+The homepage illustration and the [README banner](../docs/sceno.png) are original generated illustrations. `public/social.png` is the 1200 × 630 image for link previews. After a change to the hero, run `node website/browser.test.cjs --shots DIR` and copy `DIR/social.png` to `public/social.png`.

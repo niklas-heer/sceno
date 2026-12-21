@@ -50,6 +50,16 @@ fn bounds(svg: &str) -> [f64; 4] {
 }
 
 fn main() {
+    // The host page loads Inter once. Avoid writing four embedded fonts to a
+    // temporary file for every individual shape and icon in the handbook.
+    if std::env::args().nth(1).as_deref() == Some("--svg") {
+        let source = std::io::read_to_string(std::io::stdin()).expect("read the example KDL");
+        let report = evaluate(&source);
+        assert!(report.ok, "invalid website example: {:?}", report.errors);
+        assert_eq!(report.slides.len(), 1, "expected one diagram");
+        print!("{}", render::svg(&report.slides[0]));
+        return;
+    }
     let mut queue = VecDeque::new();
     for t in 0..TEXTS.len() {
         for y in (Y[0]..=Y[1]).step_by(STEP) {

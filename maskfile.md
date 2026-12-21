@@ -264,7 +264,7 @@ Analyzes commits since the last tag and suggests the next version (`feat:` → m
 
 ## site
 
-> Build the website in website/dist (requires Rust and Node.js 22+)
+> Build the website and Studio (Rust, wasm-bindgen and Node.js 22+, see website/README.md)
 
 ```sh
 node website/build.mjs
@@ -277,7 +277,7 @@ node website/build.mjs
 ```sh
 set -e
 node website/build.mjs
-node --test website/unit.test.mjs
+node --test website/unit.test.mjs website/docs.test.mjs
 node website/browser.test.cjs
 ```
 

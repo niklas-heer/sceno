@@ -292,6 +292,28 @@ async function download() {
   el("export").disabled = !data.scenes[key].ok;
 }
 
+for (const tab of document.querySelectorAll("[data-example]")) {
+  tab.onclick = () => {
+    for (const other of document.querySelectorAll("[data-example]")) {
+      other.setAttribute("aria-pressed", String(tab === other));
+      el(other.getAttribute("aria-controls")).hidden = other !== tab;
+    }
+  };
+}
+
+// The repair data is larger than the rest of the homepage. Visitors who go
+// straight to Studio or the docs never need to fetch it.
+if ("IntersectionObserver" in window) {
+  await new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        observer.disconnect();
+        resolve();
+      }
+    }, { rootMargin: "600px" });
+    observer.observe(el("demo"));
+  });
+}
 try {
   const response = await fetch("/scenes.json");
   if (!response.ok) throw Error(response.status);

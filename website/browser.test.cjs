@@ -17,6 +17,7 @@ const types = {
   ".json": "application/json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".ttf": "font/ttf",
   ".woff2": "font/woff2",
 };
@@ -36,7 +37,7 @@ async function open(browser, options = {}, address = "/") {
   if (!live)
     await page.route(origin + "/**", (route) => {
       const name = new URL(route.request().url()).pathname;
-      const file = path.join(root, name === "/" ? "index.html" : name);
+      const file = path.join(root, name.endsWith("/") ? name + "index.html" : name);
       return route.fulfill({
         body: fs.readFileSync(file),
         headers: { "content-type": types[path.extname(file)], "content-security-policy": policy },
@@ -53,7 +54,7 @@ async function open(browser, options = {}, address = "/") {
     assert.equal(headers["x-frame-options"], undefined);
     assert.equal(headers["set-cookie"], undefined);
   }
-  await page.locator("#note:enabled").waitFor();
+  if (address === "/#demo") await page.locator("#note:enabled").waitFor();
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
@@ -86,7 +87,7 @@ async function aligned(page) {
 
 async function desktop(browser) {
   const page = await open(browser, { viewport: { width: 1440, height: 900 }, acceptDownloads: true }, "/#demo");
-  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.ok(await page.locator("#note").evaluate(n => n.getBoundingClientRect().top > 0));
   const start = await line(page);
   await aligned(page);
   await shot(page, "desktop-1");
@@ -100,7 +101,7 @@ async function desktop(browser) {
   await page.mouse.up();
   assert.match(await line(page), /x=264 y=240$/);
   assert.equal(await verdict(page), "Overlap with Orders");
-  const json = JSON.parse(await page.innerText("#json"));
+  const json = JSON.parse(await page.textContent("#json"));
   const blocked = json.errors.some(issue => issue.code === "edge_collision");
   assert.equal(await page.innerText("#detail"), "The note overlaps Orders by 116 × 48 px." + (blocked ? " The note blocks a connector." : ""));
   assert.deepEqual(json.errors[0].geometry.overlap, { x: 276, y: 268, w: 116, h: 48 });
@@ -110,6 +111,7 @@ async function desktop(browser) {
   await shot(page, "desktop-2");
   {
     const file = page.waitForEvent("download");
+    await page.click("#file summary");
     await page.click("#download-source");
     const downloaded = await file;
     assert.equal(downloaded.suggestedFilename(), "checkout.kdl");
@@ -131,7 +133,7 @@ async function desktop(browser) {
   await press(page, "Apply repair");
   assert.match(await line(page), /x=264 y=172$/);
   assert.equal(await verdict(page), "No overlaps");
-  assert.deepEqual(JSON.parse(await page.innerText("#json")), { ok: true });
+  assert.deepEqual(JSON.parse(await page.textContent("#json")), { ok: true });
   await shot(page, "desktop-4", { fullPage: true });
 
   const waiting = page.waitForEvent("download");
@@ -161,12 +163,13 @@ async function desktop(browser) {
 }
 
 async function keyboard(browser) {
-  const page = await open(browser, { viewport: { width: 1280, height: 720 } });
+  const page = await open(browser, { viewport: { width: 1280, height: 720 } }, "/#demo");
   await page.focus("#note");
+  const scroll = await page.evaluate(() => scrollY);
   for (let n = 0; n < 4; n++) await page.keyboard.press("ArrowLeft");
   assert.match(await line(page), /x=168 y=96$/);
   assert.equal(await verdict(page), "Overlap with Shopper");
-  assert.equal(await page.evaluate(() => scrollY), 0, "Arrow keys move the note and not the page");
+  assert.equal(await page.evaluate(() => scrollY), scroll, "Arrow keys move the note and not the page");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowUp");
   await page.focus("#actions button");
@@ -193,7 +196,7 @@ async function keyboard(browser) {
 
 async function touch(browser, name, options) {
   const page = await open(browser, { hasTouch: true, ...options }, "/#demo");
-  await page.waitForFunction(() => Math.abs(document.getElementById("demo").getBoundingClientRect().top) < 12);
+  await page.waitForFunction(() => Math.abs(document.getElementById("demo").getBoundingClientRect().top) < 48);
   for (let n = 0; n < 6; n++) await page.locator('[data-move="0,1"]').tap();
   assert.equal(await verdict(page), "Overlap with Orders");
   const action = await page.getByRole("button", { name: "Review a repair" }).boundingBox();
@@ -228,7 +231,7 @@ async function touch(browser, name, options) {
 }
 
 async function layout(browser) {
-  const page = await open(browser, live ? {} : { permissions: ["clipboard-read", "clipboard-write"] });
+  const page = await open(browser, live ? {} : { permissions: ["clipboard-read", "clipboard-write"] }, "/#demo");
   for (const width of [320, 360, 390, 640, 768, 960, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -261,7 +264,7 @@ async function layout(browser) {
 async function accessibility(browser) {
   const axe = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   for (const width of [390, 1440]) {
-    const page = await open(browser, { viewport: { width, height: 900 } });
+    const page = await open(browser, { viewport: { width, height: 900 } }, "/#demo");
     await page.evaluate(axe);
     for (const name of [null, "Show me an overlap", "Review a repair"]) {
       if (name) await press(page, name);
@@ -301,7 +304,7 @@ async function counters(browser) {
           if (e.target.closest('a[href^="https:"]')) e.preventDefault();
         });
       },
-    });
+    }, "/#demo");
     const names = () => page.evaluate(() => window.events.map(([path]) => path));
     const sent = (list) => (mode === "normal" ? list.map((name) => "/_events/" + name) : []);
     // Looking around and starting over are not counted.
@@ -340,16 +343,53 @@ async function counters(browser) {
   }
 }
 
-// The picture for link previews: the page during a review, without its menu.
+// Keep the social image in sync with the real homepage.
 async function social(browser) {
   const page = await open(browser, { viewport: { width: 1200, height: 630 } });
-  await press(page, "Show me an overlap");
-  await press(page, "Review a repair");
-  await page.evaluate(() => {
-    for (const part of document.querySelectorAll("nav, .controls, .save, .limits, .pitch p, #actions")) part.remove();
-    document.querySelector(".work").style.width = "34.5rem";
-  });
   await shot(page, "social");
+  await close(page);
+}
+
+async function guide(browser) {
+  const page = await open(browser, { viewport: { width: 1280, height: 870 } });
+  const requests = () => page.evaluate(() => performance.getEntriesByType("resource").map(r => new URL(r.name).pathname));
+  assert.equal((await requests()).includes("/scenes.json"), false);
+  assert.equal((await requests()).includes("/studio/"), false);
+  await page.getByRole("button", { name: "Build pipeline" }).click();
+  assert.ok(await page.locator("#approval").isVisible());
+  const source = await page.locator("#approval pre").textContent();
+  await page.locator("#approval .link").click();
+  await page.locator("#paper svg").waitFor();
+  assert.equal(await page.locator("#source").inputValue(), source);
+  assert.equal(await page.innerText("#filename"), "approval.kdl");
+  await page.goto(origin + "/walkthrough/");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.innerText("h1"), "Worker offline");
+  await page.goto(origin + "/docs/");
+  await page.keyboard.press("/");
+  await page.locator("#search input").fill("edge_hidden");
+  await page.locator("#results a").first().waitFor();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(origin + "/docs/errors/#edge_hidden");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator(".chapters summary").click();
+  await page.locator(".chapters").getByText("Shapes and icons").click();
+  assert.ok(await page.locator(".catalog svg").count() > 50);
+  assert.equal(await page.locator(".icons svg text").count(), 0, "An icon sample never paints the node ID over the icon");
+  await page.locator("#toggle").click();
+  await page.locator("#menu").getByText("Documentation").click();
+  await page.waitForURL(origin + "/docs/");
+  const axe = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+  for (const address of ["/docs/", "/docs/shapes/", "/docs/cli/"]) {
+    await page.goto(origin + address);
+    await page.evaluate(axe);
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      const { violations } = await page.evaluate(() => window.axe.run());
+      assert.deepEqual(violations.flatMap(v => v.nodes.map(n => v.id + " " + n.target)), []);
+    }
+  }
   await close(page);
 }
 
@@ -359,6 +399,7 @@ async function social(browser) {
   const phone = { viewport: { width: 390, height: 780 }, isMobile: true };
   try {
     if (shots) await social(browser);
+    await guide(browser);
     await desktop(browser);
     await keyboard(browser);
     await touch(browser, "phone", phone);

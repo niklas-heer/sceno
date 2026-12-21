@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://sceno.nheer.io/sitemap.xml
