@@ -51,6 +51,7 @@ const style =
   ')}' +
   read('web/style.css')
 const templates = {
+  ...Object.fromEntries(['services', 'approval', 'events'].map(name => [name + '.kdl', read('../website/scenes/' + name + '.kdl')])),
   'worker-outage.kdl': read('examples/worker-outage.kdl'),
   'orders.kdl': read('examples/orders.kdl'),
   'relative-placement.kdl': read('../examples/relative-placement.kdl'),

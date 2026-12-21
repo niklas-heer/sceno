@@ -793,4 +793,6 @@ async function download(format) {
   }
 }
 for (const btn of document.querySelectorAll('[data-format]')) btn.onclick = () => download(btn.dataset.format)
-restore({ source: resources.templates['orders.kdl'], name: 'orders.kdl', index: 0, pos: 0 })
+const requested = new URLSearchParams(location.search).get('example')
+const initial = Object.hasOwn(resources.templates, requested) ? requested : 'orders.kdl'
+restore({ source: resources.templates[initial], name: initial, index: 0, pos: 0 })

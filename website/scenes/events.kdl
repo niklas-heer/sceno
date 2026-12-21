@@ -1,0 +1,10 @@
+diagram gap=56 theme=dark {
+  shape box bus "Event bus" icon=queue
+  shape box log "Audit log" rightOf=bus icon=lock
+  shape box mail "Email" below=log icon=mail
+  shape box stats "Metrics" below=mail icon=chart
+
+  edge bus -> log
+  edge bus -> mail
+  edge bus -> stats
+}

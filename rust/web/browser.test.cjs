@@ -448,3 +448,15 @@ test('walkthrough autoplay and dark transparent diagrams work without a mouse', 
   await p.keyboard.press('Escape')
   await p.waitForSelector('#player', { state: 'hidden' })
 })
+
+test('Studio links open bundled website examples and ignore unknown filenames', async () => {
+  const url = pathToFileURL(path.join(target, 'sceno-studio.html'))
+  for (const name of ['services', 'approval', 'events', 'missing']) {
+    url.searchParams.set('example', name + '.kdl')
+    await p.goto(url.href)
+    await ready()
+    const file = name === 'missing' ? 'rust/examples/orders.kdl' : 'website/scenes/' + name + '.kdl'
+    assert.equal(await source(), fs.readFileSync(path.join(root, file), 'utf8').trimEnd())
+    assert.equal(await p.innerText('#filename'), path.basename(file))
+  }
+})

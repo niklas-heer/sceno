@@ -1,0 +1,10 @@
+diagram gap=48 {
+  shape box api "API" icon=api fill=#dbeafe
+  shape box jobs "Queue" rightOf=api icon=queue
+  shape box work "Worker" below=jobs icon=cpu
+  shape cylinder db "Orders" below=api fill=#fff1b0
+
+  edge api -> jobs label="send"
+  edge jobs -> work
+  edge work -> db label="save"
+}

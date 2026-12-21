@@ -1,0 +1,8 @@
+diagram gap=52 {
+  shape diamond test "Tests pass?" fill=#fff1b0
+  shape box ship "Release" icon=box rightOf=test
+  shape box fix "Fix build" below=test fill=#ffe3d9
+
+  edge test -> ship label="yes"
+  edge test -> fix label="no"
+}

@@ -149,6 +149,8 @@ dialog,
   padding: 5px;
   width: 232px;
   max-width: 95vw;
+  max-height: calc(100dvh - 74px);
+  overflow: auto;
 }
 [popover] button {
   width: 100%;
