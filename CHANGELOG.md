@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
+## [0.6.2](https://github.com/niklas-heer/sceno/releases/tag/v0.6.2) (2026-12-21)
+
+Studio now shows each edit as you type and adds Traffic lab, a simulation of a request queue feeding a pool of workers. The `sceno` command line works as in v0.6.1.
+
+### Studio
+* Studio checks your first edit immediately instead of waiting 120 ms. In local Chromium tests, a label change appeared in about 15 ms instead of 130 ms ([574e177](https://github.com/niklas-heer/sceno/commit/574e1779a95737ee9af4be021541709971ed433e)).
+* With **Snap** on, drag a shape toward an open slot to preview its new position and routes. Dropping it writes a relative position such as `below=queue`. Hold **Alt** or turn off **Snap** for four-pixel nudges ([574e177](https://github.com/niklas-heer/sceno/commit/574e1779a95737ee9af4be021541709971ed433e)).
+* Drag guides stay visible for shapes inside groups, and Studio retries a preview that failed ([ece695d](https://github.com/niklas-heer/sceno/commit/ece695d541b31ea55e4c341988307bbe649b8dfc)).
+
+### Traffic lab
+* Open **Traffic lab** in Studio to see how fast a queue grows during a traffic spike. Turn on **Autoscale** or raise worker capacity to clear the backlog. **Save HTML** creates an offline copy, and **Edit snapshot** opens the current frame as editable KDL ([5260860](https://github.com/niklas-heer/sceno/commit/5260860cbef8882a4dc3f6b44ea8f797ec1c2584), [cffc4d3](https://github.com/niklas-heer/sceno/commit/cffc4d3f357628509b71754334915f6927d7d428)).
+* The queue length, autoscaling advice and animation now show the same step ([b7e8854](https://github.com/niklas-heer/sceno/commit/b7e88542f78c661c6390adeac62994505e18f73d)).
+* To run one step from the command line, use `sceno expand -i rust/examples/traffic.mr --data rust/examples/traffic.input`. The [Traffic lab guide](https://github.com/niklas-heer/sceno/blob/v0.6.2/rust/README.md#try-traffic-lab) explains the model.
+
+### Morrow components
+* When you edit the input of a Morrow component, Studio reuses the checked program instead of compiling the unchanged script again. Every run still gets its own limits ([7a854de](https://github.com/niklas-heer/sceno/commit/7a854dedca5ca7e085537bb49346f4d58bbcf5d1)).
+
+[View all changes since v0.6.1](https://github.com/niklas-heer/sceno/compare/v0.6.1...v0.6.2)
+
 ## [0.6.1](https://github.com/niklas-heer/sceno/releases/tag/v0.6.1) (2026-12-21)
 
 You can now build Sceno, run its compatibility tests and prepare releases without installing Go. Existing diagrams and CLI commands work as before.
