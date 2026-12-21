@@ -84,13 +84,15 @@ cargo test --manifest-path rust/Cargo.toml --locked --test contract
 
 ## docs-diagram
 
-> Regenerate the README "How it works" diagram from KDL
+> Regenerate both README diagrams from KDL
 
 ```sh
 test -x ./sceno || mask build
 ./sceno validate -i examples/how-it-works.kdl --json | grep -q '"ok": true'
 ./sceno render -i examples/how-it-works.kdl -o docs/how-it-works.png --format png
-echo "updated docs/how-it-works.png"
+./sceno validate -i rust/examples/illustrated.kdl --json | grep -q '"ok": true'
+./sceno render -i rust/examples/illustrated.kdl -o docs/illustrated.png
+echo "updated docs/how-it-works.png and docs/illustrated.png"
 ```
 
 ## verify

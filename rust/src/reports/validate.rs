@@ -39,6 +39,7 @@ impl Recommendation {
 pub struct Diag {
     pub ok: bool,
     pub input: String,
+    pub(super) command_input: String,
     pub version: String,
     pub errors: Vec<Diagnostic>,
     pub warnings: Vec<Diagnostic>,
@@ -116,6 +117,16 @@ impl Diag {
         let mut diag = Diag {
             ok: r.ok,
             input: input.into(),
+            command_input: {
+                use sceno_rs::engine::RenderStyle;
+                let suffix = match r.style_override {
+                    Some(RenderStyle::Illustrated) => " --style illustrated",
+                    Some(RenderStyle::Polished) => " --style polished",
+                    Some(RenderStyle::Sketch) => " --style sketch",
+                    None => "",
+                };
+                format!("{}{suffix}", quote_path(input))
+            },
             version: version.into(),
             errors,
             warnings,
@@ -135,7 +146,7 @@ impl Diag {
 
     /// Go `Report.Enrich`.
     fn enrich(&mut self) {
-        let input = quote_path(&self.input);
+        let input = &self.command_input;
         if self.ok {
             self.summary = "Spec is valid; safe to render.".into();
             self.next_steps = vec![
@@ -217,7 +228,7 @@ impl Diag {
                 &w.example,
             );
         }
-        let input = quote_path(&self.input);
+        let input = &self.command_input;
         if self.ok && self.warnings.is_empty() {
             add(
                 3,

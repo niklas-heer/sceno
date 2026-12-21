@@ -4,7 +4,7 @@ mod preview;
 mod publication;
 mod reports;
 use publication::{fonts, html, standalone};
-use sceno_rs::engine::{Report, evaluate_with_fix};
+use sceno_rs::engine::{RenderStyle, Report, evaluate_for_render};
 use serde_json::json;
 use std::{
     env, fs,
@@ -15,11 +15,11 @@ use std::{
 const HELP: &str = "Sceno · diagrams and slides from KDL
   sceno init [-o diagram.kdl] [--template NAME] [--list] [--force] [--json]
   sceno preview FILE [--port N] [--no-open]
-  sceno validate -i FILE [--json] [-fix=false]
-  sceno advise -i FILE [--json] [--no-fix] [--ai [--ai-cmd CMD]]
-  sceno describe -i FILE [--json] [--no-fix]
+  sceno validate -i FILE [--style STYLE] [--json] [-fix=false]
+  sceno advise -i FILE [--style STYLE] [--json] [--no-fix] [--ai [--ai-cmd CMD]]
+  sceno describe -i FILE [--style STYLE] [--json] [--no-fix]
   sceno render -i FILE -o BASE [-format svg,png,pdf,html,slides,walkthrough | --all]
-               [--style polished|sketch] [--slide N] [--no-fix] [--json-errors]
+               [--style polished|illustrated|sketch] [--slide N] [--no-fix] [--json-errors]
   sceno expand -i COMPONENT.mr --data INPUT [--raw]
   sceno docs [TOPIC] [--json]
   sceno version [--json]
@@ -43,7 +43,7 @@ struct Options {
     compact: bool,
     json_errors: bool,
     no_fix: bool,
-    sketch: bool,
+    style: Option<RenderStyle>,
     ai: bool,
     ai_cmd: Option<String>,
     /// `expand`: print the generated KDL even when it does not validate.
@@ -131,12 +131,18 @@ fn options(
                 .ok_or_else(|| format!("missing value for {flag}"))
         };
         match key {
-            "style" if command == "render" => {
-                opt.sketch = match value()?.as_str() {
-                    "polished" => false,
-                    "sketch" => true,
-                    s => return Err(format!("unknown style {s}, choose polished or sketch")),
-                }
+            "style" if command != "expand" => {
+                let style = value()?;
+                opt.style = Some(match style.as_str() {
+                    "polished" => RenderStyle::Polished,
+                    "sketch" => RenderStyle::Sketch,
+                    "illustrated" => RenderStyle::Illustrated,
+                    s => {
+                        return Err(format!(
+                            "unknown style {s}, choose polished, illustrated or sketch"
+                        ));
+                    }
+                });
             }
             "fix" if command == "validate" => opt.no_fix = !flag_bool(inline, key)?,
             "no-fix" if command != "expand" => opt.no_fix = flag_bool(inline, key)?,
@@ -419,7 +425,11 @@ fn run(mut args: Vec<String>) -> Result<bool, String> {
             if command == "expand" {
                 expanded = Some(expand(&source, &opt)?);
             }
-            evaluate_with_fix(expanded.as_deref().unwrap_or(&source), !opt.no_fix)
+            evaluate_for_render(
+                expanded.as_deref().unwrap_or(&source),
+                !opt.no_fix,
+                opt.style,
+            )
         }
         Err(message) if matches!(command, "validate" | "render") => Report {
             errors: vec![sceno_rs::model::Issue {

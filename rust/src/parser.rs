@@ -120,7 +120,7 @@ const ICON_POSITIONS: &[&str] = &[
 
 /// Parses and validates a sceno KDL document.
 pub fn parse(source: &str) -> Result<Vec<Diagram>, Vec<Issue>> {
-    parse_detailed(source).map_err(|failure| failure.issues)
+    parse_detailed(source, None).map_err(|failure| failure.issues)
 }
 
 pub(crate) struct ParseFailure {
@@ -128,12 +128,33 @@ pub(crate) struct ParseFailure {
     pub syntax: bool,
 }
 
-pub(crate) fn parse_detailed(source: &str) -> Result<Vec<Diagram>, ParseFailure> {
+/// Resolve the requested card style before measurement and routing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RenderStyle {
+    Polished,
+    Illustrated,
+    Sketch,
+}
+
+pub(crate) fn parse_detailed(
+    source: &str,
+    style: Option<RenderStyle>,
+) -> Result<Vec<Diagram>, ParseFailure> {
     let syntax = |e: ParseError| ParseFailure {
         issues: vec![e.into_issue()],
         syntax: true,
     };
     let mut spec = parse_source(source).map_err(syntax)?;
+    // Keep invalid source styles visible to validation, even with a CLI override.
+    match (style, spec.style.as_str()) {
+        (Some(RenderStyle::Illustrated), "" | "polished" | "sketch") => {
+            spec.style = "illustrated".into()
+        }
+        (Some(RenderStyle::Polished | RenderStyle::Sketch), "illustrated") => {
+            spec.style = "polished".into()
+        }
+        _ => {}
+    }
     apply_defaults(&mut spec);
     check_colors(&spec).map_err(syntax)?;
     let mut issues = validate::validate(&spec);
@@ -1324,11 +1345,12 @@ fn apply_defaults(spec: &mut Spec) {
     if spec.style.is_empty() {
         spec.style = "polished".to_string();
     }
+    let illustrated = spec.style == "illustrated";
     if bounded(spec.gap) && spec.gap <= 0.0 {
-        spec.gap = 28.0;
+        spec.gap = if illustrated { 56.0 } else { 28.0 };
     }
     if bounded(spec.padding) && spec.padding <= 0.0 {
-        spec.padding = 20.0;
+        spec.padding = if illustrated { 16.0 } else { 20.0 };
     }
     let all = spec
         .nodes
@@ -1339,13 +1361,28 @@ fn apply_defaults(spec: &mut Spec) {
         let set = |n: &mut NodeSpec, key: &str, value: &str| {
             n.props.insert(key.to_string(), value.to_string());
         };
+        let card = illustrated
+            && matches!(n.kind.as_str(), "box" | "actor")
+            && !n.icon.is_empty()
+            && n.props.get("iconPos").is_none_or(|pos| pos == "top");
+        if card {
+            set(n, "iconPos", "top");
+            set(n, "illustrated", "true");
+        }
         if n.stroke.is_empty() {
-            n.stroke = "#e2e8f0".to_string();
-            set(n, "stroke", "#e2e8f0");
+            let stroke = if !illustrated {
+                "#e2e8f0"
+            } else if spec.theme.trim().eq_ignore_ascii_case("dark") {
+                "#455981"
+            } else {
+                "#b4bfd2"
+            };
+            n.stroke = stroke.into();
+            set(n, "stroke", stroke);
         }
         if bounded(n.font_size) && n.font_size <= 0.0 {
-            n.font_size = 14.0;
-            set(n, "fontSize", "14");
+            n.font_size = if card { 16.0 } else { 14.0 };
+            set(n, "fontSize", if card { "16" } else { "14" });
         }
         match n.kind.as_str() {
             "infobox" if n.accent.is_empty() => {
@@ -1498,6 +1535,7 @@ fn build(spec: Spec) -> Vec<Diagram> {
         layout: spec.layout.clone(),
         theme,
         aspect,
+        deck_scale: None,
         gap: spec.gap,
         padding: spec.padding,
         props,

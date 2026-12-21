@@ -3,7 +3,7 @@
 use super::catalog;
 use super::scene::{Finding, dedupe};
 use super::validate::{Diag, Recommendation};
-use super::{Facts, list, num, quote_path};
+use super::{Facts, list, num};
 use serde_json::{Map, Value, json};
 
 const HINT: &str = "Stack validation uses layered 2D planes (lanes→structure→edges→annotations→nodes→labels). Run sceno docs guide --json for shape catalog.";
@@ -145,7 +145,7 @@ fn advice(facts: &Facts, input: &str, version: &str) -> Advice {
     let mut seen = std::collections::BTreeSet::new();
     recommendations.retain(|r| seen.insert((r.category, r.message.clone())));
     let (summary, next_steps) = if diag.ok {
-        let input = quote_path(input);
+        let input = &diag.command_input;
         let mut steps = vec![
             format!("sceno describe -i {input} --json"),
             format!("sceno render -i {input} -o output/sceno"),

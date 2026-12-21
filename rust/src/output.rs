@@ -133,7 +133,8 @@ pub(super) fn render(report: &Report, opt: &Options) -> Result<(), String> {
         Some(_) => return Err(format!("choose a slide from 1 to {}", report.slides.len())),
         None => &report.slides[..],
     };
-    if !opt.sketch
+    let sketch = opt.style == Some(super::RenderStyle::Sketch);
+    if !sketch
         && slides
             .iter()
             .any(|d| d.props.get("style").is_some_and(|s| s == "sketch"))
@@ -142,7 +143,7 @@ pub(super) fn render(report: &Report, opt: &Options) -> Result<(), String> {
             "KDL style=sketch sets connector routing. Use --style sketch for hand-drawn shapes."
         );
     }
-    let paint = if opt.sketch { sketch_svg } else { svg };
+    let paint = if sketch { sketch_svg } else { svg };
     let svgs: Vec<_> = slides.iter().map(paint).collect();
     let css = std::sync::LazyLock::new(fonts);
     let mut files = Vec::new();

@@ -277,3 +277,144 @@ fn disabling_fix_keeps_overlap_and_reports_it() {
     assert!(fixed.nodes[0].rect.right() + 16.0 <= 50.0 + 1e-9);
     assert_eq!(fixed.nodes[0].rect.y, grid_a.y);
 }
+
+fn placed_single(n: Node) -> Node {
+    let mut d = Diagram {
+        layout: "auto".into(),
+        nodes: vec![n],
+        ..Diagram::default()
+    };
+    let issues = place(&mut d);
+    assert!(issues.is_empty(), "{issues:?}");
+    d.nodes.remove(0)
+}
+
+fn illustrated(kind: &str, label: &str, subtitle: &str, extra: &[(&str, &str)]) -> Node {
+    let mut props = vec![
+        ("icon", "server"),
+        ("iconPos", "top"),
+        ("illustrated", "true"),
+    ];
+    props.extend_from_slice(extra);
+    let mut n = node(kind, "card", label, &props);
+    n.subtitle = subtitle.to_string();
+    n
+}
+
+/// Checks the illustrated geometry contract and returns the content layout.
+fn assert_illustrated_card(n: &Node) -> ContentLayout {
+    let cl = content_layout(n);
+    let r = n.rect;
+    assert_eq!(cl.icon_size, 88.0);
+    assert!(r.w >= 144.0, "card width {}", r.w);
+    // Icon centered horizontally on the card, inside the writable region.
+    assert!((cl.icon_x + 44.0 - r.w / 2.0).abs() < 0.5, "{cl:?} {r:?}");
+    assert!(cl.icon_y >= cl.writable_y - 1e-9);
+    let icon_bottom = cl.icon_y + 88.0;
+    let fs = cl.font_size;
+    // 10px between the icon and the label's cap height.
+    let text_top = if cl.title_lines > 0 {
+        cl.title_start_y - fs * 0.75
+    } else {
+        cl.subtitle_y - cl.subtitle_size * 0.75
+    };
+    assert!((text_top - icon_bottom - 10.0).abs() < 1e-9, "{cl:?}");
+    // Balanced vertical padding around the icon + text group.
+    let text_bottom = if cl.has_subtitle {
+        assert!(cl.subtitle_y > cl.title_start_y);
+        cl.subtitle_y + cl.subtitle_size * 0.25
+    } else {
+        cl.title_start_y + (cl.title_lines - 1) as f64 * cl.title_line_h + fs * 0.25
+    };
+    let top_pad = cl.icon_y - cl.writable_y;
+    let bottom_pad = cl.writable_y + cl.writable_h - text_bottom;
+    assert!(
+        (top_pad - bottom_pad).abs() < 1e-6,
+        "{top_pad} vs {bottom_pad}"
+    );
+    assert!(top_pad >= 12.0 - 1e-6, "{top_pad}");
+    assert_eq!(text_overflow(n), (0.0, 0.0));
+    cl
+}
+
+#[test]
+fn illustrated_box_reserves_large_top_icon() {
+    let n = placed_single(illustrated("box", "API", "", &[]));
+    let cl = assert_illustrated_card(&n);
+    assert_eq!(n.rect.w, 144.0);
+    assert!(!cl.inline_icon);
+    assert!(n.rect.h >= 88.0 + 10.0 + 24.0);
+}
+
+#[test]
+fn illustrated_card_with_subtitle_and_wide_label() {
+    let n = placed_single(illustrated(
+        "box",
+        "Payment Orchestration Service",
+        "handles retries and refunds",
+        &[],
+    ));
+    assert_illustrated_card(&n);
+    let width = text_width("Payment Orchestration Service", 14.0, false);
+    assert!(n.rect.w > 144.0 && n.rect.w >= width, "{:?}", n.rect);
+}
+
+#[test]
+fn illustrated_actor_and_multiline_label() {
+    let n = placed_single(illustrated("actor", "Customer\nSupport", "", &[]));
+    let cl = assert_illustrated_card(&n);
+    assert_eq!(cl.title_lines, 2);
+    let n = placed_single(illustrated("person", "", "Ops on call", &[]));
+    assert_illustrated_card(&n);
+}
+
+#[test]
+fn illustrated_card_honors_minimum_width_over_explicit_size() {
+    let n = placed_single(illustrated("box", "DB", "", &[("w", "100"), ("h", "200")]));
+    assert_illustrated_card(&n);
+    assert_eq!((n.rect.w, n.rect.h), (144.0, 200.0));
+    let n = placed_single(illustrated("box", "DB", "", &[("w", "200"), ("h", "200")]));
+    assert_illustrated_card(&n);
+    assert_eq!((n.rect.w, n.rect.h), (200.0, 200.0));
+}
+
+#[test]
+fn illustrated_card_keeps_exact_geometry_in_hybrid_layout() {
+    let mut d = Diagram {
+        layout: "hybrid".into(),
+        nodes: vec![illustrated("box", "Edge", "", &[("x", "37"), ("y", "53")])],
+        ..Diagram::default()
+    };
+    assert!(place(&mut d).is_empty());
+    let n = &d.nodes[0];
+    assert_eq!((n.rect.x, n.rect.y), (37.0, 53.0));
+    assert_illustrated_card(n);
+}
+
+#[test]
+fn illustrated_prop_is_ignored_outside_its_contract() {
+    let plain = |kind: &str, props: &[(&str, &str)]| {
+        let mut with = props.to_vec();
+        with.push(("illustrated", "true"));
+        let a = placed_single(node(kind, "card", "Label", props));
+        let b = placed_single(node(kind, "card", "Label", &with));
+        assert_eq!(a.rect, b.rect, "{kind} {props:?}");
+        assert_eq!(content_layout(&a), content_layout(&b), "{kind} {props:?}");
+        assert_eq!(content_layout(&b).icon_size, 20.0);
+    };
+    plain("cylinder", &[("icon", "database"), ("iconPos", "top")]);
+    plain("box", &[("icon", "server"), ("iconPos", "top-left")]);
+    plain("box", &[("iconPos", "top")]);
+    plain("actor", &[("icon", "user"), ("iconPos", "bottom")]);
+    let n = placed_single(node(
+        "box",
+        "card",
+        "Label",
+        &[
+            ("icon", "server"),
+            ("iconPos", "top"),
+            ("illustrated", "false"),
+        ],
+    ));
+    assert_eq!(content_layout(&n).icon_size, 20.0);
+}

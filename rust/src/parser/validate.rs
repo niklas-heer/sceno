@@ -41,11 +41,14 @@ pub(super) fn validate(spec: &Spec) -> Vec<Issue> {
             "Use layout=auto, layout=hybrid, or layout=free.",
         )];
     }
-    if !matches!(spec.style.as_str(), "" | "polished" | "sketch") {
+    if !matches!(
+        spec.style.as_str(),
+        "" | "polished" | "sketch" | "illustrated"
+    ) {
         return vec![issue(
             CODE_PARSE,
             format!("unknown style {}", quote(&spec.style)),
-            "Use style=polished or style=sketch.",
+            "Use style=polished, style=illustrated or style=sketch.",
         )];
     }
     if !matches!(spec.aspect.as_str(), "" | "16x9" | "4x3") {

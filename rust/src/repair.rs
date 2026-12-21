@@ -336,6 +336,7 @@ fn same_scene(
 /// The author-declared scene with all computed placement and routing cleared.
 fn declared(d: &Diagram) -> Diagram {
     let mut d = d.clone();
+    d.deck_scale = None;
     for n in &mut d.nodes {
         n.rect = Rect::default();
         n.column = 0;

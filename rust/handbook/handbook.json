@@ -78,7 +78,7 @@
       "sceno render -i f -o out -format slides": "HTML presentation (16:9 by default; slide=4x3 supported)",
       "sceno render -i f -o out -format walkthrough": "Write out.walkthrough.html. Each slide can set caption= and a counter such as meter=\"Queued jobs\" start=0 end=1200 durationMs=1500. Counts range from 0 to 1000000000. Timing ranges from 100 to 6000 ms. Request walkthrough separately from --all.",
       "sceno render -i f -o out": "Export PNG by default. Use -format svg,pdf for both or --all for SVG, PNG, PDF, HTML and slides.",
-      "sceno validate -i f --json": "Check spec + layout; returns ok, errors, next_steps",
+      "sceno validate -i f --json": "Check spec + layout; returns ok, errors, next_steps. Exits 0 when valid, 1 for an invalid diagram or unreadable file, 2 for a usage error",
       "sceno version [--json]": "Tool version and build metadata"
     },
     "diagram_properties": {
@@ -92,7 +92,7 @@
       "muted": "Override muted surface color",
       "padding": "Canvas padding (default 20)",
       "slide": "16x9 or 4x3 — frame exports as presentation slides",
-      "style": "polished (default), sketch",
+      "style": "polished (default), sketch, or illustrated. Illustrated draws large vector icons above labels on boxes and actors in both light and dark themes. Set iconPos=top-left to keep one icon inline. Pass --style illustrated to validate, advise, describe or render to try it without editing the file.",
       "subtitle": "Subtitle under title",
       "theme": "light or dark — colors for slides/SVG/HTML",
       "title": "Diagram title (quoted if spaces)",
@@ -108,7 +108,7 @@
       "fontSize": "Preferred label size in pixels. Sceno can shrink the text to fit the shape.",
       "icon": "Catalog icon name",
       "iconPos": "Icon placement: top-left (default inline), top, top-right, center, bottom-left, bottom, bottom-right",
-      "lang": "Code language (go, json, yaml, bash, kdl)",
+      "lang": "Code block language: go, json, yaml, bash, kdl or text",
       "layer": "Column index (auto layout)",
       "leftOf": "First free grid slot to the left of a shape in the same row",
       "near": "Try right, below, left and above the named shape, then repeat one step farther out",
@@ -116,7 +116,7 @@
       "parent": "Parent lane/container id",
       "rightOf": "First free grid slot to the right of a shape on this slide, e.g. rightOf=api",
       "row": "Row within column",
-      "source": "Code body for shape code (use \\n)",
+      "source": "Code body for a standalone code block, as in code snip \"main.go\" lang=go source=\"return 1\". Use \\n for line breaks.",
       "stroke": "Border color (CSS)",
       "subtitle": "Second line of text",
       "w, h": "Minimum width/height (auto-expands for text)",
@@ -150,7 +150,7 @@
       "Set fromSide/toSide when edges cross nodes; increase gap for dense diagrams",
       "Use theme=dark for slide decks; background=transparent for embed overlays",
       "Group related nodes in columns (layer/at); avoid single-node orphan columns when possible",
-      "Preview uses polished shapes. Pass --style sketch to draw hand-drawn outlines on a light canvas in every CLI export. Use polished for distinct shape silhouettes and dark themes.",
+      "Preview uses polished shapes by default. Set style=illustrated to try large icons. For hand-drawn outlines, run render with --style sketch.",
       "Slides: one slide block per screen; mix sceno shapes and code blocks as needed",
       "Use infobox, info, tip, warning, or note for callouts — accent stripe + subtitle",
       "Pair icons with shape kind: database→cylinder, cloud→cloud; sceno docs icons for pairings",
@@ -190,10 +190,10 @@
       "repairs": "Select Review a repair to compare the source and measured movement for a proposed collision fix. Apply repair is available only when the move resolves that collision without adding or worsening structural findings. Other findings can remain.",
       "source": "Edit in Source or your preferred editor. Ctrl/Cmd+S and Ctrl/Cmd+Enter save. Escape leaves the editor. If the file changes on disk, Sceno preserves the draft and flags the conflict.",
       "start": "sceno preview file.kdl opens an authenticated loopback browser session; --no-open prints its URL and --port chooses a port; Ctrl-C stops the session",
-      "style": "Preview uses polished shapes. Pass --style sketch to draw hand-drawn outlines on a light canvas in every CLI export. Use polished for distinct shape silhouettes and dark themes.",
+      "style": "Preview uses polished shapes by default. Set style=illustrated to try large icons. For hand-drawn outlines, run render with --style sketch.",
       "undo": "Undo change restores session source saves or repairs; external file changes invalidate pending repair proposals and Undo history"
     },
-    "code_shape": "code (lang=, source=) — syntax-highlighted block for slides"
+    "code_shape": "Standalone statement, not shape code: code snip \"main.go\" lang=go source=\"return 1\" — syntax-highlighted block for slides"
   },
   "shapes": {
     "usage": "shape KIND id \"Label\" props...",
@@ -336,7 +336,7 @@
         "aliases": [
           "codeblock"
         ],
-        "use": "Syntax-highlighted block (lang=, source=)"
+        "use": "Syntax-highlighted block. Write it as a standalone statement: code snip \"main.go\" lang=go source=\"return 1\""
       }
     ]
   },
@@ -1176,9 +1176,9 @@
       "Evaluate once per command — validate and render share one engine::Report",
       "Local preview binds loopback with session authentication, watches atomic editor saves, checks revisions before writes, and preserves invalid source for repair without rendering it",
       "Repair preview re-evaluates exact offered source edits and reports measured movement; Apply rechecks the current revision and evidence; Undo is limited to changes from the current session",
-      "Preview always uses polished SVG; invalid source retains a marked last-valid canvas with inspection disabled; exports are checked against the visible source revision",
-      "PNG and PDF export rasterize or convert the polished SVG and return errors instead of silently switching to a different renderer",
-      "Preview uses polished shapes. Pass --style sketch to draw hand-drawn outlines on a light canvas in every CLI export. Use polished for distinct shape silhouettes and dark themes.",
+      "Preview follows style=illustrated. Invalid edits leave the last valid diagram visible and disable inspection and rendered exports.",
+      "PNG and PDF export rasterize or convert the rendered SVG and return errors instead of silently switching to a different renderer",
+      "Preview uses polished shapes by default. Set style=illustrated to try large icons. For hand-drawn outlines, run render with --style sketch.",
       "Render projects geometry; it must not re-derive validation rules",
       "Visual rules live in one catalog shared by validate, advise and docs",
       "Paint order and container backgrounds follow the stack planes; render and analysis use the same order",

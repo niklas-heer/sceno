@@ -54,7 +54,7 @@ sceno render -i your.kdl -o output/sceno
 
 For interactive work, run `sceno init --list [--json]` to choose a validated starter, then `sceno preview file.kdl`. The local preview supports source editing, measured geometry inspection, and **Review a repair → Apply repair → Undo change**. Repairs must match current engine suggestions and resolve the targeted issue without structural regressions; they never silently change labels, remove shapes, or allow overlap. Other findings can remain after a successful repair. External edits invalidate pending repairs and session Undo history; browser drafts are preserved for conflict resolution.
 
-The preview always uses polished rendering. Invalid source retains a visibly stale last-valid view with geometry inspection disabled, and export waits until structural findings are resolved. Preview SVG, PNG and HTML downloads use the selected slide. PDF and slides include the complete deck.
+Preview supports polished and illustrated diagrams. Use `diagram style=illustrated` with `icon=` on boxes and actors for large vector illustrations. Set `iconPos=top-left` to keep an icon inline. Invalid source retains a visibly stale last-valid view with geometry inspection disabled, and export waits until structural findings are resolved. Preview SVG, PNG and HTML downloads use the selected slide. PDF and slides include the complete deck.
 
 ## Stack validation model
 

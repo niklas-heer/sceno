@@ -568,3 +568,71 @@ fn walkthrough_keeps_full_fonts_and_dark_surface_for_transparent_decks() {
     assert!(!html.contains("data:font/woff2;base64,"));
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn illustrated_style_is_measured_before_render_and_reported_at_actual_size() {
+    let dir = directory("illustrated");
+    fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("source.kdl");
+    let file = input.to_str().unwrap();
+    let source = include_str!("../examples/illustrated.kdl");
+    let svg = dir.join("view.svg");
+    let render = |args: &[&str]| {
+        let mut flags = vec!["render", "-o", svg.to_str().unwrap()];
+        flags.extend(args);
+        invoke(&flags, file, 0);
+        fs::read(&svg).unwrap()
+    };
+    fs::write(file, source).unwrap();
+    let from_source = render(&[]);
+    let classic = render(&["--style", "polished"]);
+    assert_ne!(from_source, classic);
+    let json: serde_json::Value =
+        serde_json::from_slice(&invoke(&["describe", "--json"], file, 0).stdout).unwrap();
+    let items = json["slides"][0]["engine"]["scene_stack"]["planes"]["nodes"]
+        .as_array()
+        .unwrap();
+    let icons: Vec<_> = items
+        .iter()
+        .filter_map(|item| item["content"].as_array())
+        .flatten()
+        .filter(|item| item["kind"] == "icon")
+        .collect();
+    assert_eq!(icons.len(), 6);
+    for icon in icons {
+        assert_eq!(icon["bounds"]["w"].as_f64(), Some(88.0));
+        assert_eq!(icon["bounds"]["h"].as_f64(), Some(88.0));
+    }
+    fs::write(file, source.replace(" style=illustrated", "")).unwrap();
+    assert!(classic == render(&[]));
+    assert!(from_source == render(&["--style", "illustrated"]));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn illustrated_style_errors_reproduce_with_the_suggested_command() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/worker-outage.kdl");
+    invoke(&["validate"], path, 0);
+    let args = ["validate", "--style", "illustrated", "--json"];
+    let result = invoke(&args, path, 1);
+    let data: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(data["input"], path);
+    assert!(
+        data["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["code"] == "collision")
+    );
+    assert!(
+        data["agent"]["next_steps"]
+            .to_string()
+            .contains("--style illustrated --json")
+    );
+    for command in ["advise", "describe"] {
+        let out = invoke(&[command, "--style", "illustrated", "--json"], path, 0);
+        let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["input"], path);
+        assert!(report.to_string().contains("edge_collision"));
+    }
+}

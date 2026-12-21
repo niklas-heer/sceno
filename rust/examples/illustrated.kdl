@@ -1,0 +1,17 @@
+diagram style=illustrated {
+  title "Order fulfillment"
+  subtitle "From checkout to delivery"
+
+  shape box shop "Storefront" icon=cloud subtitle="Web checkout"
+  shape box api "Orders API" icon=server subtitle="Verify payment" rightOf=shop
+  shape box db "Order store" icon=database subtitle="PostgreSQL" rightOf=api
+  shape box jobs "Job queue" icon=queue subtitle="Paid orders" below=db
+  shape box pack "Warehouse" icon=box subtitle="Pack and ship" leftOf=jobs
+  shape box mail "Dispatch email" icon=mail subtitle="Tracking link" leftOf=pack
+
+  edge shop -> api
+  edge api -> db
+  edge db -> jobs
+  edge jobs -> pack
+  edge pack -> mail
+}

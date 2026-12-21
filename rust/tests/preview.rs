@@ -441,3 +441,14 @@ fn walkthrough_download_contains_every_step_and_embeds_subset_fonts() {
     );
     assert!(response.text().contains("data-meter=\"Queued jobs\""));
 }
+
+#[test]
+fn preview_keeps_illustrated_vectors() {
+    let p = Preview::start("illustrated", include_str!("../examples/illustrated.kdl"));
+    let state = p.state();
+    assert_eq!(state["render_ready"], true);
+    let svg = state["slides"][0]["svg"].as_str().unwrap();
+    assert_eq!(svg.matches("scale(0.916667)").count(), 6);
+    assert!(svg.contains("#174aff"));
+    assert!(svg.contains("stroke-dasharray"));
+}

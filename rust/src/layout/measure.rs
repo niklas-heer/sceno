@@ -11,6 +11,19 @@ pub const ICON_PAD: f64 = 12.0;
 pub const SNAP_UNIT: f64 = 4.0;
 pub const INLINE_ICON_GAP: f64 = 12.0;
 pub const SHAPE_BORDER_CLEARANCE: f64 = 6.0;
+/// Illustrated cards: a large icon centered above the label.
+pub const ILLUSTRATED_ICON_SIZE: f64 = 88.0;
+/// Visual gap between the icon's bottom and the label's cap height.
+pub const ILLUSTRATED_ICON_GAP: f64 = 10.0;
+/// Minimum outer card width for illustrated nodes.
+pub const ILLUSTRATED_MIN_W: f64 = 144.0;
+/// Equal top/bottom padding inside the writable region.
+const ILLUSTRATED_PAD_Y: f64 = 12.0;
+/// Gap between the title's descender and the subtitle's cap height.
+const ILLUSTRATED_SUB_GAP: f64 = 6.0;
+/// Cap-height and descender fractions of the font size (Inter metrics).
+const CAP_RATIO: f64 = 0.75;
+const DESCENT_RATIO: f64 = 0.25;
 const SHAPE_SCANLINES: usize = 48;
 const MIN_AUTO_FONT_SIZE: f64 = 10.0;
 
@@ -167,6 +180,16 @@ pub fn writable_rect(n: &LNode, rect: Rect, aspect: f64) -> Rect {
     };
     let kind = n.kind.as_str();
     let clearance = SHAPE_BORDER_CLEARANCE + shape_stroke_width(kind) / 2.0;
+    if n.illustrated {
+        // Cards have rectangular interiors. Reserve the same inset on all
+        // four sides, independent of how wide or tall the text makes them.
+        return rect_of(
+            r.x + clearance,
+            r.y + clearance,
+            (r.w - 2.0 * clearance).max(0.0),
+            (r.h - 2.0 * clearance).max(0.0),
+        );
+    }
     if kind == "actor" && n.icon.is_empty() {
         let figure = actor_figure(r, !n.label.is_empty() || !n.subtitle.is_empty());
         let available = rect_of(
@@ -447,6 +470,8 @@ struct Requirements {
     required_h: f64,
     inline: bool,
     top_icon: bool,
+    /// Illustrated only: height of icon + gap + visual text block.
+    group_h: f64,
 }
 
 fn label_lines(label: &str) -> Vec<&str> {
@@ -501,6 +526,9 @@ fn requirements(n: &LNode, fs: f64) -> Requirements {
     if inline {
         group_w += ICON_SIZE + INLINE_ICON_GAP;
     }
+    if n.illustrated {
+        return illustrated_requirements(n, fs, line_h, lines.len(), pad_x, text_block_w);
+    }
     let required_w = group_w + pad_x * 2.0;
     let mut required_h = pad_y * 2.0 + top_band + title_block_h + sub_block_h + bottom_band;
     if !n.subtitle.is_empty() && !lines.is_empty() {
@@ -526,6 +554,67 @@ fn requirements(n: &LNode, fs: f64) -> Requirements {
         required_h: required_h.max(1.0),
         inline,
         top_icon,
+        group_h: 0.0,
+    }
+}
+
+/// Visual height of the illustrated text block: from the first title cap
+/// top to the last descender (title, then subtitle).
+fn illustrated_text_h(
+    fs: f64,
+    subtitle_size: f64,
+    line_h: f64,
+    lines: usize,
+    subtitle: bool,
+) -> f64 {
+    let mut h = 0.0;
+    if lines > 0 {
+        h += (lines - 1) as f64 * line_h + fs * (CAP_RATIO + DESCENT_RATIO);
+    }
+    if subtitle {
+        if lines > 0 {
+            h += ILLUSTRATED_SUB_GAP;
+        }
+        h += subtitle_size * (CAP_RATIO + DESCENT_RATIO);
+    }
+    h
+}
+
+fn illustrated_requirements(
+    n: &LNode,
+    fs: f64,
+    line_h: f64,
+    lines: usize,
+    pad_x: f64,
+    text_block_w: f64,
+) -> Requirements {
+    let subtitle_size = fs * 0.85;
+    let has_sub = !n.subtitle.is_empty();
+    let text_h = illustrated_text_h(fs, subtitle_size, line_h, lines, has_sub);
+    let group_h = ILLUSTRATED_ICON_SIZE
+        + if text_h > 0.0 {
+            ILLUSTRATED_ICON_GAP + text_h
+        } else {
+            0.0
+        };
+    let group_w = text_block_w.max(ILLUSTRATED_ICON_SIZE);
+    Requirements {
+        font_size: fs,
+        subtitle_size,
+        line_h,
+        lines,
+        pad_x,
+        pad_y: ILLUSTRATED_PAD_Y,
+        top_band: 0.0,
+        bottom_band: 0.0,
+        title_block_h: lines as f64 * line_h,
+        sub_block_h: 0.0,
+        group_w,
+        required_w: group_w + pad_x * 2.0,
+        required_h: group_h + ILLUSTRATED_PAD_Y * 2.0,
+        inline: false,
+        top_icon: true,
+        group_h,
     }
 }
 
@@ -536,7 +625,7 @@ fn preferred_font(n: &LNode) -> f64 {
 fn fitted_font_size(n: &LNode, rect: Rect, preferred: f64) -> f64 {
     let fits = |fs: f64| {
         let req = requirements(n, fs);
-        let writable = writable_rect(n, rect, req.required_w / req.required_h);
+        let writable = writable_rect(n, rect, req.required_w / req.required_h.max(1.0));
         req.required_w <= writable.w + 0.5 && req.required_h <= writable.h + 0.5
     };
     if preferred >= MIN_AUTO_FONT_SIZE && fits(preferred) {
@@ -581,6 +670,13 @@ fn shape_min_w(kind: &str) -> f64 {
 
 fn fit_shape_for_content(n: &LNode, need_w: f64, need_h: f64) -> (f64, f64) {
     let kind = n.kind.as_str();
+    if n.illustrated {
+        let inset = SHAPE_BORDER_CLEARANCE * 2.0 + shape_stroke_width(kind);
+        return (
+            snap_up((need_w + inset).max(ILLUSTRATED_MIN_W)),
+            snap_up((need_h + inset).max(shape_min_h(kind))),
+        );
+    }
     let (mut w, mut h) = (need_w.max(shape_min_w(kind)), need_h.max(shape_min_h(kind)));
     let aspect = need_w / need_h.max(1.0);
     for _ in 0..24 {
@@ -650,6 +746,9 @@ pub fn build_content_layout(n: &LNode, rect: Rect, fit_placed: bool) -> ContentL
     if writable.w <= 0.0 || writable.h <= 0.0 {
         writable = rect_of(0.0, 0.0, layout_w, layout_h);
     }
+    if n.illustrated {
+        return illustrated_layout(n, &req, writable, font_size, min_w, min_h);
+    }
     let mut cl = ContentLayout {
         icon_size: ICON_SIZE,
         font_size,
@@ -700,6 +799,57 @@ pub fn build_content_layout(n: &LNode, rect: Rect, fit_placed: bool) -> ContentL
         cl.icon_y = y;
     }
     cl
+}
+
+/// Illustrated card interior: the icon, label and subtitle form one group
+/// centered in the writable region, so top and bottom padding match. Values
+/// are exact (unsnapped) node-relative coordinates.
+fn illustrated_layout(
+    n: &LNode,
+    req: &Requirements,
+    writable: Rect,
+    font_size: f64,
+    min_w: f64,
+    min_h: f64,
+) -> ContentLayout {
+    let has_subtitle = !n.subtitle.is_empty();
+    let group_top = writable.y + ((writable.h - req.group_h) / 2.0).max(0.0);
+    let text_top = group_top + ILLUSTRATED_ICON_SIZE + ILLUSTRATED_ICON_GAP;
+    let title_start_y = text_top + font_size * CAP_RATIO;
+    let subtitle_y = if !has_subtitle {
+        0.0
+    } else if req.lines > 0 {
+        let last_baseline = title_start_y + (req.lines - 1) as f64 * req.line_h;
+        last_baseline
+            + font_size * DESCENT_RATIO
+            + ILLUSTRATED_SUB_GAP
+            + req.subtitle_size * CAP_RATIO
+    } else {
+        text_top + req.subtitle_size * CAP_RATIO
+    };
+    let title_x = writable.x + req.pad_x;
+    ContentLayout {
+        icon_x: writable.x + (writable.w - ILLUSTRATED_ICON_SIZE) / 2.0,
+        icon_y: group_top,
+        icon_size: ILLUSTRATED_ICON_SIZE,
+        font_size,
+        subtitle_size: req.subtitle_size,
+        title_x,
+        title_start_y: if req.lines > 0 { title_start_y } else { 0.0 },
+        title_line_h: req.line_h,
+        title_lines: req.lines,
+        subtitle_x: title_x,
+        subtitle_y,
+        has_subtitle,
+        top_align: true,
+        inline_icon: false,
+        min_w,
+        min_h,
+        writable_x: writable.x,
+        writable_y: writable.y,
+        writable_w: writable.w,
+        writable_h: writable.h,
+    }
 }
 
 fn clamp_text_vertically(cl: &mut ContentLayout, req: &Requirements, writable: Rect) {
@@ -784,11 +934,11 @@ pub fn fit_size(n: &LNode) -> (f64, f64) {
         }
         return (w, h);
     }
-    if n.min_w > 0.0 && n.min_h > 0.0 {
+    if n.min_w > 0.0 && n.min_h > 0.0 && (!n.illustrated || n.min_w >= ILLUSTRATED_MIN_W) {
         let rect = rect_of(0.0, 0.0, snap_up(n.min_w), snap_up(n.min_h));
         let font = fitted_font_size(n, rect, preferred_font(n));
         let req = requirements(n, font);
-        let writable = writable_rect(n, rect, req.required_w / req.required_h);
+        let writable = writable_rect(n, rect, req.required_w / req.required_h.max(1.0));
         if req.required_w <= writable.w + 0.5 && req.required_h <= writable.h + 0.5 {
             return (rect.w, rect.h);
         }

@@ -26,7 +26,6 @@ const MAX_LABEL_AXIS_DRIFT: f64 = 6.0;
 const MIN_ARROW_TIP_SEPARATION: f64 = 14.0;
 const ICON_COLUMN: f64 = 36.0;
 const PAD_X: f64 = 28.0;
-const ICON_SIZE: f64 = 20.0;
 const MIN_EDGE_VISIBILITY: f64 = 0.82;
 
 /// Codes whose Go counterparts are stack engine findings. Existing issues with
@@ -1252,8 +1251,8 @@ fn icon_overlaps_label(n: &Node) -> bool {
     let icon = Rect {
         x: n.rect.x + cl.icon_x,
         y: n.rect.y + cl.icon_y,
-        w: ICON_SIZE,
-        h: ICON_SIZE,
+        w: cl.icon_size,
+        h: cl.icon_size,
     };
     let fs = if cl.font_size > 0.0 {
         cl.font_size

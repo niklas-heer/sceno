@@ -12,6 +12,8 @@ pub struct Diagram {
     pub layout: String,
     pub theme: String,
     pub aspect: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck_scale: Option<f64>,
     pub gap: f64,
     pub padding: f64,
     pub props: Props,

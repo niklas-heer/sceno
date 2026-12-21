@@ -1162,8 +1162,8 @@ pub fn content_items(n: &Node) -> Vec<(&'static str, String, Rect)> {
             Rect {
                 x: n.rect.x + cl.icon_x,
                 y: n.rect.y + cl.icon_y,
-                w: 20.,
-                h: 20.,
+                w: cl.icon_size,
+                h: cl.icon_size,
             },
         ));
     }

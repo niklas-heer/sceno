@@ -11,6 +11,7 @@ pub use color::valid_color;
 mod geom;
 mod highlight;
 mod icons;
+mod illustrated;
 mod sketch;
 
 pub use sketch::{sketch_page_theme, sketch_svg};
@@ -245,6 +246,17 @@ impl Palette {
     /// Like [`Palette::resolve`], starting from the light or dark base.
     fn resolve_as(d: &Diagram, dark: bool) -> Self {
         let mut p = if dark { Self::dark() } else { Self::light() };
+        if prop(&d.props, &["style"]) == Some("illustrated") {
+            p.bg_canvas = if dark { "#0c1529" } else { "#faf9f4" }.into();
+            p.bg_lane = if dark { "#121f38" } else { "#eff3fb" }.into();
+            p.bg_card = if dark { "#172541" } else { "#ffffff" }.into();
+            p.fg_primary = if dark { "#f5f7ff" } else { "#101932" }.into();
+            p.fg_secondary = if dark { "#e1ebff" } else { "#202e4a" }.into();
+            p.fg_muted = if dark { "#b4c6e7" } else { "#50617d" }.into();
+            p.edge_default = if dark { "#aecaff" } else { "#14264e" }.into();
+            p.edge_opacity = "1";
+            p.border = if dark { "#455981" } else { "#b4bfd2" }.into();
+        }
         let mut transparent = false;
         for (key, value) in &d.props {
             let key = key.trim();
@@ -396,11 +408,34 @@ struct SlideFrame {
     scale: f64,
 }
 
+/// Keep illustrated card and title sizes stable as the deck gains nodes.
+/// Compute once after routing, before any single slide is exported.
+pub(crate) fn fit_deck(slides: &mut [Diagram]) {
+    if slides.len() < 2 || prop(&slides[0].props, &["style"]) != Some("illustrated") {
+        return;
+    }
+    let scale = slides
+        .iter()
+        .filter_map(|d| {
+            let (w, h) = slide_size(&d.aspect)?;
+            Some(slide_frame(d, viewport(d), w, h).scale)
+        })
+        .reduce(f64::min);
+    for slide in slides {
+        slide.deck_scale = scale;
+    }
+}
+
 fn slide_frame(d: &Diagram, content: Rect, sw: f64, sh: f64) -> SlideFrame {
     let pad = if d.title.is_empty() { 72.0 } else { 96.0 };
     let sx = (sw - pad * 2.0) / content.w;
     let sy = (sh - pad * 2.0) / content.h;
-    let mut scale = sx.min(sy).min(1.2);
+    let limit = if prop(&d.props, &["style"]) == Some("illustrated") {
+        d.deck_scale.unwrap_or(3.25)
+    } else {
+        1.2
+    };
+    let mut scale = sx.min(sy).min(limit);
     if scale.is_nan() || scale <= 0.0 || !scale.is_finite() {
         scale = 1.0;
     }
@@ -486,7 +521,12 @@ fn content(b: &mut String, d: &Diagram, vp: Rect, paint: &Palette) {
     }
     // Arrowheads after nodes so tips meet borders visibly.
     for (i, (e, pts)) in d.edges.iter().zip(&paths).enumerate() {
-        arrow_head(b, i, e, pts, paint);
+        let arrow = if prop(&d.props, &["style"]) == Some("illustrated") {
+            &paint.edge_default
+        } else {
+            &paint.fg_muted
+        };
+        arrow_head(b, i, e, pts, arrow);
     }
 }
 
@@ -590,21 +630,40 @@ fn node_svg(b: &mut String, v: &NodeView, paint: &Palette) {
     let needs_layout = !v.icon.is_empty() || !n.label.is_empty() || !n.subtitle.is_empty();
     if needs_layout {
         let cl = content_layout(n);
+        let bg = if v.kind == "actor" && v.icon.is_empty() {
+            // An unboxed actor has a filled head but its label sits on the canvas.
+            color::luminance(&paint.bg_canvas)
+        } else {
+            color::luminance(v.fill.unwrap_or(&paint.bg_card))
+        };
         if !v.icon.is_empty() {
-            b.push_str(&icons::group(
-                v.icon,
-                n.rect.x + cl.icon_x,
-                n.rect.y + cl.icon_y,
-                cl.icon_size,
-                &esc(&paint.fg_secondary),
-            ));
+            let x = n.rect.x + cl.icon_x;
+            let y = n.rect.y + cl.icon_y;
+            let art = if cl.icon_size == crate::layout::ILLUSTRATED_ICON_SIZE {
+                illustrated::group(v.icon, x, y, cl.icon_size)
+            } else {
+                icons::group(
+                    v.icon,
+                    x,
+                    y,
+                    cl.icon_size,
+                    &esc(color::readable(bg, &paint.fg_secondary)),
+                )
+            };
+            b.push_str(&art);
         }
-        node_label(b, n, &cl, paint);
+        node_label(
+            b,
+            n,
+            &cl,
+            color::readable(bg, &paint.fg_primary),
+            color::readable(bg, &paint.fg_muted),
+        );
     }
     b.push_str("</g>");
 }
 
-fn node_label(b: &mut String, n: &Node, cl: &ContentLayout, paint: &Palette) {
+fn node_label(b: &mut String, n: &Node, cl: &ContentLayout, primary: &str, muted: &str) {
     let fs = cl.font_size;
     if !n.label.is_empty() {
         for (i, line) in n.label.split('\n').enumerate() {
@@ -617,10 +676,10 @@ fn node_label(b: &mut String, n: &Node, cl: &ContentLayout, paint: &Palette) {
                 n.rect.x + cl.writable_x + (cl.writable_w - text_width(line, fs, false)) / 2.0
             };
             let y = n.rect.y + cl.title_start_y + i as f64 * cl.title_line_h;
-            text_el(b, line, tx, y, fs, &paint.fg_primary, "500");
+            text_el(b, line, tx, y, fs, primary, "500");
         }
     }
-    node_subtitle(b, n, cl, &paint.fg_muted);
+    node_subtitle(b, n, cl, muted);
 }
 
 fn node_subtitle(b: &mut String, n: &Node, cl: &ContentLayout, color: &str) {
@@ -1018,7 +1077,7 @@ fn edge_stroke(b: &mut String, i: usize, e: &Edge, pts: &[Point], paint: &Palett
     );
 }
 
-fn arrow_head(b: &mut String, i: usize, e: &Edge, pts: &[Point], paint: &Palette) {
+fn arrow_head(b: &mut String, i: usize, e: &Edge, pts: &[Point], color: &str) {
     let Some((tip, prev)) = geom::arrow_geometry(pts) else {
         return;
     };
@@ -1032,7 +1091,7 @@ fn arrow_head(b: &mut String, i: usize, e: &Edge, pts: &[Point], paint: &Palette
         f2(t2.y),
         f2(t3.x),
         f2(t3.y),
-        esc(edge_color(e).unwrap_or(&paint.fg_muted))
+        esc(edge_color(e).unwrap_or(color))
     );
 }
 

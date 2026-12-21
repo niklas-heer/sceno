@@ -13,6 +13,7 @@ mod collision;
 mod fonts;
 mod grid;
 mod measure;
+pub(crate) use measure::ILLUSTRATED_ICON_SIZE;
 
 pub use fonts::{Weight, font_bytes, text_advance, text_width_weight};
 pub use grid::{ARROW_HEAD_DEPTH, EDGE_LABEL_CLEAR_RUN, edge_label_box, title_offset};
@@ -77,6 +78,8 @@ pub(crate) struct LNode {
     subtitle: String,
     icon: String,
     icon_pos: IconPos,
+    /// Illustrated card: large top icon (internal `illustrated=true` prop).
+    illustrated: bool,
     font_size: f64,
     code: String,
     layer: i32,
@@ -193,13 +196,20 @@ impl LNode {
         if kind == "code" && code.is_empty() && n.label.contains('\n') {
             code = n.label.clone();
         }
+        let icon = prop(n, &["icon"]).unwrap_or("").to_string();
+        let icon_pos = IconPos::parse(prop(n, &["iconPos", "icon-pos", "iconpos"]).unwrap_or(""));
+        let illustrated = prop(n, &["illustrated"]) == Some("true")
+            && !icon.is_empty()
+            && icon_pos == IconPos::Top
+            && matches!(kind.as_str(), "box" | "actor");
         let mut node = LNode {
             id: n.id.clone(),
             kind,
             label: n.label.clone(),
             subtitle: n.subtitle.clone(),
-            icon: prop(n, &["icon"]).unwrap_or("").to_string(),
-            icon_pos: IconPos::parse(prop(n, &["iconPos", "icon-pos", "iconpos"]).unwrap_or("")),
+            icon,
+            icon_pos,
+            illustrated,
             font_size,
             code,
             layer,

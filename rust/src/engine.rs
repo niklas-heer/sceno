@@ -8,6 +8,7 @@ use serde::Serialize;
 
 #[derive(Default)]
 pub struct Report {
+    pub style_override: Option<RenderStyle>,
     pub ok: bool,
     /// A syntax error prevents inspection. Semantic issues still support advice.
     pub syntax_error: bool,
@@ -65,12 +66,26 @@ pub fn evaluate(source: &str) -> Report {
 /// is set. Off, it backs `validate -fix=false` and `render -no-fix`: nodes
 /// keep their authored and grid positions and every overlap is an error.
 pub fn evaluate_with_fix(source: &str, fix_collisions: bool) -> Report {
-    let mut result = Report::default();
-    let mut slides = match parser::parse_detailed(source) {
+    evaluate_for_render(source, fix_collisions, None)
+}
+
+pub use crate::parser::RenderStyle;
+
+pub fn evaluate_for_render(
+    source: &str,
+    fix_collisions: bool,
+    style: Option<RenderStyle>,
+) -> Report {
+    let mut result = Report {
+        style_override: style,
+        ..Report::default()
+    };
+    let mut slides = match parser::parse_detailed(source, style) {
         Ok(slides) => slides,
         Err(failure) => {
             return Report {
                 errors: failure.issues,
+                style_override: style,
                 syntax_error: failure.syntax,
                 ..result
             };
@@ -105,6 +120,7 @@ pub fn evaluate_with_fix(source: &str, fix_collisions: bool) -> Report {
         .copied()
         .unwrap_or_default();
     result.ok = result.errors.is_empty() && !slides.is_empty();
+    render::fit_deck(&mut slides);
     result.slides = slides;
     result
 }

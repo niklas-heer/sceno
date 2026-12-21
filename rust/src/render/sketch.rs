@@ -24,8 +24,10 @@
 //! connectors with arrowheads, annotations, nodes, edge label pills.
 
 use super::{
-    PageTheme, Palette, Plane, canonical_kind, edge_color, edge_dashed, edge_label, esc, f0, f1,
-    f2, fmt_prec, geom, icons, plane_for, prop_color, slide_frame, slide_size, text_el, viewport,
+    PageTheme, Palette, Plane, canonical_kind,
+    color::{CONTRAST_PIVOT, luminance},
+    edge_color, edge_dashed, edge_label, esc, f0, f1, f2, fmt_prec, geom, icons, plane_for,
+    prop_color, slide_frame, slide_size, text_el, viewport,
 };
 use crate::layout::{Weight, content_layout, text_width, text_width_weight};
 use crate::model::{Diagram, Edge, Node, Point, Rect};
@@ -63,8 +65,6 @@ const DARK_FILL: &str = "#343a40";
 const DARK_STROKE: &str = "#868e96";
 const DARK_NOTE_FILL: &str = "#4d4318";
 const DARK_TEXTBOX_FILL: &str = "#25262b";
-/// Relative luminance where black and white text have equal contrast.
-const CONTRAST_PIVOT: f64 = 0.179;
 
 /// Resolved sketch colors for one diagram.
 struct Scheme {
@@ -167,46 +167,6 @@ pub fn sketch_page_theme(d: &Diagram) -> PageTheme {
     };
     t.foreground = s.ink.into();
     t
-}
-
-/// WCAG relative luminance of an opaque `#rgb`, `#rrggbb`, `rgb()` or a few
-/// common names. Anything else, including translucent colors, is `None`.
-fn luminance(color: &str) -> Option<f64> {
-    let c = color.trim().to_ascii_lowercase();
-    let rgb: [f64; 3] = if let Some(hex) = c.strip_prefix('#') {
-        let digit = |i: usize, w: usize| {
-            u8::from_str_radix(hex.get(i..i + w)?, 16)
-                .ok()
-                .map(|v| if w == 1 { v * 17 } else { v } as f64)
-        };
-        match hex.len() {
-            3 => [digit(0, 1)?, digit(1, 1)?, digit(2, 1)?],
-            6 => [digit(0, 2)?, digit(2, 2)?, digit(4, 2)?],
-            _ => return None,
-        }
-    } else if let Some(args) = c.strip_prefix("rgb(").and_then(|r| r.strip_suffix(')')) {
-        let parts: Vec<f64> = args
-            .split(|ch: char| ch == ',' || ch.is_whitespace())
-            .filter(|p| !p.is_empty())
-            .map(|p| p.parse::<f64>().ok().filter(|v| (0.0..=255.0).contains(v)))
-            .collect::<Option<_>>()?;
-        <[f64; 3]>::try_from(parts).ok()?
-    } else {
-        match c.as_str() {
-            "black" => [0.0; 3],
-            "white" => [255.0; 3],
-            _ => return None,
-        }
-    };
-    let lin = |v: f64| {
-        let v = v / 255.0;
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    Some(0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]))
 }
 
 /// Renders the diagram as hand-drawn SVG. A `16x9` or `4x3` aspect frames
