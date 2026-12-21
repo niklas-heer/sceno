@@ -168,8 +168,15 @@ function chapters({ guide, scenes, starter, diagram }) {
         section(
           "studio",
           "Edit a copy in Studio",
-          `<p>Choose <strong>Open</strong> to load a KDL file or <strong>Examples</strong> to start from a sample. Click a shape to jump to its source. Drag to nudge it in four-pixel steps. Studio cancels a move that would cause a collision.</p>
+          `<p>Choose <strong>Open</strong> to load a KDL file or <strong>Examples</strong> to start from a sample. Click a shape to jump to its source. Studio checks the first edit immediately. If you keep typing while the check runs, the next check uses your latest text.</p>
           <p>Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>S</kbd> to download your source. The original file stays untouched. While your text is invalid, you can still save the source. Fix the errors to export the drawing.</p>${edit("orders")}`,
+        ),
+        section(
+          "snap",
+          "Drag a shape into place",
+          `<p>With <strong>Snap</strong> on, drag a shape toward a dashed box. Studio previews the new routing. Drop when you see <strong>Below queue</strong> to write <code>below=queue</code> into the source. The shape will follow the queue if you move it to another grid slot.</p>
+          <p>Alignment guides also work with fixed positions. To skip the guides and nudge in four-pixel steps, hold <kbd>Alt</kbd> or turn off <strong>Snap</strong>. Press <kbd>Esc</kbd> to cancel. A red warning means the move is blocked. A rejected drop leaves your source and undo history intact.</p>
+          <p>For keyboard placement, focus a shape and press <kbd>Enter</kbd>. Choose a direction and an anchor, then select <strong>Place</strong>. Keep each shape on its own line so Studio can edit it.</p>`,
         ),
         section(
           "local",

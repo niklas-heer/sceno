@@ -383,7 +383,7 @@ textarea,
   outline-offset: 4px;
   border-radius: 5px;
 }
-#paper[inert] {
+#paper[inert]:has(+ #stale:not([hidden])) {
   opacity: 0.62;
 }
 #empty {
@@ -653,4 +653,95 @@ summary {
   #generator .bottom {
     padding-block: 6px;
   }
+}
+#snap[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--green);
+}
+#snap {
+  min-height: 30px;
+  padding: 0 7px;
+  gap: 5px;
+}
+#snap[aria-pressed='false'] {
+  color: var(--muted);
+}
+#snap:hover {
+  background: #dcece5;
+}
+@media (max-width: 1100px) {
+  #hint {
+    display: none;
+  }
+}
+@media (max-width: 530px) {
+  #snap span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  header {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  header button,
+  header button.primary {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .bottom button {
+    padding-inline: 4px;
+  }
+}
+#paper.moving,
+#paper.moving > svg {
+  overflow: visible;
+}
+#paper.moving [data-node] {
+  cursor: grabbing;
+}
+#paper.moving .origin {
+  outline: 2px solid #087c63;
+  outline-offset: 3px;
+}
+#paper.moving.blocked .origin {
+  outline-color: #be3929;
+  opacity: 0.73;
+}
+.projecting > :is([data-node], [data-edge], [data-edge-arrow], [data-edge-label]) {
+  opacity: 0;
+}
+#dragHint {
+  pointer-events: none;
+  position: fixed;
+  z-index: 4;
+  max-width: min(310px, 85vw);
+  background: #0b5548;
+  color: white;
+  border: 1px solid #ffffff50;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 6px 11px;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+#dragHint.blocked {
+  background: #a43125;
+}
+.targets rect,
+.targets path,
+.guides line {
+  stroke: #048b71;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.targets rect {
+  fill: #20c9970d;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.55;
+}
+.guides line {
+  stroke-dasharray: 5 3;
 }

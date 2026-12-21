@@ -1,6 +1,7 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const icons = {
+  magnet: 'M4 4v10a8 8 0 0 0 16 0V4h-5v10a3 3 0 0 1-6 0V4Z M4 9h5 M15 9h5',
   play: 'M6 4v16l13-8Z',
   folder: 'M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8Z',
   layers: 'M2 7l10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
@@ -36,7 +37,7 @@ let report,
   selection = null,
   ready = false
 let revision = 0,
-  debounce,
+  activeDrag,
   noticeTimer,
   worker,
   job = 0
@@ -77,9 +78,12 @@ function notify(text) {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => ($('notice').hidden = true), 3600)
 }
+let highlighted = []
 function highlight() {
-  const fragment = document.createDocumentFragment()
-  for (const line of source.value.split('\n')) {
+  const code = $('code')
+  const lines = source.value.split('\n')
+  for (const [i, line] of lines.entries()) {
+    if (line === highlighted[i]) continue
     const div = document.createElement('div')
     let end = 0
     for (const match of line.matchAll(
@@ -99,9 +103,11 @@ function highlight() {
       end = match.index + token.length
     }
     div.append(line.slice(end) || (!line ? '\u200b' : ''))
-    fragment.append(div)
+    if (code.children[i]) code.children[i].replaceWith(div)
+    else code.append(div)
   }
-  $('code').replaceChildren(fragment)
+  while (code.childElementCount > lines.length) code.lastChild.remove()
+  highlighted = lines
   syncScroll()
   cursor()
 }
@@ -133,7 +139,9 @@ function jump(line, focus = true) {
 function setReady(value) {
   ready = value
   paper.inert = !value
-  for (const b of document.querySelectorAll('[data-format]:not([data-format=kdl]),#nav button,#present,#cardStyle'))
+  for (const b of document.querySelectorAll(
+    '[data-format]:not([data-format=kdl]),#nav button,#present,#cardStyle',
+  ))
     b.disabled = !value
   if (!value) deselect()
 }
@@ -209,7 +217,7 @@ async function reviewRepair(issue, candidate) {
         return notify('The source has changed. Review the repair again.')
       remember()
       source.value = repaired
-      update(true)
+      update()
       jump(line + 1)
     }
     $('repair').showModal()
@@ -217,11 +225,15 @@ async function reviewRepair(issue, candidate) {
     if (id === revision) notify(e.message)
   }
 }
-function update(now = false, keepID, checked) {
+// Dispatch the first edit immediately. While the worker is busy, only the
+// newest document can still produce a useful preview.
+let checking = false,
+  pendingEdit
+function update(keepID, checked) {
+  activeDrag?.cancel()
   const id = ++revision
   clearTimeout(noticeTimer)
   $('notice').hidden = true
-  clearTimeout(debounce)
   setReady(false)
   highlight()
   $('undo').disabled = !undo.length
@@ -229,14 +241,23 @@ function update(now = false, keepID, checked) {
   $('issues').hidden = true
   $('status').setAttribute('aria-expanded', 'false')
   $('status').disabled = true
-  $('status').textContent = 'Checking…'
-  $('status').className = ''
-  $('stale').hidden = !paper.firstChild
-  debounce = setTimeout(
-    async () => {
+  pendingEdit = { id, keepID, checked, text: source.value }
+  if (!checking) drainEdits()
+}
+async function drainEdits() {
+  checking = true
+  const slow = setTimeout(() => {
+    $('status').textContent = 'Checking…'
+    $('status').className = ''
+    $('stale').hidden = !paper.firstChild
+  }, 150)
+  try {
+    while (pendingEdit) {
+      const { id, keepID, checked, text } = pendingEdit
+      pendingEdit = null
       try {
-        const result = checked ?? (await run({ source: source.value }))
-        if (id !== revision) return
+        const result = checked ?? (await run({ source: text }))
+        if (id !== revision) continue
         const { errors, warnings, ok } = result.report
         if (ok) {
           report = result.report
@@ -246,16 +267,18 @@ function update(now = false, keepID, checked) {
         } else if (!errors.length) errors.push({ message: 'Add a diagram and at least one shape.' })
         findings(errors, warnings)
       } catch (error) {
-        if (id !== revision) return
+        if (id !== revision) continue
         setReady(false)
         findings([{ message: error.message }], [])
       }
       $('stale').hidden = ready || !paper.firstChild
       $('empty').hidden = !!paper.firstChild
       $('empty').textContent = 'Fix the source to see a preview.'
-    },
-    now ? 0 : 120,
-  )
+    }
+  } finally {
+    clearTimeout(slow)
+    checking = false
+  }
 }
 const snapshot = () => ({
   source: source.value,
@@ -277,7 +300,7 @@ function restore(state) {
   $('filename').textContent = state.name
   document.title = state.name + ' · Sceno Studio'
   index = state.index
-  update(true)
+  update()
 }
 function replace(text, name) {
   remember()
@@ -317,6 +340,7 @@ source.onblur = () => {
 document.addEventListener('keydown', (e) => {
   if ($('generator').open || $('repair').open || $('player').open) return
   if (e.key === 'Escape') {
+    if (activeDrag) return activeDrag.cancel()
     deselect()
     main.classList.remove('full')
   }
@@ -329,31 +353,9 @@ document.addEventListener('keydown', (e) => {
     else $(key === 'y' || e.shiftKey ? 'redo' : 'undo').click()
   }
 })
-// Import the renderer's drawing primitives only. Never insert source markup as HTML.
-function drawing(text) {
-  const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
-  const root = doc.documentElement
-  const allowed = new Set(
-    'svg defs marker path rect circle ellipse line polyline polygon g text tspan title desc clipPath filter feDropShadow feGaussianBlur feOffset feMerge feMergeNode linearGradient stop'.split(
-      ' ',
-    ),
-  )
-  if (root.localName !== 'svg') throw Error('The renderer produced an unreadable SVG.')
-  for (const el of doc.querySelectorAll('*')) {
-    if (el.namespaceURI !== 'http://www.w3.org/2000/svg' || !allowed.has(el.localName))
-      throw Error('Unexpected SVG element ' + el.localName)
-    for (const a of el.attributes) {
-      if (
-        /^on|^href$|^style$/i.test(a.localName) ||
-        (/url\s*\(/i.test(a.value) && !/^url\(#[\w-]+\)$/.test(a.value) && a.name !== 'data-node')
-      )
-        throw Error('Unexpected SVG attribute ' + a.name)
-    }
-  }
-  return document.importNode(root, true)
-}
 function showSlide(n, keepID) {
   if (!ready || !svgs[n]) return
+  activeDrag?.cancel()
   deselect()
   const svg = drawing(svgs[n])
   index = n
@@ -455,21 +457,8 @@ function select(node, group, quiet = false) {
   group.classList.add('selected')
   jump(node.line, false)
   const d = report.slides[index]
-  const frames = new Set(d.nodes.map((n) => n.props.parent).filter(Boolean))
-  const grid = (n) => !('x' in n.props || 'y' in n.props) && !frames.has(n.id)
-  if (d.layout === 'free' || frames.has(node.id)) return
-  // Exclude the selected shape and every dependent in one traversal.
-  const children = new Map()
-  for (const n of d.nodes) {
-    const dir = directions.find((k) => n.props[k])
-    if (!dir) continue
-    const parent = n.props[dir]
-    if (!children.has(parent)) children.set(parent, [])
-    children.get(parent).push(n.id)
-  }
-  const forbidden = new Set([node.id])
-  for (const id of forbidden) for (const child of children.get(id) || []) forbidden.add(child)
-  const candidates = d.nodes.filter((n) => !forbidden.has(n.id) && grid(n))
+  if (d.layout === 'free' || d.nodes.some((n) => n.props.parent === node.id)) return
+  const candidates = placement.anchors(d, node)
   if (!candidates.length) {
     if (!quiet) notify('No independent anchor for ' + node.id + '. Drag the shape to move it.')
     return
@@ -481,12 +470,12 @@ function select(node, group, quiet = false) {
   if (key) $('anchor').value = node.props[key]
   $('placement').hidden = false
 }
-// Only rewrite one unambiguous node statement. Keep quoted text and comments intact.
 // Edit only a diagram header. Quoted labels and comments can contain
 // "style=" too, so treat them as indivisible tokens.
 function withStyle(text, next) {
   const header = /^([ \t]*diagram\b)([^\n]*)/m
-  const statement = /^([ \t]*style(?:[ \t]*=[ \t]*|[ \t]+))(?:"(?:illustrated|polished|sketch)"|(?:illustrated|polished|sketch)\b)/gm
+  const statement =
+    /^([ \t]*style(?:[ \t]*=[ \t]*|[ \t]+))(?:"(?:illustrated|polished|sketch)"|(?:illustrated|polished|sketch)\b)/gm
   if (statement.test(text)) return text.replace(statement, (_, prefix) => prefix + next)
   if (!header.test(text)) return 'style ' + next + '\n' + text
   return text.replace(header, (line, keyword, rest) => {
@@ -521,7 +510,7 @@ $('cardStyle').onchange = async (e) => {
     }
     remember()
     source.value = proposed
-    update(true, undefined, checked)
+    update(undefined, checked)
   } catch (error) {
     if (version === revision) notify(error.message)
   } finally {
@@ -531,41 +520,23 @@ $('cardStyle').onchange = async (e) => {
     }
   }
 }
-async function change(node, remove, append) {
+async function change(node, remove, append, preview) {
   if (!ready || !node || selection !== node || paper.inert) return
-  const lines = source.value.split('\n'),
-    line = lines[node.line - 1]
-  if (!line) return
-  const tokens =
-    /"(?:[^"\\]|\\.)*"|\/\/.*|[{};]|\s+([A-Za-z][\w-]*)\s*=\s*(?:"(?:[^"\\]|\\.)*"|(?:(?!\/\/)[^\s;{}])+)/g
-  let comment = '',
-    unsafe = false
-  const code = line.replace(tokens, (part, key) => {
-    if (part.startsWith('//')) {
-      comment = ' ' + part
-      return ''
-    }
-    if (/^[{};]$/.test(part)) unsafe = true
-    return key && remove.includes(key) ? '' : part
-  })
   const slide = report.slides[index]
-  if (
-    unsafe ||
-    slide.edges.some((e) => e.line === node.line) ||
-    slide.nodes.filter((n) => n.line === node.line).length !== 1
-  ) {
-    notify('Put this shape on its own line before moving it.')
+  let proposed
+  try {
+    proposed = placement.rewrite(source.value, slide, node, remove, append)
+  } catch (error) {
+    notify(error.message)
     return
   }
-  lines[node.line - 1] = code.trimEnd() + ' ' + append + comment
-  const proposed = lines.join('\n')
   if (proposed === source.value) return
   // Check a canvas gesture before changing the source or adding an undo step.
   const version = revision
   paper.inert = true
   $('apply').disabled = true
   try {
-    const checked = await run({ source: proposed })
+    const checked = await (preview?.text === proposed ? preview.result : run({ source: proposed }))
     if (version !== revision || selection !== node || slide !== report.slides[index]) return
     if (!checked.report.ok) {
       const problem = checked.report.errors[0]
@@ -578,7 +549,7 @@ async function change(node, remove, append) {
     }
     remember()
     source.value = proposed
-    update(true, node.id, checked)
+    update(node.id, checked)
   } catch (error) {
     if (version === revision) notify(error.message)
   } finally {
@@ -588,51 +559,11 @@ async function change(node, remove, append) {
 }
 $('apply').onclick = () => {
   const id = $('anchor').value
-  change(
-    selection,
-    [...directions, 'x', 'y', 'at', 'col', 'column', 'layer', 'row', 'dx', 'dy'],
-    $('direction').value + '=' + (/^[a-zA-Z_][\w.-]*$/.test(id) ? id : JSON.stringify(id)),
-  )
+  change(selection, placement.POSITION_KEYS, $('direction').value + '=' + placement.formatId(id))
 }
+$('snap').onclick = () =>
+  $('snap').setAttribute('aria-pressed', $('snap').getAttribute('aria-pressed') !== 'true')
 $('close').onclick = deselect
-function startDrag(e, node, group) {
-  if (e.button !== 0 || !ready || !e.isPrimary) return
-  e.preventDefault()
-  const matrix = group.parentElement.getScreenCTM().inverse()
-  const local = (ev) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(matrix)
-  const start = local(e)
-  const transform = group.getAttribute('transform') || ''
-  group.setPointerCapture(e.pointerId)
-  let dx = 0,
-    dy = 0
-  group.onpointermove = (ev) => {
-    if (!dx && !dy && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return
-    const point = local(ev)
-    dx = Math.round((point.x - start.x) / 4) * 4
-    dy = Math.round((point.y - start.y) / 4) * 4
-    group.setAttribute('transform', 'translate(' + dx + ' ' + dy + ') ' + transform)
-  }
-  group.onlostpointercapture =
-    group.onpointercancel =
-    group.onpointerup =
-      (ev) => {
-        group.onlostpointercapture = group.onpointermove = group.onpointercancel = group.onpointerup = null
-        group.setAttribute('transform', transform)
-        if (ev.type !== 'pointerup' || !group.isConnected || !ready) return
-        select(node, group, !!(dx || dy))
-        if (!dx && !dy) return
-        if (report.slides[index].nodes.some((n) => n.props.parent === node.id)) {
-          notify('Move the shapes inside this group to move its frame.')
-          return
-        }
-        const keys = 'x' in node.props ? ['x', 'y'] : ['dx', 'dy']
-        change(
-          node,
-          keys,
-          keys.map((k, i) => k + '=' + (Number(node.props[k] || 0) + (i ? dy : dx))).join(' '),
-        )
-      }
-}
 $('open').onclick = () => $('file').click()
 $('file').onchange = async () => {
   const file = $('file').files[0]

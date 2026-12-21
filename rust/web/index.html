@@ -73,7 +73,8 @@
       <option value="illustrated">Illustrated</option>
       <option value="sketch" hidden>Sketch routing</option>
     </select>
-    <small id="hint">Select a shape to place it or drag to move it.</small>
+    <button id="snap" aria-label="Snap to shapes" aria-pressed="true" title="Snap to shapes. Hold Alt to move freely."><i data-icon="magnet"></i><span>Snap</span></button>
+    <small id="hint">Drag to place · Hold Alt to move freely</small>
     <span class="spacer"></span>
     <button class="square" id="minus" aria-label="Zoom out"><i data-icon="minus"></i></button>
     <button id="zoom" title="Reset zoom">100%</button>
@@ -82,6 +83,7 @@
   </div>
 </section>
 </main>
+<div id="dragHint" role="status" hidden></div>
 <dialog id="player" aria-label="Walkthrough">
   <iframe sandbox="allow-scripts" title="Interactive walkthrough"></iframe>
 </dialog>

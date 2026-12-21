@@ -514,3 +514,105 @@ test('style changes also work with standalone statements', async () => {
     assert.equal(await source(), 'style illustrated' + (prefix ? ' // keep this' : '') + '\n' + shape)
   }
 })
+
+test('edit checks dispatch immediately and collapse a burst to the newest version', async () => {
+  const values = await p.evaluate(async () => {
+    const calls = []
+    const actual = run
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    run = async (payload) => {
+      calls.push(payload.source)
+      await gate
+      return actual(payload)
+    }
+    try {
+      for (let i = 0; i < 18; i++) {
+        source.value = 'shape box nodeId "Version ' + i + '"'
+        source.dispatchEvent(new Event('input'))
+      }
+      const immediate = calls.length
+      const locked = paper.inert
+      release()
+      while (checking) await new Promise((resolve) => setTimeout(resolve, 10))
+      return { immediate, locked, calls }
+    } finally {
+      run = actual
+    }
+  })
+  assert.equal(values.immediate, 1)
+  assert.ok(values.locked)
+  assert.deepEqual(values.calls, ['shape box nodeId "Version 0"', 'shape box nodeId "Version 17"'])
+  assert.match(await p.innerText('#paper'), /Version 17/)
+})
+
+test('drag previews reroutes, snaps to a relative statement and cancels cleanly', async () => {
+  const text = 'diagram gap=36 {\n  shape box a "A"\n  shape box b "B" rightOf=a // keep\n  edge a -> b\n}'
+  await fill(text)
+  const { x, y, tx, ty, route } = await p.evaluate(() => {
+    const svg = paper.querySelector('svg')
+    const bounds = (id) => svg.querySelector('[data-node=' + id + ']').getBoundingClientRect()
+    const a = bounds('a'),
+      b = bounds('b')
+    return {
+      x: b.x + b.width / 2,
+      y: b.y + b.height / 2,
+      tx: a.x + a.width / 2,
+      ty: a.bottom + 36 * svg.getScreenCTM().a + b.height / 2,
+      route: svg.querySelector('[data-edge]').getAttribute('d'),
+    }
+  })
+  const drag = async () => {
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(tx + 32, ty)
+    await p.waitForSelector('.targets rect')
+    await p.mouse.move(tx + 2, ty - 1)
+    await p.waitForSelector('.projection [data-edge]', { state: 'attached' })
+    assert.equal(await p.innerText('#dragHint'), 'Below a')
+    assert.notEqual(await p.getAttribute('.projection [data-edge]', 'd'), route)
+    assert.equal(await source(), text)
+  }
+  await drag()
+  await p.keyboard.down('Alt')
+  assert.match(await p.innerText('#dragHint'), /dx=/)
+  await p.keyboard.up('Alt')
+  await p.keyboard.press('Escape')
+  await p.mouse.up()
+  assert.equal(await source(), text)
+  assert.equal(await p.locator('.projection').count(), 0)
+  await drag()
+  const rerouted = await p.getAttribute('.projection [data-edge]', 'd')
+  await p.mouse.up()
+  await ready()
+  assert.equal(await source(), text.replace('rightOf=a', 'below=a'))
+  assert.equal(await p.getAttribute('#paper [data-edge]', 'd'), rerouted)
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), text)
+  await p.click('#snap')
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(tx, ty)
+  await p.mouse.up()
+  await ready()
+  assert.match(await source(), /rightOf=a dx=-\d+ dy=\d+ \/\/ keep/)
+  await p.click('#snap')
+})
+
+test('the drag overlay flags a blocked drop before the pointer is released', async () => {
+  const text = 'diagram layout=free {\n shape box a "A" x=10 y=10\n shape box b "B" x=220 y=10\n}'
+  await fill(text)
+  const a = await p.locator('[data-node=a]').boundingBox(),
+    b = await p.locator('[data-node=b]').boundingBox()
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2, { steps: 4 })
+  await p.waitForSelector('#dragHint.blocked')
+  assert.equal(await source(), text)
+  await p.mouse.up()
+  await ready()
+  assert.equal(await source(), text)
+})

@@ -123,6 +123,7 @@ type Sceno {
       .withDirectory("/src", source)
       .withWorkdir("/src")
       .withFile("/src/rust/target/release/sceno", verified.file("/src/rust/target/release/sceno"))
+      .withExec(["node", "--test", "rust/web/placement.test.cjs"])
       .withExec(["scripts/check-compatibility.sh"])
       .stdout + verified.stdout
   }

@@ -40,10 +40,10 @@ cargo test --manifest-path rust/Cargo.toml --locked --all-features
 
 ## test-ui
 
-> Test preview draft preservation and request ordering (requires Node.js)
+> Test preview drafts, request ordering and placement (requires Node.js)
 
 ```sh
-node --test rust/preview/web/state.test.cjs
+node --test rust/preview/web/state.test.cjs rust/web/placement.test.cjs
 ```
 
 ## install

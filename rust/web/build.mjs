@@ -80,8 +80,14 @@ const resources = {
   walkthrough: read('web/walkthrough.html'),
   deck: read('web/deck.html'),
 }
-const bundle =
-  'const resources=' + JSON.stringify(resources).replaceAll('<', '\\u003c') + ';\n' + read('web/app.js')
+const bundle = [
+  "'use strict'",
+  'const resources=' + JSON.stringify(resources).replaceAll('<', '\\u003c'),
+  read('web/drawing.js'),
+  read('web/placement.js'),
+  read('web/gestures.js'),
+  read('web/app.js'),
+].join(';\n')
 const html = read('web/index.html')
   .replaceAll('@ICON@', b64(assets + 'icon.svg'))
   .replace('@STYLE@', () => style)

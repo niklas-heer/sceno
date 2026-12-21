@@ -26,7 +26,21 @@ The Go executable was 12.38 MiB. The Rust executable with Morrow, PNG and PDF su
 - Native exports for all 23 valid inputs produced the expected SVG shapes, PNG dimensions, PDF page count and HTML slide count. These checks do not compare every pixel or every diagnostic field.
 - Linux x86-64 and Linux arm64 under QEMU produced identical SVG, PNG and HTML files for `slides-demo.kdl`. PDF resource ordering varied between runs. Poppler rendered all three pages identically at 72 dpi and extracted the same text.
 - Chromium and WebKit loaded the standalone file and matched native Rust reports and SVG markup on the entire corpus after removing the native export's font block. Tests also cover editing, placement, undo, invalid input, collision repairs, Morrow, keyboard navigation, small screens and downloads.
-- In one Chromium run the warm worker processed the 21 inputs in 4.9 ms at the median and 11.2 ms at the 95th percentile. This measures a request through the worker and back, including serialization. It excludes file load, initial compilation, the 120 ms typing delay, DOM updates and paint.
+- In one Chromium run the warm worker processed the 21 inputs in 4.9 ms at the median and 11.2 ms at the 95th percentile. This measures a request through the worker and back, including serialization. It excludes file load, initial compilation, the original 120 ms typing delay, DOM updates and paint.
+
+## Studio edit latency, 21 December 2026
+
+The v0.6.1 editor waited 120 ms after each input event. Studio now checks the first edit immediately. While the worker runs, the editor keeps only the latest pending revision. [The burst test](web/browser.test.cjs) holds the first worker response, sends 17 more edits and checks that only the first and last revisions reach the worker.
+
+These local medians measure a label change from the input event to the next animation frame after the updated SVG appears in the DOM. Each file had one warmup and 16 measured edits in a 1360 × 800 window. The measurement includes worker processing and layout. It ends before the browser displays the frame.
+
+| Diagram | Chromium v0.6.1 | Chromium with immediate checks | WebKit v0.6.1 | WebKit with immediate checks |
+| --- | ---: | ---: | ---: | ---: |
+| illustrated | 129 ms | 15.5 ms | 135.5 ms | 34 ms |
+| self-service | 133.9 ms | 13.6 ms | 145 ms | 29.5 ms |
+| worker-outage | 130.5 ms | 14.8 ms | 142 ms | 27 ms |
+
+Repeat when changing the editor scheduler, syntax highlighting or SVG import. Use the same files and browser versions on both builds. Browser load, display refresh rate and competing work affect these numbers.
 
 ## Repeat the checks
 

@@ -14,7 +14,7 @@ mask rust-studio
 
 Open `rust/target/sceno-studio.html` in a browser. You can copy that single file to another computer. It includes the engine, sample files, fonts and Morrow compiler. It needs no server or network connection.
 
-1. Select **Receipt** in the sample. Choose **Below**, select **queue** and click **Place**. The editor replaces `leftOf=db` with `below=queue`. You can also drag a shape to adjust its position in four-pixel steps. If a move would cause a collision, Studio puts the shape back and keeps the source unchanged. The placement controls stay open so you can try another direction.
+1. Select **Receipt** in the sample. Choose **Below**, select **queue** and click **Place**. The editor replaces `leftOf=db` with `below=queue`. With **Snap** on, drag a shape toward an open slot to preview the new position and routes. Drop to write a relative position. Hold **Alt** or turn off **Snap** for four-pixel nudges. Press **Esc** to cancel. If a move would cause a collision, Studio puts the shape back and keeps the source unchanged. The placement controls stay open so you can try another direction.
 2. Open **Examples** and select **presentation.kdl** to step through a deck. The score in the preview applies to the selected slide.
 3. Try **Morrow**. Change the value of `wrap` from 4 to 3 and choose **Generate KDL**. The component lays out the stages in alternating rows. You can edit the generated diagram or undo the replacement.
 4. Save the source with **Export → KDL source** or Ctrl/⌘+S. The browser downloads a copy. Edits live in this tab until you save them. Reloading discards them.
