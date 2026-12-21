@@ -135,17 +135,18 @@ function chapters({ guide, scenes, starter, diagram }) {
           `<p><a href="/studio/">Open Studio</a> for the current Rust engine. To work offline, <a href="/studio/" download="sceno-studio.html">download Studio</a> and open the HTML file in a recent browser. The editor, fonts, examples and Morrow compiler are in that file.</p>`,
         ),
         section(
-          "rust",
-          "Build the Rust CLI",
-          `<p>This guide covers the current source. The v0.5.4 release predates illustrated diagrams, relative placement, walkthroughs, Morrow, <code>render --slide</code> and reading KDL from standard input with <code>-i -</code>. Use stable Rust, Cargo and Git to install from source.</p>
-          ${snippet("git clone https://github.com/niklas-heer/sceno.git\ncd sceno\ncargo install --path rust --locked\nsceno version --json")}
-          <p>Look for <code>"engine": "rust"</code>. If that field is missing, run <code>command -v sceno</code> to check which executable your shell found.</p>`,
-        ),
-        section(
           "release",
           "Install a published release",
-          `<p>On macOS or Linux, install with Homebrew.</p>${snippet("brew install niklas-heer/tap/sceno")}
-          <p>You can also download the <a href="${repo}/releases">release archive</a> for your system. The <a href="${repo}#install">README</a> covers Arch Linux, Nix and custom installation directories.</p>`,
+          `<p>On macOS or Linux, install Sceno with Homebrew.</p>${snippet("brew install niklas-heer/tap/sceno")}
+          <p>You can also download the <a href="${repo}/releases/latest">latest release archive</a> for your system. The <a href="${repo}#install">README</a> covers Arch Linux, Nix and custom installation directories.</p>
+          <p>Run <code>sceno version --json</code> to check your installation. Version 0.6.0 introduced the Rust engine, illustrated diagrams, relative placement, walkthroughs and Morrow components. It also added <code>render --slide</code> and <code>-i -</code> for standard input.</p>`,
+        ),
+        section(
+          "rust",
+          "Build the Rust CLI",
+          `<p>Use stable Rust, Cargo and Git to install from source.</p>
+          ${snippet("git clone https://github.com/niklas-heer/sceno.git\ncd sceno\ncargo install --path rust --locked\nsceno version --json")}
+          <p>Look for <code>"engine": "rust"</code>. If that field is missing, run <code>command -v sceno</code> to check which executable your shell found.</p>`,
         ),
         section(
           "starter",

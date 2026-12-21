@@ -178,6 +178,8 @@ test("the docs explain code blocks, illustrated style and validate exit codes", 
   assert.match(cli, /cannot be read/);
   assert.match(cli, /2 for a usage error/);
   const install = read("install");
+  assert.doesNotMatch(install, /release predates/);
+  assert.match(install, /releases\/latest/);
   assert.match(install, /render --slide/);
   assert.match(install, /<code>-i -<\/code>/);
 });

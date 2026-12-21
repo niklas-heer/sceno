@@ -8,7 +8,7 @@ Describe services and connections in a [KDL](https://kdl.dev/) file. Sceno place
 
 To see a repair, drag the yellow note onto Orders in the [repair demo](https://sceno.nheer.io/#demo). Review the proposed move and check the change to the source before applying it.
 
-For illustrated diagrams, relative placement, Morrow components and walkthroughs, use [Studio](https://sceno.nheer.io/studio/) or [build the Rust CLI](#build-from-source). The v0.5.4 release predates these features.
+[Sceno v0.6.0](https://github.com/niklas-heer/sceno/releases/tag/v0.6.0) brings illustrated diagrams, relative placement, Morrow components and walkthroughs to the CLI. [Upgrading from Go](#upgrading-from-go) explains how to check which version your shell runs.
 
 ## Draw an illustrated diagram
 
@@ -196,7 +196,7 @@ mask go-reference
 PATH="$PWD/output:$PATH" sceno --engine go validate -i examples/relative-placement.kdl --json
 ```
 
-`SCENO_ENGINE=go` selects the same `sceno-go` executable on PATH. The source build uses Rust. If you installed a published release, check `sceno version --json` for `"engine": "rust"`. See the [compatibility notes](rust/README.md#compatibility-notes) for differences.
+`SCENO_ENGINE=go` selects the same `sceno-go` executable on PATH. Sceno uses Rust from v0.6.0 onward. Check `sceno version --json` for `"engine": "rust"`. See the [compatibility notes](rust/README.md#compatibility-notes) for differences.
 
 Sceno accepts up to 2 MiB of KDL per file. Use one statement per line and put the contents of a diagram or slide on separate lines between its braces. Use `//` for comments. In a deck, put every shape and edge inside a slide.
 

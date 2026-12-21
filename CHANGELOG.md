@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
+## [0.6.0](https://github.com/niklas-heer/sceno/releases/tag/v0.6.0) (2026-12-21)
+
+[Open the illustrated example in Studio](https://sceno.nheer.io/studio/?example=illustrated.kdl), move a service and see the KDL change. The new Rust CLI and the offline editor share the same layout engine.
+
+### Diagrams and slides
+
+* Place shapes with `rightOf`, `leftOf`, `above`, `below` or `near`. Sceno makes room for labels and routes connectors around other shapes.
+* Add `style=illustrated` to draw large vector icons on boxes and actors. Try it on an existing file with `sceno render -i diagram.kdl --style illustrated -o diagram.svg`.
+* Export one slide with `--slide 2` or turn a deck into a standalone HTML walkthrough with `-format walkthrough`. [Play the worker outage example](https://sceno.nheer.io/walkthrough/) to see the queue build up and drain.
+* Use `sceno expand` to generate editable KDL from [Morrow components](https://sceno.nheer.io/docs/morrow/). Ordinary KDL files never run scripts.
+
+### Upgrading from v0.5.4
+
+The command is still `sceno`. Run `sceno version --json` to check for version `0.6.0` and engine `rust`. If you installed the old CLI with Go, check which copy comes first on your PATH.
+
+Sceno now reports mistakes that earlier versions silently ignored, including unknown properties and invalid grid coordinates. Run `sceno validate -i diagram.kdl --json` before regenerating your exports. The [compatibility notes](https://github.com/niklas-heer/sceno/blob/v0.6.0/rust/README.md#compatibility-notes) explain changes to parsing and rendering.
+
+[Read the documentation](https://sceno.nheer.io/docs/) · [View all changes since v0.5.4](https://github.com/niklas-heer/sceno/compare/v0.5.4...v0.6.0)
 
 ## [0.5.4](https://github.com/niklas-heer/sceno/releases/tag/v0.5.4) (2026-12-17)
 

@@ -237,7 +237,7 @@ generate_github_body() {
   {
     echo "# Sceno ${tag}"
     echo
-    echo "$section" | tail -n +3 | sed '/^$/d'
+    echo "$section" | tail -n +3
     echo
     echo "---"
     echo
@@ -247,7 +247,7 @@ generate_github_body() {
     echo "curl -fsSL $(raw_install_script_url) | bash"
     echo '```'
     echo
-    echo "Pin this release:"
+    echo "To install this specific version, run"
     echo
     echo '```bash'
     echo "curl -fsSL $(raw_install_script_url) | bash -s -- --version ${tag}"
@@ -285,7 +285,7 @@ extract_github_body() {
   {
     echo "# Sceno ${tag}"
     echo
-    echo "$section" | tail -n +2 | sed '/^$/d'
+    echo "$section" | tail -n +2 | sed '1{/^$/d;}'
     echo
     echo "---"
     echo
@@ -295,7 +295,7 @@ extract_github_body() {
     echo "curl -fsSL $(raw_install_script_url) | bash"
     echo '```'
     echo
-    echo "Pin this release:"
+    echo "To install this specific version, run"
     echo
     echo '```bash'
     echo "curl -fsSL $(raw_install_script_url) | bash -s -- --version ${tag}"
