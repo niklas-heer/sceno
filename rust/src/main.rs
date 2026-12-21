@@ -69,12 +69,49 @@ fn output_format(path: &str) -> Option<&'static str> {
         .find(|f| lower.ends_with(suffix(f)))
 }
 
-fn options(command: &str, mut args: impl Iterator<Item = String>) -> Result<Options, String> {
+// Go's flag package (v0.5.x) accepted one or two dashes for every flag and
+// `=value` on booleans, so keep those spellings working.
+fn parse_bool(v: &str) -> Option<bool> {
+    match v {
+        "1" | "t" | "T" | "true" | "TRUE" | "True" => Some(true),
+        "0" | "f" | "F" | "false" | "FALSE" | "False" => Some(false),
+        _ => None,
+    }
+}
+
+fn flag_bool(inline: Option<String>, flag: &str) -> Result<bool, String> {
+    let Some(value) = inline else { return Ok(true) };
+    parse_bool(&value).ok_or_else(|| format!("invalid boolean value {value:?} for -{flag}"))
+}
+
+fn is_help(arg: &str) -> bool {
+    matches!(arg, "-h" | "--h" | "-help" | "--help")
+}
+
+fn options(
+    command: &str,
+    mut args: impl Iterator<Item = String>,
+) -> Result<Option<Options>, String> {
     let mut opt = Options::default();
+    let (mut format, mut all) = (None::<String>, false);
     while let Some(flag) = args.next() {
+        // Like v0.5.x, the first positional argument or `--` ends the options.
+        if flag == "--" || flag == "-" || !flag.starts_with('-') {
+            if flag != "--" || args.next().is_some() {
+                eprintln!("sceno: ignoring arguments after options");
+            }
+            break;
+        }
+        if is_help(&flag) {
+            return Ok(None);
+        }
         let (key, mut inline) = flag
             .split_once('=')
             .map_or((flag.as_str(), None), |(k, v)| (k, Some(v.to_owned())));
+        let key = key.strip_prefix("--").unwrap_or(&key[1..]);
+        if command == "version" && key != "json" {
+            return Err(format!("unknown option {flag} for {command}"));
+        }
         let mut value = || {
             if let Some(v) = inline.take() {
                 return Ok(v);
@@ -83,59 +120,55 @@ fn options(command: &str, mut args: impl Iterator<Item = String>) -> Result<Opti
                 .ok_or_else(|| format!("missing value for {flag}"))
         };
         match key {
-            "-style" | "--style" if command == "render" => {
+            "style" if command == "render" => {
                 opt.sketch = match value()?.as_str() {
                     "polished" => false,
                     "sketch" => true,
                     s => return Err(format!("unknown style {s}, choose polished or sketch")),
                 }
             }
-            "-fix" | "--fix" if command == "validate" => {
-                opt.no_fix = !inline
-                    .take()
-                    .as_deref()
-                    .unwrap_or("true")
-                    .parse::<bool>()
-                    .map_err(|_| "expected true or false for -fix")?
+            "fix" if command == "validate" => opt.no_fix = !flag_bool(inline, key)?,
+            "no-fix" if command != "expand" => opt.no_fix = flag_bool(inline, key)?,
+            "json-errors" if command == "render" => opt.json_errors = flag_bool(inline, key)?,
+            "compact" if matches!(command, "validate" | "describe" | "advise") => {
+                opt.compact = flag_bool(inline, key)?
             }
-            "-no-fix" | "--no-fix" if command != "expand" => {
-                opt.no_fix = inline
-                    .take()
-                    .as_deref()
-                    .unwrap_or("true")
-                    .parse::<bool>()
-                    .map_err(|_| "expected true or false for --no-fix")?
-            }
-            "-json-errors" | "--json-errors" if command == "render" => opt.json_errors = true,
-            "--compact" if matches!(command, "validate" | "describe" | "advise") => {
-                opt.compact = true
-            }
-            "--ai" | "-ai" if command == "advise" => opt.ai = true,
-            "--ai-cmd" | "-ai-cmd" if command == "advise" => opt.ai_cmd = Some(value()?),
-            "-i" | "--input" => opt.input = value()?,
-            "--json" | "-json" if !matches!(command, "render" | "expand") => opt.json = true,
-            "--data" if command == "expand" => opt.data = value()?,
-            "-o" | "--output" if command == "render" => opt.output = value()?,
-            "-format" | "--format" | "-f" if command == "render" => {
-                let formats = value()?.trim().to_ascii_lowercase();
-                if formats == "all" {
-                    opt.formats = FORMATS.map(String::from).into();
-                    continue;
-                }
-                for format in formats.split(',').map(str::trim) {
-                    let f = if format == "slide" { "slides" } else { format }.to_owned();
-                    if !opt.formats.contains(&f) {
-                        opt.formats.push(f);
-                    }
-                }
-            }
-            "--all" | "-all" if command == "render" => {
-                opt.formats = FORMATS.map(String::from).into()
-            }
-            "--slide" if command == "render" => {
+            "ai" if command == "advise" => opt.ai = flag_bool(inline, key)?,
+            "ai-cmd" if command == "advise" => opt.ai_cmd = Some(value()?),
+            "i" | "input" => opt.input = value()?,
+            "json" if !matches!(command, "render" | "expand") => opt.json = flag_bool(inline, key)?,
+            "data" if command == "expand" => opt.data = value()?,
+            "o" | "output" if command == "render" => opt.output = value()?,
+            // The last -format wins, as in v0.5.x.
+            "format" | "f" if command == "render" => format = Some(value()?),
+            "all" if command == "render" => all = flag_bool(inline, key)?,
+            "slide" if command == "render" => {
                 opt.slide = Some(value()?.parse().map_err(|_| "expected a slide number")?)
             }
             _ => return Err(format!("unknown option {flag} for {command}")),
+        }
+    }
+    if command == "version" {
+        return Ok(Some(opt));
+    }
+    let format = format.unwrap_or_default().trim().to_ascii_lowercase();
+    if all || format == "all" {
+        opt.formats = FORMATS.map(String::from).into();
+    } else if !format.is_empty() {
+        for f in format.split(',').map(str::trim) {
+            let f = if f == "slide" { "slides" } else { f };
+            if f == "all" {
+                return Err("-format all cannot be combined with other formats; use --all".into());
+            }
+            if !FORMATS.contains(&f) {
+                return Err(format!(
+                    "unknown format {f:?} (allowed: {}, all)",
+                    FORMATS.join(", ")
+                ));
+            }
+            if !opt.formats.iter().any(|x| x == f) {
+                opt.formats.push(f.into());
+            }
         }
     }
     if opt.ai && opt.compact {
@@ -154,7 +187,7 @@ fn options(command: &str, mut args: impl Iterator<Item = String>) -> Result<Opti
         opt.formats
             .push(output_format(&opt.output).unwrap_or("png").into());
     }
-    Ok(opt)
+    Ok(Some(opt))
 }
 
 fn read(file: &str) -> Result<String, String> {
@@ -268,11 +301,10 @@ fn diagnostics(command: &str, opt: &Options, report: &Report) -> Result<(), Stri
 }
 
 fn run(mut args: Vec<String>) -> Result<bool, String> {
-    let name = if args.is_empty() {
-        String::new()
-    } else {
-        args.remove(0)
-    };
+    if args.is_empty() {
+        return Err(HELP.into());
+    }
+    let name = args.remove(0);
     let command = match name.as_str() {
         "check" => "validate",
         "feedback" | "inspect" => "describe",
@@ -293,30 +325,14 @@ fn run(mut args: Vec<String>) -> Result<bool, String> {
     if name != command {
         eprintln!("Use sceno {command} in place of the {name} alias.")
     }
-    if matches!(command, "" | "--help" | "-h" | "help")
-        || (!matches!(command, "init" | "preview")
-            && matches!(args.as_slice(), [flag] if matches!(flag.as_str(), "-h" | "--help")))
+    if matches!(command, "--help" | "-h" | "help")
+        || (command == "docs" && matches!(args.as_slice(), [flag] if is_help(flag)))
     {
         output(&format!("{HELP}\n"))?;
         return Ok(true);
     }
-    match command {
-        "-V" | "--version" | "version" => {
-            let (version, commit, date) = (
-                version(),
-                option_env!("SCENO_COMMIT").unwrap_or("unknown"),
-                option_env!("SCENO_BUILD_DATE").unwrap_or("unknown"),
-            );
-            let info = json!({"tool":"sceno","version":version,"commit":commit,"date":date,"engine":"rust"});
-            if args.iter().any(|a| a == "--json" || a == "-json") {
-                output(&format!("{info:#}\n"))?
-            } else {
-                output(&format!(
-                    "sceno {version}\ncommit: {commit}\nbuilt: {date}\nengine: rust\n"
-                ))?
-            }
-            return Ok(true);
-        }
+    let command = match command {
+        "-V" | "--version" => "version",
         "init" | "docs" => {
             output(&handbook::run(command, args, version())?)?;
             return Ok(true);
@@ -325,10 +341,30 @@ fn run(mut args: Vec<String>) -> Result<bool, String> {
             preview::run(args)?;
             return Ok(true);
         }
-        "validate" | "describe" | "advise" | "render" | "expand" => (),
+        "version" | "validate" | "describe" | "advise" | "render" | "expand" => command,
         _ => return Err(format!("unknown command {command}\n{HELP}")),
+    };
+    let Some(opt) = options(command, args.into_iter())? else {
+        output(&format!("{HELP}\n"))?;
+        return Ok(true);
+    };
+    if command == "version" {
+        let (version, commit, date) = (
+            version(),
+            option_env!("SCENO_COMMIT").unwrap_or("unknown"),
+            option_env!("SCENO_BUILD_DATE").unwrap_or("unknown"),
+        );
+        let info =
+            json!({"tool":"sceno","version":version,"commit":commit,"date":date,"engine":"rust"});
+        if opt.json {
+            output(&format!("{info:#}\n"))?
+        } else {
+            output(&format!(
+                "sceno {version}\ncommit: {commit}\nbuilt: {date}\nengine: rust\n"
+            ))?
+        }
+        return Ok(true);
     }
-    let opt = options(command, args.into_iter())?;
     let source = read(&opt.input);
     let mut expanded = None;
     let report = match source {

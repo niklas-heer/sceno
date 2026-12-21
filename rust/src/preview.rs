@@ -98,7 +98,7 @@ fn parse_args(args: &[String]) -> Result<Option<Args>, String> {
             "no-open" => {
                 open = !match inline.as_deref() {
                     None => true,
-                    Some(v) => parse_bool(v).ok_or_else(|| {
+                    Some(v) => crate::parse_bool(v).ok_or_else(|| {
                         format!("preview: invalid boolean value {v:?} for -no-open")
                     })?,
                 }
@@ -118,14 +118,6 @@ fn parse_args(args: &[String]) -> Result<Option<Args>, String> {
         return Err("preview: input .kdl file required; use sceno preview diagram.kdl".into());
     }
     Ok(Some(Args { input, port, open }))
-}
-
-fn parse_bool(v: &str) -> Option<bool> {
-    match v {
-        "1" | "t" | "T" | "true" | "TRUE" | "True" => Some(true),
-        "0" | "f" | "F" | "false" | "FALSE" | "False" => Some(false),
-        _ => None,
-    }
 }
 
 /// Runs `sceno preview` until the process is interrupted. `args` excludes

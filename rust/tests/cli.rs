@@ -285,3 +285,137 @@ fn ai_command_preserves_quoted_arguments() {
     let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(r["ai_review"], "Keep spaces");
 }
+
+fn sceno(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_sceno"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+// v0.5.x parsed flags with Go's flag package. Keep its documented spellings working.
+#[test]
+fn released_flag_spellings_keep_working() {
+    let src = "examples/orders.kdl";
+    let out = sceno(&["validate", "--i", src, "-json=false", "-fix=false"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stdout).starts_with("ok"));
+    let out = sceno(&["advise", "-i", src, "-json", "-ai=false", "--no-fix=false"]);
+    assert_eq!(out.status.code(), Some(0));
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(r.get("ai_review").is_none());
+    let out = sceno(&["version", "-json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let out = sceno(&["validate", "-i", src, "-json=maybe"]);
+    assert_eq!(out.status.code(), Some(2));
+    // Go stopped at the first positional argument and ignored the rest.
+    let out = sceno(&["validate", "-i", src, "extra", "--bogus"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("ignoring arguments"));
+}
+
+#[test]
+fn help_flag_anywhere_prints_usage_and_succeeds() {
+    let dir = directory("help");
+    let base = dir.join("x");
+    for args in [
+        &["validate", "-i", "examples/orders.kdl", "-h"][..],
+        &["describe", "-help"],
+        &[
+            "render",
+            "-i",
+            "examples/orders.kdl",
+            "-o",
+            base.to_str().unwrap(),
+            "--help",
+        ],
+    ] {
+        let out = sceno(args);
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        assert!(String::from_utf8_lossy(&out.stdout).contains("sceno render"));
+    }
+    assert!(!dir.exists());
+}
+
+#[test]
+fn render_formats_follow_the_released_flag_rules() {
+    let dir = directory("flags");
+    let base = dir.join("x");
+    let path = base.to_str().unwrap();
+    let src = "examples/orders.kdl";
+    // The last -format wins and --all=false leaves the selection alone.
+    invoke(
+        &[
+            "render",
+            "--o",
+            path,
+            "-format",
+            "svg",
+            "--format=html",
+            "-all=false",
+        ],
+        src,
+        0,
+    );
+    assert!(base.with_extension("html").exists());
+    assert!(!base.with_extension("svg").exists());
+    // Invalid selections are usage errors, not crashes, and write nothing.
+    for format in ["foo", "all,svg", "svg,,html"] {
+        let out = invoke(&["render", "-o", path, "-format", format], src, 2);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("format"));
+    }
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(feature = "export")]
+#[test]
+fn empty_format_uses_the_default() {
+    let dir = directory("empty-format");
+    let base = dir.join("x");
+    invoke(
+        &["render", "-o", base.to_str().unwrap(), "-format", ""],
+        "examples/orders.kdl",
+        0,
+    );
+    assert!(
+        fs::read(base.with_extension("png"))
+            .unwrap()
+            .starts_with(b"\x89PNG")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn version_honors_the_last_json_flag_and_rejects_bad_options() {
+    let out = sceno(&["version", "--json=True"]);
+    assert!(out.status.success());
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(json["engine"], "rust");
+    let out = sceno(&["version", "--json", "-json=false"]);
+    assert!(out.status.success());
+    assert!(out.stdout.starts_with(b"sceno "));
+    for args in [
+        &[][..],
+        &["version", "-json=maybe"],
+        &["version", "--bogus"],
+    ] {
+        assert_eq!(sceno(args).status.code(), Some(2), "{args:?}");
+    }
+}
+
+#[test]
+fn a_filename_that_looks_like_help_is_still_a_filename() {
+    let dir = directory("help-file");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("--help"), "shape box a \"A\"\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_sceno"))
+        .current_dir(&dir)
+        .args(["validate", "-i", "--help", "--json"])
+        .output()
+        .unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    assert!(out.status.success());
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(json["ok"], true);
+}

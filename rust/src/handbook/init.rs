@@ -82,7 +82,7 @@ fn parse(args: &[String]) -> Result<Option<Options>, String> {
         let boolean = |slot: &mut bool| -> Result<(), String> {
             *slot = match inline {
                 None => true,
-                Some(v) => parse_bool(v).ok_or_else(|| {
+                Some(v) => crate::parse_bool(v).ok_or_else(|| {
                     flag_error(format!(
                         "invalid boolean value {v:?} for -{name}: parse error"
                     ))
@@ -132,15 +132,6 @@ fn parse(args: &[String]) -> Result<Option<Options>, String> {
 /// then reports the problem again.
 fn flag_error(message: String) -> String {
     format!("{message}\n{USAGE}{message}")
-}
-
-/// Go `strconv.ParseBool`.
-fn parse_bool(v: &str) -> Option<bool> {
-    match v {
-        "1" | "t" | "T" | "true" | "TRUE" | "True" => Some(true),
-        "0" | "f" | "F" | "false" | "FALSE" | "False" => Some(false),
-        _ => None,
-    }
 }
 
 fn canonical(name: &str) -> &str {
