@@ -1,0 +1,3279 @@
+{
+  "examples/fixtures/c4-banking.kdl": {
+    "source": "// C4-style context — retail banking platform boundaries\ndiagram title=\"Retail Banking Context\" subtitle=\"C4 Level 1 — system landscape\" layout=auto style=polished gap=40 padding=32 {\n\n  shape actor customer \"Customer\" icon=user at=0,0\n  shape actor staff \"Branch Staff\" icon=users at=0,1\n\n  shape box mobile \"Mobile App\" icon=user fill=\"#dbeafe\" at=1,0\n  shape box web \"Web Banking\" icon=globe fill=\"#dbeafe\" at=1,1\n  shape box core \"Core Banking\" subtitle=\"accounts · loans\" icon=server fill=\"#ede9fe\" at=2,0\n  shape cylinder warehouse \"Data Warehouse\" subtitle=\"regulatory reporting\" icon=storage fill=\"#ffedd5\" at=3,0\n  shape cloud partner \"Partner APIs\" icon=cloud fill=\"#f1f5f9\" at=2,1\n\n  shape callout pci \"PCI Scope\" subtitle=\"card data never hits core\" icon=shield accent=\"#e11d48\" at=3,0 w=220 h=76\n\n  edge customer -> mobile fromSide=right toSide=left\n  edge customer -> web\n  edge staff -> web label=\"admin\"\n  edge mobile -> core label=\"REST\"\n  edge web -> core label=\"REST\"\n  edge core -> warehouse label=\"ETL\"\n  edge core -> partner fromSide=bottom toSide=top\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Retail Banking Context",
+        "subtitle": "C4 Level 1 — system landscape",
+        "nodes": [
+          {
+            "id": "core",
+            "kind": "box",
+            "label": "Core Banking",
+            "icon": "server",
+            "subtitle": "accounts · loans",
+            "fill": "#ede9fe",
+            "bounds": [
+              668,
+              132,
+              220,
+              72
+            ]
+          },
+          {
+            "id": "customer",
+            "kind": "actor",
+            "label": "Customer",
+            "icon": "user",
+            "bounds": [
+              50,
+              132,
+              148,
+              84
+            ]
+          },
+          {
+            "id": "mobile",
+            "kind": "box",
+            "label": "Mobile App",
+            "icon": "user",
+            "fill": "#dbeafe",
+            "bounds": [
+              313,
+              132,
+              172,
+              56
+            ]
+          },
+          {
+            "id": "partner",
+            "kind": "cloud",
+            "label": "Partner APIs",
+            "icon": "cloud",
+            "fill": "#f1f5f9",
+            "bounds": [
+              586,
+              325,
+              384,
+              116
+            ]
+          },
+          {
+            "id": "pci",
+            "kind": "infobox",
+            "label": "PCI Scope",
+            "icon": "shield",
+            "subtitle": "card data never hits core",
+            "bounds": [
+              1170,
+              296,
+              220,
+              76
+            ]
+          },
+          {
+            "id": "staff",
+            "kind": "actor",
+            "label": "Branch Staff",
+            "icon": "users",
+            "bounds": [
+              40,
+              341,
+              168,
+              84
+            ]
+          },
+          {
+            "id": "warehouse",
+            "kind": "cylinder",
+            "label": "Data Warehouse",
+            "icon": "storage",
+            "subtitle": "regulatory reporting",
+            "fill": "#ffedd5",
+            "bounds": [
+              1060,
+              132,
+              440,
+              124
+            ]
+          },
+          {
+            "id": "web",
+            "kind": "box",
+            "label": "Web Banking",
+            "icon": "globe",
+            "fill": "#dbeafe",
+            "bounds": [
+              307,
+              355,
+              184,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "mobile"
+          },
+          {
+            "from": "customer",
+            "to": "web"
+          },
+          {
+            "from": "staff",
+            "to": "web",
+            "label": "admin"
+          },
+          {
+            "from": "mobile",
+            "to": "core",
+            "label": "REST"
+          },
+          {
+            "from": "web",
+            "to": "core",
+            "label": "REST"
+          },
+          {
+            "from": "core",
+            "to": "warehouse",
+            "label": "ETL"
+          },
+          {
+            "from": "core",
+            "to": "partner"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/decision-tree.kdl": {
+    "source": "// Decision tree — vertical branches from diamond gates\ndiagram title=\"Approval Workflow\" layout=auto style=polished gap=40 padding=28 {\n\n  shape box submit \"Submit\" icon=folder at=0,0\n  shape diamond review \"Review?\" fill=\"#fef3c7\" at=0,1\n  shape box approved \"Approved\" icon=shield fill=\"#d1fae5\" at=1,1\n  shape warning rejected \"Rejected\" icon=info fill=\"#fef3c7\" at=0,2\n  shape box archive \"Archive\" icon=folder at=1,2\n\n  edge submit -> review\n  edge review -> approved fromSide=right toSide=left label=\"yes\"\n  edge review -> rejected fromSide=bottom toSide=top label=\"no\"\n  edge approved -> archive fromSide=bottom toSide=top\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Approval Workflow",
+        "nodes": [
+          {
+            "id": "approved",
+            "kind": "box",
+            "label": "Approved",
+            "icon": "shield",
+            "fill": "#d1fae5",
+            "bounds": [
+              290,
+              228,
+              160,
+              56
+            ]
+          },
+          {
+            "id": "archive",
+            "kind": "box",
+            "label": "Archive",
+            "icon": "folder",
+            "bounds": [
+              300,
+              381,
+              140,
+              56
+            ]
+          },
+          {
+            "id": "rejected",
+            "kind": "infobox",
+            "label": "Rejected",
+            "icon": "info",
+            "fill": "#fef3c7",
+            "bounds": [
+              44,
+              381,
+              152,
+              56
+            ]
+          },
+          {
+            "id": "review",
+            "kind": "diamond",
+            "label": "Review?",
+            "fill": "#fef3c7",
+            "bounds": [
+              40,
+              200,
+              160,
+              112
+            ]
+          },
+          {
+            "id": "submit",
+            "kind": "box",
+            "label": "Submit",
+            "icon": "folder",
+            "bounds": [
+              52,
+              104,
+              136,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "submit",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "approved",
+            "label": "yes"
+          },
+          {
+            "from": "review",
+            "to": "rejected",
+            "label": "no"
+          },
+          {
+            "from": "approved",
+            "to": "archive"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/hybrid-callouts.kdl": {
+    "source": "// Hybrid layout — snapped pipeline + free-floating callouts (presentation style)\ndiagram title=\"Release Train\" subtitle=\"Grid flow with floating notes\" layout=hybrid style=polished gap=48 padding=28 {\n\n  shape box plan \"Plan\" icon=layers iconPos=top-left fill=\"#dbeafe\" at=0,0\n  shape box build \"Build\" icon=workflow iconPos=top-left fill=\"#d1fae5\" at=1,0\n  shape box test \"Test\" icon=shield iconPos=top-left fill=\"#fef3c7\" at=2,0\n  shape box deploy \"Deploy\" icon=cloud iconPos=top-left fill=\"#ede9fe\" at=3,0\n\n  shape callout risk \"Risk\" subtitle=\"change advisory\" icon=shield accent=\"#f59e0b\" layer=0 x=48 y=280 w=200 h=72\n  shape callout tip \"Tip\" subtitle=\"feature flags gate prod\" icon=info accent=\"#3b82f6\" layer=0 x=280 y=280 w=200 h=72\n\n  edge plan -> build label=\"sprint\"\n  edge build -> test\n  edge test -> deploy label=\"promote\"\n  edge test -> risk fromSide=bottom toSide=top dashed=true\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Release Train",
+        "subtitle": "Grid flow with floating notes",
+        "nodes": [
+          {
+            "id": "build",
+            "kind": "box",
+            "label": "Build",
+            "icon": "workflow",
+            "fill": "#d1fae5",
+            "bounds": [
+              265,
+              140,
+              124,
+              56
+            ]
+          },
+          {
+            "id": "deploy",
+            "kind": "box",
+            "label": "Deploy",
+            "icon": "cloud",
+            "fill": "#ede9fe",
+            "bounds": [
+              716,
+              140,
+              136,
+              56
+            ]
+          },
+          {
+            "id": "plan",
+            "kind": "box",
+            "label": "Plan",
+            "icon": "layers",
+            "fill": "#dbeafe",
+            "bounds": [
+              48,
+              140,
+              120,
+              56
+            ]
+          },
+          {
+            "id": "risk",
+            "kind": "infobox",
+            "label": "Risk",
+            "icon": "shield",
+            "subtitle": "change advisory",
+            "bounds": [
+              48,
+              280,
+              200,
+              72
+            ]
+          },
+          {
+            "id": "test",
+            "kind": "box",
+            "label": "Test",
+            "icon": "shield",
+            "fill": "#fef3c7",
+            "bounds": [
+              485,
+              140,
+              120,
+              56
+            ]
+          },
+          {
+            "id": "tip",
+            "kind": "infobox",
+            "label": "Tip",
+            "icon": "info",
+            "subtitle": "feature flags gate prod",
+            "bounds": [
+              280,
+              280,
+              200.22786458333331,
+              72.0625
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "plan",
+            "to": "build",
+            "label": "sprint"
+          },
+          {
+            "from": "build",
+            "to": "test"
+          },
+          {
+            "from": "test",
+            "to": "deploy",
+            "label": "promote"
+          },
+          {
+            "from": "test",
+            "to": "risk"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/icon-showcase.kdl": {
+    "source": "// Icon catalog smoke test — horizontal flow by layer\ndiagram title=\"Icon Showcase\" subtitle=\"sceno docs icons — pair with suggested shapes\" layout=auto style=polished gap=40 padding=28 {\n\n  shape actor people \"People\" icon=users layer=1\n  shape box integration \"API\" icon=api layer=2 w=100\n  shape box compute \"Server\" icon=server layer=3\n  shape cylinder data \"Database\" icon=database layer=4\n  shape box security \"Shield\" icon=shield layer=5\n  shape callout annotation \"Info\" icon=info accent=\"#2563eb\" at=0,2 w=180\n  shape box dev \"Terminal\" icon=terminal layer=6\n  shape cloud network \"Network\" icon=network layer=7\n\n  edge people -> integration fromSide=right toSide=left\n  edge integration -> compute fromSide=right toSide=left label=\"call\"\n  edge compute -> data fromSide=right toSide=left\n  edge data -> security fromSide=right toSide=left\n  edge security -> dev fromSide=right toSide=left\n  edge dev -> network fromSide=right toSide=left\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Icon Showcase",
+        "subtitle": "sceno docs icons — pair with suggested shapes",
+        "nodes": [
+          {
+            "id": "annotation",
+            "kind": "infobox",
+            "label": "Info",
+            "icon": "info",
+            "bounds": [
+              40,
+              328,
+              180,
+              56
+            ]
+          },
+          {
+            "id": "compute",
+            "kind": "box",
+            "label": "Server",
+            "icon": "server",
+            "bounds": [
+              714,
+              162,
+              132,
+              56
+            ]
+          },
+          {
+            "id": "data",
+            "kind": "cylinder",
+            "label": "Database",
+            "icon": "database",
+            "bounds": [
+              926,
+              142,
+              272,
+              96
+            ]
+          },
+          {
+            "id": "dev",
+            "kind": "box",
+            "label": "Terminal",
+            "icon": "terminal",
+            "bounds": [
+              1490,
+              162,
+              148,
+              56
+            ]
+          },
+          {
+            "id": "integration",
+            "kind": "box",
+            "label": "API",
+            "icon": "api",
+            "bounds": [
+              512,
+              160,
+              112,
+              60
+            ]
+          },
+          {
+            "id": "network",
+            "kind": "cloud",
+            "label": "Network",
+            "icon": "network",
+            "bounds": [
+              1718,
+              132,
+              316,
+              116
+            ]
+          },
+          {
+            "id": "people",
+            "kind": "actor",
+            "label": "People",
+            "icon": "users",
+            "bounds": [
+              300,
+              148,
+              132,
+              84
+            ]
+          },
+          {
+            "id": "security",
+            "kind": "box",
+            "label": "Shield",
+            "icon": "shield",
+            "bounds": [
+              1278,
+              162,
+              132,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "people",
+            "to": "integration"
+          },
+          {
+            "from": "integration",
+            "to": "compute",
+            "label": "call"
+          },
+          {
+            "from": "compute",
+            "to": "data"
+          },
+          {
+            "from": "data",
+            "to": "security"
+          },
+          {
+            "from": "security",
+            "to": "dev"
+          },
+          {
+            "from": "dev",
+            "to": "network"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/kubernetes-mesh.kdl": {
+    "source": "// Kubernetes service mesh — sidecar ingress pattern\ndiagram title=\"Payments Mesh\" subtitle=\"EKS · Istio · mTLS\" layout=auto style=polished gap=32 padding=24 {\n\n  shape lane cluster \"EKS Cluster\"\n\n  shape box ingress \"Ingress\" icon=cloud fill=\"#dbeafe\" parent=cluster at=0,0\n  shape hexagon checkout \"checkout-svc\" icon=api fill=\"#d1fae5\" parent=cluster at=1,0\n  shape hexagon fraud \"fraud-svc\" icon=shield fill=\"#fef3c7\" parent=cluster at=2,0\n  shape cylinder ledger \"ledger-svc\" icon=database fill=\"#ede9fe\" parent=cluster at=3,0\n  shape box notify \"notify-svc\" icon=bell fill=\"#ffedd5\" parent=cluster at=4,0\n\n  shape infobox mesh \"Istio\" subtitle=\"mTLS · retries · telemetry\" icon=lock accent=\"#6366f1\" at=0,2\n\n  edge ingress -> checkout label=\"HTTPS\"\n  edge checkout -> fraud label=\"score\"\n  edge checkout -> ledger label=\"debit\"\n  edge ledger -> notify fromSide=right toSide=left label=\"receipt\"\n  edge fraud -> checkout fromSide=bottom toSide=bottom label=\"block\" dashed=true color=\"#dc2626\"\n}\n",
+    "score": 92,
+    "slides": [
+      {
+        "title": "Payments Mesh",
+        "subtitle": "EKS · Istio · mTLS",
+        "nodes": [
+          {
+            "id": "checkout",
+            "kind": "hexagon",
+            "label": "checkout-svc",
+            "icon": "api",
+            "fill": "#d1fae5",
+            "bounds": [
+              423,
+              134,
+              264,
+              76
+            ]
+          },
+          {
+            "id": "cluster",
+            "kind": "lane",
+            "label": "EKS Cluster",
+            "bounds": [
+              82,
+              78,
+              1564,
+              166
+            ]
+          },
+          {
+            "id": "fraud",
+            "kind": "hexagon",
+            "label": "fraud-svc",
+            "icon": "shield",
+            "fill": "#fef3c7",
+            "bounds": [
+              783,
+              134,
+              220,
+              76
+            ]
+          },
+          {
+            "id": "ingress",
+            "kind": "box",
+            "label": "Ingress",
+            "icon": "cloud",
+            "fill": "#dbeafe",
+            "bounds": [
+              106,
+              144,
+              140,
+              56
+            ]
+          },
+          {
+            "id": "ledger",
+            "kind": "cylinder",
+            "label": "ledger-svc",
+            "icon": "database",
+            "fill": "#ede9fe",
+            "bounds": [
+              1067,
+              124,
+              292,
+              96
+            ]
+          },
+          {
+            "id": "mesh",
+            "kind": "infobox",
+            "label": "Istio",
+            "icon": "lock",
+            "subtitle": "mTLS · retries · telemetry",
+            "bounds": [
+              32,
+              284,
+              288,
+              68
+            ]
+          },
+          {
+            "id": "notify",
+            "kind": "box",
+            "label": "notify-svc",
+            "icon": "bell",
+            "fill": "#ffedd5",
+            "bounds": [
+              1462,
+              144,
+              160,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "ingress",
+            "to": "checkout",
+            "label": "HTTPS"
+          },
+          {
+            "from": "checkout",
+            "to": "fraud",
+            "label": "score"
+          },
+          {
+            "from": "checkout",
+            "to": "ledger",
+            "label": "debit"
+          },
+          {
+            "from": "ledger",
+            "to": "notify",
+            "label": "receipt"
+          },
+          {
+            "from": "fraud",
+            "to": "checkout",
+            "label": "block"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/labeled-flow.kdl": {
+    "source": "// Horizontal labeled connectors — regression for arrow tips + label placement\ndiagram title=\"Labeled Flow\" layout=auto style=polished gap=40 padding=32 {\n\n  shape box a \"Source\" icon=git iconPos=top-left at=0,0\n  shape box b \"Transform\" icon=workflow iconPos=top-left at=1,0\n  shape box c \"Sink\" icon=folder iconPos=top-left at=2,0\n\n  edge a -> b label=\"push\"\n  edge b -> c label=\"archive\"\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Labeled Flow",
+        "nodes": [
+          {
+            "id": "a",
+            "kind": "box",
+            "label": "Source",
+            "icon": "git",
+            "bounds": [
+              40,
+              104,
+              136,
+              56
+            ]
+          },
+          {
+            "id": "b",
+            "kind": "box",
+            "label": "Transform",
+            "icon": "workflow",
+            "bounds": [
+              268,
+              104,
+              164,
+              56
+            ]
+          },
+          {
+            "id": "c",
+            "kind": "box",
+            "label": "Sink",
+            "icon": "folder",
+            "bounds": [
+              538,
+              104,
+              120,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "a",
+            "to": "b",
+            "label": "push"
+          },
+          {
+            "from": "b",
+            "to": "c",
+            "label": "archive"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/ledger-database.kdl": {
+    "source": "// Financial ledger — CQRS + event store (inspired by banking/fintech architecture decks)\ndiagram title=\"Ledger Platform\" subtitle=\"Double-entry events · read models · audit trail\" layout=auto style=polished gap=48 padding=28 {\n\n  shape frame write \"Write Path\"\n  shape box cmd \"Command API\" subtitle=\"POST /transfer\" icon=api fill=\"#dbeafe\" parent=write at=0,0\n  shape diamond validate \"Validate\" subtitle=\"balance · limits\" fill=\"#fef3c7\" parent=write at=1,0\n  shape cylinder journal \"Event Journal\" subtitle=\"append-only log\" icon=storage fill=\"#ede9fe\" parent=write at=2,0\n  shape box projector \"Projector\" subtitle=\"async fan-out\" icon=workflow fill=\"#d1fae5\" parent=write at=3,0\n\n  shape frame read \"Read Path\"\n  shape cylinder balances \"Balance DB\" subtitle=\"PostgreSQL replica\" icon=database fill=\"#ffedd5\" parent=read at=0,1\n  shape box query \"Query API\" subtitle=\"GET /accounts\" icon=api fill=\"#dbeafe\" parent=read at=1,1\n  shape callout audit \"Audit\" subtitle=\"7-year retention\" icon=shield accent=\"#0ea5e9\" parent=read at=2,2 w=200 h=72\n\n  edge cmd -> validate label=\"TransferCmd\"\n  edge validate -> journal fromSide=right toSide=left label=\"LedgerEvent\"\n  edge validate -> cmd fromSide=top toSide=top label=\"reject\" dashed=true color=\"#dc2626\"\n  edge journal -> projector fromSide=right toSide=left\n  edge projector -> balances toSide=bottom label=\"apply\"\n  edge balances -> query fromSide=right toSide=left\n  edge journal -> audit fromSide=bottom toSide=top dashed=true label=\"stream\"\n}\n",
+    "score": 98,
+    "slides": [
+      {
+        "title": "Ledger Platform",
+        "subtitle": "Double-entry events · read models · audit trail",
+        "nodes": [
+          {
+            "id": "audit",
+            "kind": "infobox",
+            "label": "Audit",
+            "icon": "shield",
+            "subtitle": "7-year retention",
+            "bounds": [
+              1093,
+              521,
+              200,
+              72
+            ]
+          },
+          {
+            "id": "balances",
+            "kind": "cylinder",
+            "label": "Balance DB",
+            "icon": "database",
+            "subtitle": "PostgreSQL replica",
+            "fill": "#ffedd5",
+            "bounds": [
+              48,
+              349,
+              432,
+              124
+            ]
+          },
+          {
+            "id": "cmd",
+            "kind": "box",
+            "label": "Command API",
+            "icon": "api",
+            "subtitle": "POST /transfer",
+            "fill": "#dbeafe",
+            "bounds": [
+              150,
+              174,
+              228,
+              72
+            ]
+          },
+          {
+            "id": "journal",
+            "kind": "cylinder",
+            "label": "Event Journal",
+            "icon": "storage",
+            "subtitle": "append-only log",
+            "fill": "#ede9fe",
+            "bounds": [
+              997,
+              148,
+              392,
+              124
+            ]
+          },
+          {
+            "id": "projector",
+            "kind": "box",
+            "label": "Projector",
+            "icon": "workflow",
+            "subtitle": "async fan-out",
+            "fill": "#d1fae5",
+            "bounds": [
+              1485,
+              174,
+              204,
+              72
+            ]
+          },
+          {
+            "id": "query",
+            "kind": "box",
+            "label": "Query API",
+            "icon": "api",
+            "subtitle": "GET /accounts",
+            "fill": "#dbeafe",
+            "bounds": [
+              636,
+              375,
+              208,
+              72
+            ]
+          },
+          {
+            "id": "read",
+            "kind": "frame",
+            "label": "Read Path",
+            "bounds": [
+              20,
+              299,
+              1301,
+              322
+            ]
+          },
+          {
+            "id": "validate",
+            "kind": "diamond",
+            "label": "Validate",
+            "subtitle": "balance · limits",
+            "fill": "#fef3c7",
+            "bounds": [
+              616,
+              140,
+              248,
+              140
+            ]
+          },
+          {
+            "id": "write",
+            "kind": "frame",
+            "label": "Write Path",
+            "bounds": [
+              122,
+              90,
+              1595,
+              218
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "cmd",
+            "to": "validate",
+            "label": "TransferCmd"
+          },
+          {
+            "from": "validate",
+            "to": "journal",
+            "label": "LedgerEvent"
+          },
+          {
+            "from": "validate",
+            "to": "cmd",
+            "label": "reject"
+          },
+          {
+            "from": "journal",
+            "to": "projector"
+          },
+          {
+            "from": "projector",
+            "to": "balances",
+            "label": "apply"
+          },
+          {
+            "from": "balances",
+            "to": "query"
+          },
+          {
+            "from": "journal",
+            "to": "audit",
+            "label": "stream"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/multi-lane.kdl": {
+    "source": "// Multi-lane — parallel swimlanes with cross-lane edges\ndiagram title=\"CI/CD Lanes\" layout=auto style=polished gap=28 padding=24 {\n\n  shape lane dev \"Development\"\n  shape box repo \"Code\" icon=git parent=dev at=0,0\n  shape box pr \"Pull Request\" icon=workflow parent=dev at=1,0\n\n  shape lane ops \"Operations\"\n  shape box staging \"Staging\" icon=server parent=ops at=1,1\n  shape box prod \"Production\" icon=cloud parent=ops at=3,1\n\n  shape infobox gate \"Manual Gate\" subtitle=\"SRE approval\" icon=shield accent=\"#7c3aed\" at=2,1\n\n  edge repo -> pr label=\"push\"\n  edge pr -> staging fromSide=bottom toSide=top label=\"merge\"\n  edge staging -> gate label=\"ready\"\n  edge gate -> prod label=\"promote\"\n}\n",
+    "score": 86,
+    "slides": [
+      {
+        "title": "CI/CD Lanes",
+        "nodes": [
+          {
+            "id": "dev",
+            "kind": "lane",
+            "label": "Development",
+            "bounds": [
+              4,
+              46,
+              444,
+              126
+            ]
+          },
+          {
+            "id": "gate",
+            "kind": "infobox",
+            "label": "Manual Gate",
+            "icon": "shield",
+            "subtitle": "SRE approval",
+            "bounds": [
+              521,
+              217,
+              208,
+              68
+            ]
+          },
+          {
+            "id": "ops",
+            "kind": "lane",
+            "label": "Operations",
+            "bounds": [
+              240,
+              171,
+              792,
+              126
+            ]
+          },
+          {
+            "id": "pr",
+            "kind": "box",
+            "label": "Pull Request",
+            "icon": "workflow",
+            "bounds": [
+              244,
+              92,
+              180,
+              56
+            ]
+          },
+          {
+            "id": "prod",
+            "kind": "box",
+            "label": "Production",
+            "icon": "cloud",
+            "bounds": [
+              840,
+              217,
+              168,
+              56
+            ]
+          },
+          {
+            "id": "repo",
+            "kind": "box",
+            "label": "Code",
+            "icon": "git",
+            "bounds": [
+              28,
+              92,
+              124,
+              56
+            ]
+          },
+          {
+            "id": "staging",
+            "kind": "box",
+            "label": "Staging",
+            "icon": "server",
+            "bounds": [
+              264,
+              217,
+              140,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "repo",
+            "to": "pr",
+            "label": "push"
+          },
+          {
+            "from": "pr",
+            "to": "staging",
+            "label": "merge"
+          },
+          {
+            "from": "staging",
+            "to": "gate",
+            "label": "ready"
+          },
+          {
+            "from": "gate",
+            "to": "prod",
+            "label": "promote"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/security-lane.kdl": {
+    "source": "// Security lane — mixed shapes + policy callout\ndiagram title=\"Zero Trust Lane\" subtitle=\"Icons + shape kinds\" layout=auto style=polished gap=32 padding=24 {\n\n  shape actor user \"User\" icon=user at=0,0\n  shape box gateway \"Gateway\" icon=api fill=\"#dbeafe\" at=1,0\n  shape box auth \"Auth\" icon=key fill=\"#ede9fe\" at=2,0\n  shape callout policy \"Policy\" subtitle=\"OPA checks\" icon=policy accent=\"#e11d48\" at=3,0\n  shape hexagon svc \"Service\" icon=shield fill=\"#d1fae5\" at=4,0\n  shape cylinder secrets \"Secrets\" icon=lock fill=\"#ffedd5\" at=5,0\n\n  edge user -> gateway fromSide=right toSide=left\n  edge gateway -> auth label=\"token\"\n  edge auth -> policy dashed=true color=\"#e11d48\"\n  edge policy -> svc\n  edge svc -> secrets\n}\n",
+    "score": 92,
+    "slides": [
+      {
+        "title": "Zero Trust Lane",
+        "subtitle": "Icons + shape kinds",
+        "nodes": [
+          {
+            "id": "auth",
+            "kind": "box",
+            "label": "Auth",
+            "icon": "key",
+            "fill": "#ede9fe",
+            "bounds": [
+              460,
+              124,
+              120,
+              56
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "box",
+            "label": "Gateway",
+            "icon": "api",
+            "fill": "#dbeafe",
+            "bounds": [
+              212,
+              124,
+              152,
+              56
+            ]
+          },
+          {
+            "id": "policy",
+            "kind": "infobox",
+            "label": "Policy",
+            "icon": "policy",
+            "subtitle": "OPA checks",
+            "bounds": [
+              644,
+              124,
+              188,
+              68
+            ]
+          },
+          {
+            "id": "secrets",
+            "kind": "cylinder",
+            "label": "Secrets",
+            "icon": "lock",
+            "fill": "#ffedd5",
+            "bounds": [
+              1156,
+              124,
+              248,
+              96
+            ]
+          },
+          {
+            "id": "svc",
+            "kind": "hexagon",
+            "label": "Service",
+            "icon": "shield",
+            "fill": "#d1fae5",
+            "bounds": [
+              896,
+              124,
+              196,
+              76
+            ]
+          },
+          {
+            "id": "user",
+            "kind": "actor",
+            "label": "User",
+            "icon": "user",
+            "bounds": [
+              32,
+              124,
+              116,
+              88
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "gateway"
+          },
+          {
+            "from": "gateway",
+            "to": "auth",
+            "label": "token"
+          },
+          {
+            "from": "auth",
+            "to": "policy"
+          },
+          {
+            "from": "policy",
+            "to": "svc"
+          },
+          {
+            "from": "svc",
+            "to": "secrets"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/sketch-organic.kdl": {
+    "source": "// Sketch style — organic curved connectors\ndiagram title=\"Brainstorm\" subtitle=\"Sketch routing regression\" layout=auto style=sketch gap=36 padding=24 {\n\n  shape box idea \"Idea\" at=0,0\n  shape box refine \"Refine\" at=1,0\n  shape box ship \"Ship\" at=2,0\n  shape note parking \"Parking lot\" subtitle=\"v2 items\" at=0,1\n\n  edge idea -> refine label=\"iterate\"\n  edge refine -> ship\n  edge refine -> parking dashed=true\n}\n",
+    "score": 96,
+    "slides": [
+      {
+        "title": "Brainstorm",
+        "subtitle": "Sketch routing regression",
+        "nodes": [
+          {
+            "id": "idea",
+            "kind": "box",
+            "label": "Idea",
+            "bounds": [
+              76,
+              128,
+              80,
+              44
+            ]
+          },
+          {
+            "id": "parking",
+            "kind": "note",
+            "label": "Parking lot",
+            "subtitle": "v2 items",
+            "fill": "#fef9c3",
+            "bounds": [
+              36,
+              208,
+              160,
+              80
+            ]
+          },
+          {
+            "id": "refine",
+            "kind": "box",
+            "label": "Refine",
+            "bounds": [
+              296,
+              128,
+              80,
+              44
+            ]
+          },
+          {
+            "id": "ship",
+            "kind": "box",
+            "label": "Ship",
+            "bounds": [
+              448,
+              128,
+              80,
+              44
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "idea",
+            "to": "refine",
+            "label": "iterate"
+          },
+          {
+            "from": "refine",
+            "to": "ship"
+          },
+          {
+            "from": "refine",
+            "to": "parking"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/fixtures/vertical-stack.kdl": {
+    "source": "// Vertical pipeline — compact inline icons and labeled connectors\ndiagram title=\"Event Pipeline\" subtitle=\"Vertical stack with labeled edges\" layout=auto style=polished gap=36 padding=28 {\n\n  shape box ingest \"Ingest\" icon=zap fill=\"#fef3c7\" at=0,0\n  shape box queue \"Queue\" icon=queue fill=\"#ffedd5\" at=0,1\n  shape box worker \"Worker\" icon=cpu fill=\"#d1fae5\" at=0,2\n  shape cylinder store \"Store\" icon=storage fill=\"#ede9fe\" at=0,3\n  shape box notify \"Notify\" icon=bell fill=\"#dbeafe\" at=0,4\n\n  edge ingest -> queue label=\"events\"\n  edge queue -> worker\n  edge worker -> store label=\"persist\"\n  edge store -> notify fromSide=bottom toSide=top\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Event Pipeline",
+        "subtitle": "Vertical stack with labeled edges",
+        "nodes": [
+          {
+            "id": "ingest",
+            "kind": "box",
+            "label": "Ingest",
+            "icon": "zap",
+            "fill": "#fef3c7",
+            "bounds": [
+              76,
+              128,
+              132,
+              56
+            ]
+          },
+          {
+            "id": "notify",
+            "kind": "box",
+            "label": "Notify",
+            "icon": "bell",
+            "fill": "#dbeafe",
+            "bounds": [
+              78,
+              602,
+              128,
+              56
+            ]
+          },
+          {
+            "id": "queue",
+            "kind": "box",
+            "label": "Queue",
+            "icon": "queue",
+            "fill": "#ffedd5",
+            "bounds": [
+              76,
+              253,
+              132,
+              56
+            ]
+          },
+          {
+            "id": "store",
+            "kind": "cylinder",
+            "label": "Store",
+            "icon": "storage",
+            "fill": "#ede9fe",
+            "bounds": [
+              36,
+              470,
+              212,
+              96
+            ]
+          },
+          {
+            "id": "worker",
+            "kind": "box",
+            "label": "Worker",
+            "icon": "cpu",
+            "fill": "#d1fae5",
+            "bounds": [
+              72,
+              345,
+              140,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "ingest",
+            "to": "queue",
+            "label": "events"
+          },
+          {
+            "from": "queue",
+            "to": "worker"
+          },
+          {
+            "from": "worker",
+            "to": "store",
+            "label": "persist"
+          },
+          {
+            "from": "store",
+            "to": "notify"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/how-it-works.kdl": {
+    "source": "// How Sceno works — source for README diagram (render with sceno render)\ndiagram title=\"How Sceno Works\" subtitle=\"KDL → validate → advise → describe → render → export\" layout=auto style=polished gap=56 padding=36 {\n\n  shape actor author \"You or\\nAI Agent\" icon=user iconPos=top-left fill=\"#f1f5f9\" at=0,0\n  shape document spec \"KDL spec\\n(.kdl file)\" icon=folder fill=\"#dbeafe\" at=1,0\n  shape box validate \"sceno validate\\n--json\" icon=shield iconPos=top-left fill=\"#ede9fe\" at=2,0\n  shape box advise \"sceno advise\\nvisual score\" icon=check iconPos=top-left fill=\"#fef3c7\" at=3,0\n  shape box describe \"sceno describe\\nlayout map\" icon=layers iconPos=top-left fill=\"#e0e7ff\" at=4,0\n  shape box render \"sceno render\\n--all\" icon=workflow iconPos=top-left fill=\"#d1fae5\" at=5,0\n  shape cloud outputs \"SVG · PNG · PDF\\nHTML · Slides\" icon=cloud iconPos=top-left fill=\"#ffedd5\" at=6,0\n\n  edge author -> spec fromSide=right toSide=left label=\"write\"\n  edge spec -> validate fromSide=right toSide=left\n  edge validate -> advise fromSide=right toSide=left label=\"ok?\"\n  edge advise -> describe fromSide=right toSide=left\n  edge describe -> render fromSide=right toSide=left\n  edge render -> outputs fromSide=right toSide=left label=\"export\"\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "How Sceno Works",
+        "subtitle": "KDL → validate → advise → describe → render → export",
+        "nodes": [
+          {
+            "id": "advise",
+            "kind": "box",
+            "label": "sceno advise / visual score",
+            "icon": "check",
+            "fill": "#fef3c7",
+            "bounds": [
+              948,
+              148,
+              216,
+              72
+            ]
+          },
+          {
+            "id": "author",
+            "kind": "actor",
+            "label": "You or / AI Agent",
+            "icon": "user",
+            "fill": "#f1f5f9",
+            "bounds": [
+              56,
+              148,
+              140,
+              84
+            ]
+          },
+          {
+            "id": "describe",
+            "kind": "box",
+            "label": "sceno describe / layout map",
+            "icon": "layers",
+            "fill": "#e0e7ff",
+            "bounds": [
+              1276,
+              148,
+              236,
+              72
+            ]
+          },
+          {
+            "id": "outputs",
+            "kind": "cloud",
+            "label": "SVG · PNG · PDF / HTML · Slides",
+            "icon": "cloud",
+            "fill": "#ffedd5",
+            "bounds": [
+              1952,
+              148,
+              512,
+              144
+            ]
+          },
+          {
+            "id": "render",
+            "kind": "box",
+            "label": "sceno render / --all",
+            "icon": "workflow",
+            "fill": "#d1fae5",
+            "bounds": [
+              1624,
+              148,
+              216,
+              72
+            ]
+          },
+          {
+            "id": "spec",
+            "kind": "document",
+            "label": "KDL spec / (.kdl file)",
+            "icon": "folder",
+            "fill": "#dbeafe",
+            "bounds": [
+              308,
+              148,
+              188,
+              72
+            ]
+          },
+          {
+            "id": "validate",
+            "kind": "box",
+            "label": "sceno validate / --json",
+            "icon": "shield",
+            "fill": "#ede9fe",
+            "bounds": [
+              608,
+              148,
+              228,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "author",
+            "to": "spec",
+            "label": "write"
+          },
+          {
+            "from": "spec",
+            "to": "validate"
+          },
+          {
+            "from": "validate",
+            "to": "advise",
+            "label": "ok?"
+          },
+          {
+            "from": "advise",
+            "to": "describe"
+          },
+          {
+            "from": "describe",
+            "to": "render"
+          },
+          {
+            "from": "render",
+            "to": "outputs",
+            "label": "export"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/self-service.kdl": {
+    "source": "// Self-service platform — KDL spec for diagram\ndiagram title=\"Self-Service Infrastructure Platform\" subtitle=\"Pulumi Components · Policy Pack · Dedicated Runner\" layout=auto style=polished gap=32 padding=24 {\n\n  shape callout note \"Golden paths\" subtitle=\"Platform team maintains components\" icon=info accent=\"#7c3aed\" at=6,0 w=200 h=72\n\n  shape actor devs \"Developers\" icon=users fill=\"#f1f5f9\" at=0,1\n  shape actor platform \"Platform Team\" icon=user fill=\"#f1f5f9\" at=0,2\n\n  shape box portal \"Self-Service\\nPortal\" icon=workflow fill=\"#dbeafe\" layer=1\n  shape box api \"API / Git\\nTrigger\" icon=api fill=\"#dbeafe\" layer=2\n  shape box queue \"Job\\nQueue\" icon=queue fill=\"#ffedd5\" layer=3\n  shape box runner \"Dedicated\\nPulumi Runner\" icon=server fill=\"#d1fae5\" layer=4\n  shape cloud pulumi \"pulumi\\npreview · up\" icon=cloud fill=\"#ffedd5\" layer=5\n\n  shape box vpc \"VpcComponent\" icon=storage fill=\"#ede9fe\" at=1,1\n  shape hexagon eks \"EksCluster\\nComponent\" icon=k8s fill=\"#ede9fe\" at=1,2\n  shape cylinder database \"Database\\nComponent\" icon=database fill=\"#ede9fe\" at=3,1\n  shape cylinder storage \"Storage\\nComponent\" icon=storage fill=\"#ede9fe\" at=4,1\n\n  shape callout policy \"Policy Pack\" subtitle=\"Policy as Code\" icon=policy accent=\"#e11d48\" fill=\"#fff1f2\" at=5,1\n  shape box state \"Pulumi Cloud\\nState · Secrets\" icon=lock fill=\"#ffedd5\" at=2,2\n  shape box stacks \"Stack\\nReferences\" fill=\"#fef3c7\" at=3,2\n  shape box res-eks \"EKS\" icon=k8s fill=\"#d1fae5\" at=6,1\n\n  edge devs -> portal fromSide=top toSide=left\n  edge platform -> vpc dashed=true\n  edge portal -> api \"submit\"\n  edge api -> queue label=\"async\"\n  edge queue -> runner\n  edge runner -> pulumi\n  edge vpc -> eks\n  edge vpc -> database fromSide=right toSide=left\n  edge database -> storage fromSide=right toSide=left\n  edge pulumi -> res-eks\n  edge policy -> runner fromSide=top toSide=bottom dashed=true color=\"#e11d48\"\n  edge eks -> state dashed=true\n  edge state -> stacks dashed=true\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Self-Service Infrastructure Platform",
+        "subtitle": "Pulumi Components · Policy Pack · Dedicated Runner",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API / Git / Trigger",
+            "icon": "api",
+            "fill": "#dbeafe",
+            "bounds": [
+              712,
+              160,
+              168,
+              72
+            ]
+          },
+          {
+            "id": "database",
+            "kind": "cylinder",
+            "label": "Database / Component",
+            "icon": "database",
+            "fill": "#ede9fe",
+            "bounds": [
+              1008,
+              300,
+              356,
+              124
+            ]
+          },
+          {
+            "id": "devs",
+            "kind": "actor",
+            "label": "Developers",
+            "icon": "users",
+            "fill": "#f1f5f9",
+            "bounds": [
+              42,
+              320,
+              160,
+              84
+            ]
+          },
+          {
+            "id": "eks",
+            "kind": "hexagon",
+            "label": "EksCluster / Component",
+            "icon": "k8s",
+            "fill": "#ede9fe",
+            "bounds": [
+              276,
+              456,
+              304,
+              104
+            ]
+          },
+          {
+            "id": "note",
+            "kind": "infobox",
+            "label": "Golden paths",
+            "icon": "info",
+            "subtitle": "Platform team maintains components",
+            "bounds": [
+              2344,
+              160,
+              380,
+              72
+            ]
+          },
+          {
+            "id": "platform",
+            "kind": "actor",
+            "label": "Platform Team",
+            "icon": "user",
+            "fill": "#f1f5f9",
+            "bounds": [
+              32,
+              466,
+              180,
+              84
+            ]
+          },
+          {
+            "id": "policy",
+            "kind": "infobox",
+            "label": "Policy Pack",
+            "icon": "policy",
+            "subtitle": "Policy as Code",
+            "fill": "#fff1f2",
+            "bounds": [
+              1960,
+              328,
+              208,
+              68
+            ]
+          },
+          {
+            "id": "portal",
+            "kind": "box",
+            "label": "Self-Service / Portal",
+            "icon": "workflow",
+            "fill": "#dbeafe",
+            "bounds": [
+              324,
+              160,
+              208,
+              72
+            ]
+          },
+          {
+            "id": "pulumi",
+            "kind": "cloud",
+            "label": "pulumi / preview · up",
+            "icon": "cloud",
+            "fill": "#ffedd5",
+            "bounds": [
+              1848,
+              124,
+              432,
+              144
+            ]
+          },
+          {
+            "id": "queue",
+            "kind": "box",
+            "label": "Job / Queue",
+            "icon": "queue",
+            "fill": "#ffedd5",
+            "bounds": [
+              1108,
+              160,
+              156,
+              72
+            ]
+          },
+          {
+            "id": "res-eks",
+            "kind": "box",
+            "label": "EKS",
+            "icon": "k8s",
+            "fill": "#d1fae5",
+            "bounds": [
+              2476,
+              332,
+              116,
+              60
+            ]
+          },
+          {
+            "id": "runner",
+            "kind": "box",
+            "label": "Dedicated / Pulumi Runner",
+            "icon": "server",
+            "fill": "#d1fae5",
+            "bounds": [
+              1492,
+              160,
+              228,
+              72
+            ]
+          },
+          {
+            "id": "stacks",
+            "kind": "box",
+            "label": "Stack / References",
+            "fill": "#fef3c7",
+            "bounds": [
+              1124,
+              478,
+              124,
+              60
+            ]
+          },
+          {
+            "id": "state",
+            "kind": "box",
+            "label": "Pulumi Cloud / State · Secrets",
+            "icon": "lock",
+            "fill": "#ffedd5",
+            "bounds": [
+              682,
+              472,
+              228,
+              72
+            ]
+          },
+          {
+            "id": "storage",
+            "kind": "cylinder",
+            "label": "Storage / Component",
+            "icon": "storage",
+            "fill": "#ede9fe",
+            "bounds": [
+              1428,
+              300,
+              356,
+              124
+            ]
+          },
+          {
+            "id": "vpc",
+            "kind": "box",
+            "label": "VpcComponent",
+            "icon": "storage",
+            "fill": "#ede9fe",
+            "bounds": [
+              326,
+              334,
+              204,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "devs",
+            "to": "portal"
+          },
+          {
+            "from": "platform",
+            "to": "vpc"
+          },
+          {
+            "from": "portal",
+            "to": "api",
+            "label": "submit"
+          },
+          {
+            "from": "api",
+            "to": "queue",
+            "label": "async"
+          },
+          {
+            "from": "queue",
+            "to": "runner"
+          },
+          {
+            "from": "runner",
+            "to": "pulumi"
+          },
+          {
+            "from": "vpc",
+            "to": "eks"
+          },
+          {
+            "from": "vpc",
+            "to": "database"
+          },
+          {
+            "from": "database",
+            "to": "storage"
+          },
+          {
+            "from": "pulumi",
+            "to": "res-eks"
+          },
+          {
+            "from": "policy",
+            "to": "runner"
+          },
+          {
+            "from": "eks",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "stacks"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/shapes-demo.kdl": {
+    "source": "diagram title=\"Shape Gallery\" layout=auto gap=28 padding=24 {\n\n  shape box a \"Box\" at=0,0\n  shape card b \"Card\" at=0,1\n  shape actor c \"Actor\" at=0,2\n  shape decision d \"Decision\" at=1,0\n  shape hexagon e \"Hexagon\" at=1,1\n  shape octagon f \"Octagon\" at=1,2\n  shape cylinder g \"Database\" at=2,0\n  shape cloud h \"Cloud\" at=2,1\n  shape document i \"Document\" at=2,2\n  shape parallelogram j \"I/O\" at=3,0\n  shape triangle k \"Merge\" at=3,1\n  shape pill l \"Start\" at=3,2\n  shape note m \"Note\" at=4,0\n  shape callout n \"Callout\" subtitle=\"detail\" at=4,1\n  shape container lane \"Lane\" at=5,0 w=180 h=120\n  shape frame group \"Frame\" at=5,1 w=160 h=100\n\n  edge a -> b\n  edge b -> c\n  edge d -> e\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Shape Gallery",
+        "nodes": [
+          {
+            "id": "a",
+            "kind": "box",
+            "label": "Box",
+            "bounds": [
+              42,
+              126,
+              80,
+              44
+            ]
+          },
+          {
+            "id": "b",
+            "kind": "box",
+            "label": "Card",
+            "bounds": [
+              42,
+              266,
+              80,
+              44
+            ]
+          },
+          {
+            "id": "c",
+            "kind": "actor",
+            "label": "Actor",
+            "bounds": [
+              28,
+              368,
+              108,
+              108
+            ]
+          },
+          {
+            "id": "d",
+            "kind": "diamond",
+            "label": "Decision",
+            "bounds": [
+              192,
+              92,
+              160,
+              112
+            ]
+          },
+          {
+            "id": "e",
+            "kind": "hexagon",
+            "label": "Hexagon",
+            "bounds": [
+              216,
+              256,
+              112,
+              64
+            ]
+          },
+          {
+            "id": "f",
+            "kind": "octagon",
+            "label": "Octagon",
+            "bounds": [
+              212,
+              388,
+              120,
+              68
+            ]
+          },
+          {
+            "id": "g",
+            "kind": "cylinder",
+            "label": "Database",
+            "bounds": [
+              428,
+              116,
+              116,
+              64
+            ]
+          },
+          {
+            "id": "group",
+            "kind": "frame",
+            "label": "Frame",
+            "bounds": [
+              1074,
+              240,
+              160,
+              100
+            ]
+          },
+          {
+            "id": "h",
+            "kind": "cloud",
+            "label": "Cloud",
+            "bounds": [
+              416,
+              248,
+              140,
+              80
+            ]
+          },
+          {
+            "id": "i",
+            "kind": "document",
+            "label": "Document",
+            "bounds": [
+              408,
+              380,
+              156,
+              84
+            ]
+          },
+          {
+            "id": "j",
+            "kind": "parallelogram",
+            "label": "I/O",
+            "bounds": [
+              666,
+              126,
+              80,
+              44
+            ]
+          },
+          {
+            "id": "k",
+            "kind": "triangle",
+            "label": "Merge",
+            "bounds": [
+              620,
+              240,
+              172,
+              96
+            ]
+          },
+          {
+            "id": "l",
+            "kind": "pill",
+            "label": "Start",
+            "bounds": [
+              666,
+              400,
+              80,
+              44
+            ]
+          },
+          {
+            "id": "lane",
+            "kind": "lane",
+            "label": "Lane",
+            "bounds": [
+              1064,
+              92,
+              180,
+              120
+            ]
+          },
+          {
+            "id": "m",
+            "kind": "note",
+            "label": "Note",
+            "fill": "#fef9c3",
+            "bounds": [
+              880,
+              120,
+              96,
+              56
+            ]
+          },
+          {
+            "id": "n",
+            "kind": "infobox",
+            "label": "Callout",
+            "subtitle": "detail",
+            "bounds": [
+              848,
+              258,
+              160,
+              60
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "d",
+            "to": "e"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "examples/slides-dark.kdl": {
+    "source": "// Dark slide deck with code block and transparent-friendly export\ndiagram title=\"Dark deck\" theme=dark slide=16x9 layout=auto style=polished gap=32 padding=24 {\n\n  slide \"Trigger\" {\n    shape box portal \"Self-Service Portal\" icon=workflow fill=\"#27272a\" at=0,1\n    shape box api \"API / Git Trigger\" icon=api fill=\"#27272a\" at=1,1\n    edge portal -> api\n  }\n\n  slide \"Example code\" {\n    code pulumi lang=go source=\"package main\\n\\nimport \\\"github.com/pulumi/pulumi/sdk/v3/go/pulumi\\\"\\n\\nfunc main() {\\n\\tpulumi.Run(func(ctx *pulumi.Context) error {\\n\\t\\treturn nil\\n\\t})\\n}\" at=0,0 w=520 h=200\n    shape callout tip \"Policy as Code\" subtitle=\"Validated before apply\" icon=policy accent=\"#a78bfa\" at=1,1 w=240\n  }\n}\n",
+    "score": 82,
+    "slides": [
+      {
+        "title": "Trigger",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API / Git Trigger",
+            "icon": "api",
+            "fill": "#27272a",
+            "bounds": [
+              324,
+              128,
+              204,
+              56
+            ]
+          },
+          {
+            "id": "portal",
+            "kind": "box",
+            "label": "Self-Service Portal",
+            "icon": "workflow",
+            "fill": "#27272a",
+            "bounds": [
+              32,
+              128,
+              228,
+              56
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "portal",
+            "to": "api"
+          }
+        ]
+      },
+      {
+        "title": "Example code",
+        "nodes": [
+          {
+            "id": "pulumi",
+            "kind": "code",
+            "label": "pulumi",
+            "bounds": [
+              32,
+              96,
+              520,
+              200
+            ]
+          },
+          {
+            "id": "tip",
+            "kind": "infobox",
+            "label": "Policy as Code",
+            "icon": "policy",
+            "subtitle": "Validated before apply",
+            "bounds": [
+              616,
+              328,
+              268,
+              68
+            ]
+          }
+        ],
+        "edges": []
+      }
+    ],
+    "files": [
+      "drawing-1.png",
+      "drawing-1.svg",
+      "drawing-2.png",
+      "drawing-2.svg",
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.slides.html"
+    ]
+  },
+  "examples/slides-demo.kdl": {
+    "source": "// Presentation deck — declarative slides (PowerPoint-like) from KDL\ndiagram title=\"Platform Overview\" slide=16x9 layout=auto style=polished gap=36 padding=28 {\n\n  slide \"Who uses it\" {\n    shape actor devs \"Developers\" icon=users fill=\"#f4f4f5\" at=0,1\n    shape actor platform \"Platform Team\" icon=user fill=\"#f4f4f5\" at=0,2\n    shape callout note \"Golden paths\" subtitle=\"Platform team maintains components\" icon=info accent=\"#7c3aed\" at=1,0 w=220 h=76\n    edge devs -> note fromSide=right toSide=left\n    edge platform -> note dashed=true\n  }\n\n  slide \"Self-service flow\" {\n    shape box portal \"Self-Service\\nPortal\" icon=workflow fill=\"#dbeafe\" layer=1\n    shape box api \"API / Git\\nTrigger\" icon=api fill=\"#dbeafe\" layer=2\n    shape box queue \"Job\\nQueue\" icon=queue fill=\"#ffedd5\" layer=3\n    shape box runner \"Dedicated\\nPulumi Runner\" icon=server fill=\"#d1fae5\" layer=4\n    edge portal -> api\n    edge api -> queue\n    edge queue -> runner\n  }\n\n  slide \"Policy & state\" {\n    shape callout policy \"Policy Pack\" subtitle=\"Policy as Code\" icon=policy accent=\"#e11d48\" fill=\"#fff1f2\" at=0,0\n    shape box state \"Pulumi Cloud\\nState · Secrets\" icon=lock fill=\"#ffedd5\" at=1,0\n    shape cylinder database \"Database\\nComponent\" icon=database fill=\"#ede9fe\" at=2,0\n    edge policy -> state dashed=true color=\"#e11d48\"\n    edge state -> database\n  }\n}\n",
+    "score": 90,
+    "slides": [
+      {
+        "title": "Who uses it",
+        "nodes": [
+          {
+            "id": "devs",
+            "kind": "actor",
+            "label": "Developers",
+            "icon": "users",
+            "fill": "#f4f4f5",
+            "bounds": [
+              46,
+              212,
+              160,
+              84
+            ]
+          },
+          {
+            "id": "note",
+            "kind": "infobox",
+            "label": "Golden paths",
+            "icon": "info",
+            "subtitle": "Platform team maintains components",
+            "bounds": [
+              288,
+              100,
+              380,
+              76
+            ]
+          },
+          {
+            "id": "platform",
+            "kind": "actor",
+            "label": "Platform Team",
+            "icon": "user",
+            "fill": "#f4f4f5",
+            "bounds": [
+              36,
+              332,
+              180,
+              84
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "devs",
+            "to": "note"
+          },
+          {
+            "from": "platform",
+            "to": "note"
+          }
+        ]
+      },
+      {
+        "title": "Self-service flow",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API / Git / Trigger",
+            "icon": "api",
+            "fill": "#dbeafe",
+            "bounds": [
+              316,
+              100,
+              168,
+              72
+            ]
+          },
+          {
+            "id": "portal",
+            "kind": "box",
+            "label": "Self-Service / Portal",
+            "icon": "workflow",
+            "fill": "#dbeafe",
+            "bounds": [
+              36,
+              100,
+              208,
+              72
+            ]
+          },
+          {
+            "id": "queue",
+            "kind": "box",
+            "label": "Job / Queue",
+            "icon": "queue",
+            "fill": "#ffedd5",
+            "bounds": [
+              556,
+              100,
+              156,
+              72
+            ]
+          },
+          {
+            "id": "runner",
+            "kind": "box",
+            "label": "Dedicated / Pulumi Runner",
+            "icon": "server",
+            "fill": "#d1fae5",
+            "bounds": [
+              784,
+              100,
+              228,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "portal",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "runner"
+          }
+        ]
+      },
+      {
+        "title": "Policy & state",
+        "nodes": [
+          {
+            "id": "database",
+            "kind": "cylinder",
+            "label": "Database / Component",
+            "icon": "database",
+            "fill": "#ede9fe",
+            "bounds": [
+              616,
+              100,
+              356,
+              124
+            ]
+          },
+          {
+            "id": "policy",
+            "kind": "infobox",
+            "label": "Policy Pack",
+            "icon": "policy",
+            "subtitle": "Policy as Code",
+            "fill": "#fff1f2",
+            "bounds": [
+              36,
+              128,
+              208,
+              68
+            ]
+          },
+          {
+            "id": "state",
+            "kind": "box",
+            "label": "Pulumi Cloud / State · Secrets",
+            "icon": "lock",
+            "fill": "#ffedd5",
+            "bounds": [
+              316,
+              100,
+              228,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "policy",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "database"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing-1.png",
+      "drawing-1.svg",
+      "drawing-2.png",
+      "drawing-2.svg",
+      "drawing-3.png",
+      "drawing-3.svg",
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.slides.html"
+    ]
+  },
+  "internal/spec/testdata/info-shapes.kdl": {
+    "source": "diagram layout=auto gap=24 {\n  shape info info \"Info box\" icon=info at=0,0\n  shape warning warn \"Warning\" icon=shield at=1,0\n  shape tip tip \"Tip\" icon=info at=2,0\n}\n",
+    "score": 92,
+    "slides": [
+      {
+        "nodes": [
+          {
+            "id": "info",
+            "kind": "infobox",
+            "label": "Info box",
+            "icon": "info",
+            "bounds": [
+              24,
+              24,
+              148,
+              56
+            ]
+          },
+          {
+            "id": "tip",
+            "kind": "infobox",
+            "label": "Tip",
+            "icon": "info",
+            "bounds": [
+              420,
+              24,
+              144,
+              56
+            ]
+          },
+          {
+            "id": "warn",
+            "kind": "infobox",
+            "label": "Warning",
+            "icon": "shield",
+            "bounds": [
+              220,
+              24,
+              152,
+              56
+            ]
+          }
+        ],
+        "edges": []
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "internal/starter/templates/deployment-pipeline.kdl": {
+    "source": "// Replace tool names in subtitles with your own delivery stack.\n// Each stage has a stable ID so you can insert stages without rewriting labels.\ndiagram title=\"From commit to production\" subtitle=\"Build once · verify every change · release with confidence\" layout=auto style=polished gap=52 padding=32 {\n  shape document source \"Source\" subtitle=\"Reviewed change\" icon=folder fill=\"#f1f5f9\" at=0,0\n  shape box build \"Build\" subtitle=\"Versioned artifact\" icon=workflow fill=\"#dbeafe\" at=1,0\n  shape box verify \"Verify\" subtitle=\"Tests and policy checks\" icon=shield fill=\"#ede9fe\" at=2,0\n  shape box release \"Release\" subtitle=\"Promote the same artifact\" icon=check fill=\"#fef3c7\" at=3,0\n  shape cloud production \"Production\" subtitle=\"Observe and recover\" icon=cloud fill=\"#d1fae5\" at=4,0\n\n  edge source -> build fromSide=right toSide=left label=\"commit\"\n  edge build -> verify fromSide=right toSide=left\n  edge verify -> release fromSide=right toSide=left label=\"pass\"\n  edge release -> production fromSide=right toSide=left label=\"deploy\"\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "From commit to production",
+        "subtitle": "Build once · verify every change · release with confidence",
+        "nodes": [
+          {
+            "id": "build",
+            "kind": "box",
+            "label": "Build",
+            "icon": "workflow",
+            "subtitle": "Versioned artifact",
+            "fill": "#dbeafe",
+            "bounds": [
+              390,
+              144,
+              232,
+              72
+            ]
+          },
+          {
+            "id": "production",
+            "kind": "cloud",
+            "label": "Production",
+            "icon": "cloud",
+            "subtitle": "Observe and recover",
+            "fill": "#d1fae5",
+            "bounds": [
+              1514,
+              144,
+              536,
+              144
+            ]
+          },
+          {
+            "id": "release",
+            "kind": "box",
+            "label": "Release",
+            "icon": "check",
+            "subtitle": "Promote the same artifact",
+            "fill": "#fef3c7",
+            "bounds": [
+              1114,
+              144,
+              296,
+              72
+            ]
+          },
+          {
+            "id": "source",
+            "kind": "document",
+            "label": "Source",
+            "icon": "folder",
+            "subtitle": "Reviewed change",
+            "fill": "#f1f5f9",
+            "bounds": [
+              52,
+              144,
+              232,
+              72
+            ]
+          },
+          {
+            "id": "verify",
+            "kind": "box",
+            "label": "Verify",
+            "icon": "shield",
+            "subtitle": "Tests and policy checks",
+            "fill": "#ede9fe",
+            "bounds": [
+              726,
+              144,
+              284,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "build",
+            "label": "commit"
+          },
+          {
+            "from": "build",
+            "to": "verify"
+          },
+          {
+            "from": "verify",
+            "to": "release",
+            "label": "pass"
+          },
+          {
+            "from": "release",
+            "to": "production",
+            "label": "deploy"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "internal/starter/templates/presentation.kdl": {
+    "source": "// A three-slide story: who needs this, how it works, and how it ships.\n// Keep one idea per slide. IDs and edges are local to their slide block.\ndiagram title=\"Platform design\" slide=16x9 layout=auto style=polished gap=48 padding=32 {\n  slide \"01 · A simpler path for developers\" {\n    shape actor developers \"Developers\" subtitle=\"Ship customer value\" icon=users fill=\"#f1f5f9\" at=0,0\n    shape box portal \"Self-service portal\" subtitle=\"A clear starting point\" icon=api fill=\"#dbeafe\" at=1,0\n    shape box platform \"Platform capabilities\" subtitle=\"Safe, supported defaults\" icon=layers fill=\"#ede9fe\" at=2,0\n    edge developers -> portal fromSide=right toSide=left label=\"request\"\n    edge portal -> platform fromSide=right toSide=left label=\"provision\"\n  }\n\n  slide \"02 · Separate requests from background work\" {\n    shape box application \"Application\" subtitle=\"Respond quickly\" icon=server fill=\"#dbeafe\" at=0,0\n    shape box queue \"Job queue\" subtitle=\"Buffer the workload\" icon=queue fill=\"#fef3c7\" at=1,0\n    shape box worker \"Worker\" subtitle=\"Process reliably\" icon=workflow fill=\"#ede9fe\" at=2,0\n    shape cylinder database \"Database\" subtitle=\"Persist the result\" icon=database fill=\"#d1fae5\" at=3,0\n    edge application -> queue fromSide=right toSide=left label=\"enqueue\"\n    edge queue -> worker fromSide=right toSide=left\n    edge worker -> database fromSide=right toSide=left label=\"write\"\n  }\n\n  slide \"03 · Deliver in measured steps\" {\n    // Replace these milestones with your plan and success criteria.\n    shape box pilot \"Pilot\" subtitle=\"One team, one use case\" icon=user fill=\"#dbeafe\" at=0,0\n    shape box measure \"Measure\" subtitle=\"Lead time and reliability\" icon=check fill=\"#ede9fe\" at=1,0\n    shape box expand \"Expand\" subtitle=\"Share the proven path\" icon=users fill=\"#d1fae5\" at=2,0\n    edge pilot -> measure fromSide=right toSide=left label=\"learn\"\n    edge measure -> expand fromSide=right toSide=left label=\"improve\"\n  }\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "01 · A simpler path for developers",
+        "nodes": [
+          {
+            "id": "developers",
+            "kind": "actor",
+            "label": "Developers",
+            "icon": "users",
+            "subtitle": "Ship customer value",
+            "fill": "#f1f5f9",
+            "bounds": [
+              48,
+              112,
+              200,
+              84
+            ]
+          },
+          {
+            "id": "platform",
+            "kind": "box",
+            "label": "Platform capabilities",
+            "icon": "layers",
+            "subtitle": "Safe, supported defaults",
+            "fill": "#ede9fe",
+            "bounds": [
+              738,
+              118,
+              288,
+              72
+            ]
+          },
+          {
+            "id": "portal",
+            "kind": "box",
+            "label": "Self-service portal",
+            "icon": "api",
+            "subtitle": "A clear starting point",
+            "fill": "#dbeafe",
+            "bounds": [
+              355,
+              118,
+              268,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "developers",
+            "to": "portal",
+            "label": "request"
+          },
+          {
+            "from": "portal",
+            "to": "platform",
+            "label": "provision"
+          }
+        ]
+      },
+      {
+        "title": "02 · Separate requests from background work",
+        "nodes": [
+          {
+            "id": "application",
+            "kind": "box",
+            "label": "Application",
+            "icon": "server",
+            "subtitle": "Respond quickly",
+            "fill": "#dbeafe",
+            "bounds": [
+              48,
+              112,
+              224,
+              72
+            ]
+          },
+          {
+            "id": "database",
+            "kind": "cylinder",
+            "label": "Database",
+            "icon": "database",
+            "subtitle": "Persist the result",
+            "fill": "#d1fae5",
+            "bounds": [
+              1045,
+              112,
+              396,
+              124
+            ]
+          },
+          {
+            "id": "queue",
+            "kind": "box",
+            "label": "Job queue",
+            "icon": "queue",
+            "subtitle": "Buffer the workload",
+            "fill": "#fef3c7",
+            "bounds": [
+              385,
+              112,
+              248,
+              72
+            ]
+          },
+          {
+            "id": "worker",
+            "kind": "box",
+            "label": "Worker",
+            "icon": "workflow",
+            "subtitle": "Process reliably",
+            "fill": "#ede9fe",
+            "bounds": [
+              729,
+              112,
+              220,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "application",
+            "to": "queue",
+            "label": "enqueue"
+          },
+          {
+            "from": "queue",
+            "to": "worker"
+          },
+          {
+            "from": "worker",
+            "to": "database",
+            "label": "write"
+          }
+        ]
+      },
+      {
+        "title": "03 · Deliver in measured steps",
+        "nodes": [
+          {
+            "id": "expand",
+            "kind": "box",
+            "label": "Expand",
+            "icon": "users",
+            "subtitle": "Share the proven path",
+            "fill": "#d1fae5",
+            "bounds": [
+              818,
+              112,
+              268,
+              72
+            ]
+          },
+          {
+            "id": "measure",
+            "kind": "box",
+            "label": "Measure",
+            "icon": "check",
+            "subtitle": "Lead time and reliability",
+            "fill": "#ede9fe",
+            "bounds": [
+              428,
+              112,
+              280,
+              72
+            ]
+          },
+          {
+            "id": "pilot",
+            "kind": "box",
+            "label": "Pilot",
+            "icon": "user",
+            "subtitle": "One team, one use case",
+            "fill": "#dbeafe",
+            "bounds": [
+              48,
+              112,
+              284,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "pilot",
+            "to": "measure",
+            "label": "learn"
+          },
+          {
+            "from": "measure",
+            "to": "expand",
+            "label": "improve"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing-1.png",
+      "drawing-1.svg",
+      "drawing-2.png",
+      "drawing-2.svg",
+      "drawing-3.png",
+      "drawing-3.svg",
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.slides.html"
+    ]
+  },
+  "internal/starter/templates/request-flow.kdl": {
+    "source": "// Follow the successful request across the top row; rejected requests exit below.\n// Change the decision and response labels to describe your own access policy.\ndiagram title=\"Authenticated request flow\" subtitle=\"An explicit decision point keeps the success and rejection paths clear\" layout=auto style=polished gap=52 padding=32 {\n  shape actor client \"Client\" subtitle=\"Sends a request\" icon=user fill=\"#f1f5f9\" at=0,0\n  shape box gateway \"Gateway\" subtitle=\"Validate the token\" icon=api fill=\"#dbeafe\" at=1,0\n  shape diamond authorized \"Authorized?\" fill=\"#ede9fe\" w=200 h=140 at=2,0\n  shape box handler \"Handler\" subtitle=\"Apply business rules\" icon=server fill=\"#dbeafe\" at=3,0\n  shape cylinder data \"Data store\" subtitle=\"Read or update records\" icon=database fill=\"#d1fae5\" at=4,0\n  shape box rejected \"403 response\" subtitle=\"Explain access denied\" icon=lock fill=\"#ffe4e6\" at=2,1\n\n  edge client -> gateway fromSide=right toSide=left label=\"HTTPS\"\n  edge gateway -> authorized fromSide=right toSide=left\n  edge authorized -> handler fromSide=right toSide=left label=\"yes\"\n  edge handler -> data fromSide=right toSide=left\n  edge authorized -> rejected fromSide=bottom toSide=top label=\"no\"\n}\n",
+    "score": 92,
+    "slides": [
+      {
+        "title": "Authenticated request flow",
+        "subtitle": "An explicit decision point keeps the success and rejection paths clear",
+        "nodes": [
+          {
+            "id": "authorized",
+            "kind": "diamond",
+            "label": "Authorized?",
+            "fill": "#ede9fe",
+            "bounds": [
+              706,
+              144,
+              200,
+              140
+            ]
+          },
+          {
+            "id": "client",
+            "kind": "actor",
+            "label": "Client",
+            "icon": "user",
+            "subtitle": "Sends a request",
+            "fill": "#f1f5f9",
+            "bounds": [
+              52,
+              172,
+              176,
+              84
+            ]
+          },
+          {
+            "id": "data",
+            "kind": "cylinder",
+            "label": "Data store",
+            "icon": "database",
+            "subtitle": "Read or update records",
+            "fill": "#d1fae5",
+            "bounds": [
+              1404,
+              152,
+              492,
+              124
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "box",
+            "label": "Gateway",
+            "icon": "api",
+            "subtitle": "Validate the token",
+            "fill": "#dbeafe",
+            "bounds": [
+              332,
+              178,
+              236,
+              72
+            ]
+          },
+          {
+            "id": "handler",
+            "kind": "box",
+            "label": "Handler",
+            "icon": "server",
+            "subtitle": "Apply business rules",
+            "fill": "#dbeafe",
+            "bounds": [
+              1044,
+              178,
+              256,
+              72
+            ]
+          },
+          {
+            "id": "rejected",
+            "kind": "box",
+            "label": "403 response",
+            "icon": "lock",
+            "subtitle": "Explain access denied",
+            "fill": "#ffe4e6",
+            "bounds": [
+              672,
+              353,
+              268,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "gateway",
+            "label": "HTTPS"
+          },
+          {
+            "from": "gateway",
+            "to": "authorized"
+          },
+          {
+            "from": "authorized",
+            "to": "handler",
+            "label": "yes"
+          },
+          {
+            "from": "handler",
+            "to": "data"
+          },
+          {
+            "from": "authorized",
+            "to": "rejected",
+            "label": "no"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "internal/starter/templates/service-architecture.kdl": {
+    "source": "// Rename the title and labels to match your service. Keep IDs stable for edges.\n// at=column,row controls the grid; increase gap when adding more components.\ndiagram title=\"Service architecture\" subtitle=\"Synchronous requests · durable data · background work\" layout=auto style=polished gap=48 padding=32 {\n  // The request path reads from left to right.\n  shape actor client \"Client\" subtitle=\"Web or mobile\" icon=user fill=\"#f1f5f9\" at=0,0\n  shape box gateway \"API gateway\" subtitle=\"Routing and rate limits\" icon=api fill=\"#dbeafe\" at=1,0\n  shape box service \"Application\" subtitle=\"Business logic\" icon=server fill=\"#ede9fe\" at=2,0\n  shape cylinder database \"Database\" subtitle=\"Source of truth\" icon=database fill=\"#d1fae5\" at=3,0\n\n  // Background work stays on its own row.\n  shape tip ownership \"Clear ownership\" subtitle=\"One team owns each service\" icon=info accent=\"#7c3aed\" at=1,1\n  shape box queue \"Job queue\" subtitle=\"Durable events\" icon=queue fill=\"#fef3c7\" at=2,1\n  shape box worker \"Worker\" subtitle=\"Retry-safe jobs\" icon=workflow fill=\"#ffedd5\" at=3,1\n\n  // Define all shapes before edges. Edit labels without changing endpoint IDs.\n  edge client -> gateway fromSide=right toSide=left label=\"HTTPS\"\n  edge gateway -> service fromSide=right toSide=left\n  edge service -> database fromSide=right toSide=left label=\"SQL\"\n  edge service -> queue fromSide=bottom toSide=top label=\"enqueue\"\n  edge queue -> worker fromSide=right toSide=left label=\"consume\"\n}\n",
+    "score": 98,
+    "slides": [
+      {
+        "title": "Service architecture",
+        "subtitle": "Synchronous requests · durable data · background work",
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "actor",
+            "label": "Client",
+            "icon": "user",
+            "subtitle": "Web or mobile",
+            "fill": "#f1f5f9",
+            "bounds": [
+              48,
+              160,
+              164,
+              84
+            ]
+          },
+          {
+            "id": "database",
+            "kind": "cylinder",
+            "label": "Database",
+            "icon": "database",
+            "subtitle": "Source of truth",
+            "fill": "#d1fae5",
+            "bounds": [
+              1054,
+              140,
+              372,
+              124
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "box",
+            "label": "API gateway",
+            "icon": "api",
+            "subtitle": "Routing and rate limits",
+            "fill": "#dbeafe",
+            "bounds": [
+              339,
+              166,
+              268,
+              72
+            ]
+          },
+          {
+            "id": "ownership",
+            "kind": "infobox",
+            "label": "Clear ownership",
+            "icon": "info",
+            "subtitle": "One team owns each service",
+            "bounds": [
+              315,
+              335,
+              316,
+              68
+            ]
+          },
+          {
+            "id": "queue",
+            "kind": "box",
+            "label": "Job queue",
+            "icon": "queue",
+            "subtitle": "Durable events",
+            "fill": "#fef3c7",
+            "bounds": [
+              727,
+              333,
+              212,
+              72
+            ]
+          },
+          {
+            "id": "service",
+            "kind": "box",
+            "label": "Application",
+            "icon": "server",
+            "subtitle": "Business logic",
+            "fill": "#ede9fe",
+            "bounds": [
+              731,
+              166,
+              204,
+              72
+            ]
+          },
+          {
+            "id": "worker",
+            "kind": "box",
+            "label": "Worker",
+            "icon": "workflow",
+            "subtitle": "Retry-safe jobs",
+            "fill": "#ffedd5",
+            "bounds": [
+              1132,
+              333,
+              216,
+              72
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "gateway",
+            "label": "HTTPS"
+          },
+          {
+            "from": "gateway",
+            "to": "service"
+          },
+          {
+            "from": "service",
+            "to": "database",
+            "label": "SQL"
+          },
+          {
+            "from": "service",
+            "to": "queue",
+            "label": "enqueue"
+          },
+          {
+            "from": "queue",
+            "to": "worker",
+            "label": "consume"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "website/scenes/checkout.kdl": {
+    "source": "diagram title=\"Checkout\" layout=free gap=40 padding=24 {\n  shape actor shopper \"Shopper\" icon=user fill=\"#f1f5f9\" x=48 y=96\n  shape box api \"Checkout API\" icon=api fill=\"#dbeafe\" x=24 y=272\n  shape cylinder orders \"Orders\" fill=\"#d1fae5\" x=276 y=268\n  shape box queue \"Job queue\" icon=queue fill=\"#ede9fe\" x=36 y=424\n  shape box mailer \"Mailer\" icon=workflow fill=\"#ffedd5\" x=268 y=424\n  shape note plan \"Fraud check\\nin May\" x=264 y=96\n\n  edge shopper -> api label=\"pays\"\n  edge api -> orders\n  edge api -> queue\n  edge queue -> mailer\n}\n",
+    "score": 100,
+    "slides": [
+      {
+        "title": "Checkout",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "Checkout API",
+            "icon": "api",
+            "fill": "#dbeafe",
+            "bounds": [
+              24,
+              272,
+              188,
+              56
+            ]
+          },
+          {
+            "id": "mailer",
+            "kind": "box",
+            "label": "Mailer",
+            "icon": "workflow",
+            "fill": "#ffedd5",
+            "bounds": [
+              268,
+              424,
+              132,
+              56
+            ]
+          },
+          {
+            "id": "orders",
+            "kind": "cylinder",
+            "label": "Orders",
+            "fill": "#d1fae5",
+            "bounds": [
+              276,
+              268,
+              116,
+              64
+            ]
+          },
+          {
+            "id": "plan",
+            "kind": "note",
+            "label": "Fraud check / in May",
+            "fill": "#fef9c3",
+            "bounds": [
+              264,
+              96,
+              168,
+              76
+            ]
+          },
+          {
+            "id": "queue",
+            "kind": "box",
+            "label": "Job queue",
+            "icon": "queue",
+            "fill": "#ede9fe",
+            "bounds": [
+              36,
+              424,
+              164,
+              56
+            ]
+          },
+          {
+            "id": "shopper",
+            "kind": "actor",
+            "label": "Shopper",
+            "icon": "user",
+            "fill": "#f1f5f9",
+            "bounds": [
+              48,
+              96,
+              140,
+              84
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "shopper",
+            "to": "api",
+            "label": "pays"
+          },
+          {
+            "from": "api",
+            "to": "orders"
+          },
+          {
+            "from": "api",
+            "to": "queue"
+          },
+          {
+            "from": "queue",
+            "to": "mailer"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "README.md#1": {
+    "source": "diagram title=\"My Platform\" layout=auto gap=32 padding=24 {\n\n  shape box api \"API Gateway\" icon=api layer=1\n  shape cylinder db \"Database\" icon=database layer=2\n  shape actor ops \"Operators\" at=0,0\n\n  edge ops -> api fromSide=right toSide=left\n  edge api -> db\n}",
+    "score": 100,
+    "slides": [
+      {
+        "title": "My Platform",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API Gateway",
+            "icon": "api",
+            "bounds": [
+              220,
+              96,
+              180,
+              56
+            ]
+          },
+          {
+            "id": "db",
+            "kind": "cylinder",
+            "label": "Database",
+            "icon": "database",
+            "bounds": [
+              464,
+              96,
+              272,
+              96
+            ]
+          },
+          {
+            "id": "ops",
+            "kind": "actor",
+            "label": "Operators",
+            "bounds": [
+              32,
+              96,
+              124,
+              108
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "ops",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "README.md#2": {
+    "source": "diagram title=\"Talk\" theme=dark background=transparent slide=16x9 layout=auto gap=36 {\n  slide \"Snippet\" {\n    code main lang=go source=\"package main\\nfunc main() {}\" at=0,0 w=480 h=140\n  }\n}",
+    "score": 80,
+    "slides": [
+      {
+        "title": "Snippet",
+        "nodes": [
+          {
+            "id": "main",
+            "kind": "code",
+            "label": "main",
+            "bounds": [
+              36,
+              100,
+              480,
+              140
+            ]
+          }
+        ],
+        "edges": []
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "README.md#3": {
+    "source": "diagram title=\"Talk\" slide=16x9 layout=auto gap=36 {\n  slide \"Problem\" {\n    shape callout note \"Pain point\" icon=info at=0,0\n  }\n  slide \"Solution\" {\n    shape box api \"API\" icon=api layer=1\n    shape box db \"DB\" icon=database layer=2\n    edge api -> db\n  }\n}",
+    "score": 82,
+    "slides": [
+      {
+        "title": "Problem",
+        "nodes": [
+          {
+            "id": "note",
+            "kind": "infobox",
+            "label": "Pain point",
+            "icon": "info",
+            "bounds": [
+              36,
+              100,
+              164,
+              56
+            ]
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Solution",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API",
+            "icon": "api",
+            "bounds": [
+              36,
+              100,
+              112,
+              60
+            ]
+          },
+          {
+            "id": "db",
+            "kind": "box",
+            "label": "DB",
+            "icon": "database",
+            "bounds": [
+              220,
+              100,
+              108,
+              60
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing-1.png",
+      "drawing-1.svg",
+      "drawing-2.png",
+      "drawing-2.svg",
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.slides.html"
+    ]
+  },
+  "docs guide#spec_minimal": {
+    "source": "diagram title=\"My Platform\" layout=auto style=polished gap=32 padding=24 {\n\n  shape box api \"API Gateway\" icon=api layer=1\n  shape cylinder db \"Database\" icon=database layer=2\n  shape actor ops \"Operators\" at=0,0\n\n  edge ops -> api fromSide=right toSide=left label=\"requests\"\n  edge api -> db \"SQL\"\n}",
+    "score": 100,
+    "slides": [
+      {
+        "title": "My Platform",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API Gateway",
+            "icon": "api",
+            "bounds": [
+              269,
+              96,
+              180,
+              56
+            ]
+          },
+          {
+            "id": "db",
+            "kind": "cylinder",
+            "label": "Database",
+            "icon": "database",
+            "bounds": [
+              539,
+              96,
+              272,
+              96
+            ]
+          },
+          {
+            "id": "ops",
+            "kind": "actor",
+            "label": "Operators",
+            "bounds": [
+              32,
+              96,
+              124,
+              108
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "ops",
+            "to": "api",
+            "label": "requests"
+          },
+          {
+            "from": "api",
+            "to": "db",
+            "label": "SQL"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.png",
+      "drawing.slides.html",
+      "drawing.svg"
+    ]
+  },
+  "docs guide#spec_slides": {
+    "source": "diagram title=\"Talk\" slide=16x9 layout=auto gap=36 {\n\n  slide \"Overview\" {\n    shape callout note \"Summary\" icon=info at=0,0\n  }\n\n  slide \"Architecture\" {\n    shape box api \"API\" icon=api layer=1\n    shape box db \"DB\" icon=database layer=2\n    edge api -> db\n  }\n}",
+    "score": 82,
+    "slides": [
+      {
+        "title": "Overview",
+        "nodes": [
+          {
+            "id": "note",
+            "kind": "infobox",
+            "label": "Summary",
+            "icon": "info",
+            "bounds": [
+              36,
+              100,
+              160,
+              56
+            ]
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Architecture",
+        "nodes": [
+          {
+            "id": "api",
+            "kind": "box",
+            "label": "API",
+            "icon": "api",
+            "bounds": [
+              36,
+              100,
+              112,
+              60
+            ]
+          },
+          {
+            "id": "db",
+            "kind": "box",
+            "label": "DB",
+            "icon": "database",
+            "bounds": [
+              220,
+              100,
+              108,
+              60
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      }
+    ],
+    "files": [
+      "drawing-1.png",
+      "drawing-1.svg",
+      "drawing-2.png",
+      "drawing-2.svg",
+      "drawing.html",
+      "drawing.pdf",
+      "drawing.slides.html"
+    ]
+  }
+}

@@ -59,9 +59,19 @@ The CLI enables the `morrow` and `export` features by default. Studio enables Mo
 
 ## Check compatibility
 
-Run `mask rust-check` from the repository root with the usual Go build prerequisites. It runs the Rust tests and lint checks, verifies the Go baseline, compares Rust with it and exercises every native export. For browser tests, follow the [website test setup](../website/README.md) to install Playwright, Chromium and axe-core, then run `mask test-studio`. Run `SCENO_WEBKIT=1 node --test rust/web/browser.test.cjs` to test WebKit too.
+Run `mask rust-check` from the repository root with the usual Go build prerequisites. It runs the Rust tests, checks formatting and lints the code. It also checks compatibility against two versions of Sceno.
+
+**Published Go release.** The [v0.5.4 baseline](tests/v0.5.4.json) includes all 22 KDL files in the release tag, three README examples and two examples from the bundled guide. The [release test](tests/released.rs) checks that each input still validates and preserves slide order, shapes, labels and connections. It checks bounds and scores too. Five shapes moved or changed size after fixes to grid snapping and callout alignment. Three scores rose because an edge that meets its own callout no longer counts as an obstruction. The test records the old and new values.
+
+The [export check](tools/exports.mjs) compares the filenames from `render --all` with the release and checks SVG shape IDs, PNG dimensions, PDF page counts and HTML slide counts. It also runs the deployment example through Morrow, checks the generated KDL and exports it in all five formats.
+
+Normal tests use the saved baseline. To verify it independently, check out the repository with the `v0.5.4` tag available and run `node rust/tools/released.mjs /path/to/sceno-0.5.4` with the published binary from commit `b610868`.
+
+**Go reference in this repository.** This includes fixes made after v0.5.4. The [report check](tools/reports.mjs) runs `validate`, `advise` and `describe` on 31 current cases and the 27 release inputs. It compares JSON and exit codes, allowing extra source line numbers and numeric differences below 0.000001.
 
 The [reference data](tests/contract.json) covers the repository examples, starter files and ten focused cases. [The comparison](tools/compare.mjs) records diagnostic codes, slide numbers, repair targets and properties, scores, node IDs, kinds, labels, bounds, interior measurements, routes, label boxes, SVG viewports and the text and position of each visible SVG text run. It normalizes line breaks for Go's display labels, rounds geometry to six decimal places and allows half a pixel for node bounds. Use `node rust/tools/compare.mjs --record` only after reviewing an intentional Go change. Review the fixture diff before committing it.
+
+For browser tests, follow the [website test setup](../website/README.md) to install Playwright, Chromium and axe-core, then run `mask test-studio`. Run `SCENO_WEBKIT=1 node --test rust/web/browser.test.cjs` to test WebKit too.
 
 ### Compatibility notes
 

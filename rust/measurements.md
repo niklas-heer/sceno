@@ -1,6 +1,6 @@
 # Rust evaluation, 21 December 2026
 
-Rust is now the default Sceno engine. On this machine, the Rust CLI took less than half the time of the Go reference on all six workloads. The two engines matched on all 93 public report and exit code comparisons.
+Rust is now the default Sceno engine. On this machine, the Rust CLI took less than half the time of the Go reference on all six workloads. The 93 report and exit code comparisons in this benchmark used the Go reference in this repository. All matched. The [release checks](README.md#check-compatibility) cover the published v0.5.4 binary separately.
 
 ## Results on this machine
 

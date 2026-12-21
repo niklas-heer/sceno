@@ -1,6 +1,6 @@
 // Exercise the release binary, including all of the optional export backends.
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
@@ -12,15 +12,31 @@ try {
   const component = 'rust/examples/deploy-flow'
   const expanded = exec('expand', '-i', component + '.mr', '--data', component + '.input')
   assert.deepEqual(expanded, readFileSync(component + '.kdl'))
-  let count = 0
-  for (const [name, ref] of Object.entries(data)) {
-    if (!ref.slides) continue
-    const base = tmp + '/deck' + ++count
-    const file = ref.source ? base + '.kdl' : name
+  const deployment = JSON.parse(exec('validate', '-i', component + '.kdl', '--compact'))
+  assert.ok(deployment.ok)
+  assert.equal(deployment.slides.length, 1)
+  assert.equal(deployment.slides[0].nodes.length, 7)
+  assert.equal(deployment.slides[0].edges.length, 6)
+  const current = Object.entries(data).filter(([, ref]) => ref.slides)
+  const released = Object.entries(JSON.parse(readFileSync('rust/tests/v0.5.4.json')))
+  for (const [name, ref] of [
+    ...current,
+    ...released,
+    [component, { source: expanded, slides: deployment.slides }],
+  ]) {
+    const dir = mkdtempSync(tmp + '/case-')
+    const base = dir + '/drawing'
+    const file = ref.source ? dir + '/input.kdl' : name
     if (ref.source) writeFileSync(file, ref.source)
     const validate = JSON.parse(exec('validate', '-i', file, '--json'))
     assert.ok(validate.ok, name)
     exec('render', '-i', file, '--all', '-o', base)
+    if (ref.files) {
+      const files = readdirSync(dir)
+        .filter((f) => f !== 'input.kdl')
+        .sort()
+      assert.deepEqual(files, ref.files, name)
+    }
     const pdf = readFileSync(base + '.pdf', 'latin1')
     assert.ok(pdf.startsWith('%PDF-'), name)
     assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, ref.slides.length, name)
@@ -36,14 +52,21 @@ try {
       const svg = readFileSync(stem + '.svg', 'utf8')
       assert.match(svg, /font-weight:600;src:url\(data:font\/ttf/)
       assert.equal(svg.match(/data-node=/g)?.length, Object.keys(slide.nodes).length, name)
+      if (Array.isArray(slide.nodes)) {
+        const ids = [...svg.matchAll(/data-node="([^"]+)"/g)].map((m) => m[1])
+        assert.deepEqual(ids.sort(), slide.nodes.map((n) => n.id).sort(), name)
+      }
       const png = readFileSync(stem + '.png')
       assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', name)
       const [, w, h] = svg.match(/<svg [^>]*width="([\d.]+)" height="([\d.]+)"/)
       assert.equal(png.readUInt32BE(16), Math.floor(2 * w), name)
       assert.equal(png.readUInt32BE(20), Math.floor(2 * h), name)
     }
+    rmSync(dir, { recursive: true })
   }
-  console.log('Checked all exports on ' + count + ' diagrams and the Morrow example.')
+  console.log(
+    `Checked all exports on ${current.length} current inputs, ${released.length} released inputs and the Morrow example.`,
+  )
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
 const corpus = JSON.parse(readFileSync('rust/tests/contract.json'))
+const shipped = JSON.parse(readFileSync('rust/tests/v0.5.4.json'))
 const tmp = mkdtempSync('rust/target/reports-')
 function run(bin, command, file) {
   const result = spawnSync(bin, [command, '-i', file, '--json'], {
@@ -37,8 +38,14 @@ function compare(go, rust, path) {
 }
 try {
   let checks = 0
-  for (const [name, fixture] of Object.entries(corpus)) {
-    const file = fixture.source ? tmp + '/' + name + '.kdl' : name
+  // Some files have changed since the last Go release, including every starter.
+  // Run both revisions through the in-tree Go reference, even if names coincide.
+  const cases = [
+    ...Object.entries(corpus),
+    ...Object.entries(shipped).map(([name, fixture]) => ['v0.5.4/' + name, fixture]),
+  ]
+  for (const [name, fixture] of cases) {
+    const file = fixture.source ? tmp + '/input.kdl' : name
     if (fixture.source) writeFileSync(file, fixture.source)
     for (const command of ['validate', 'advise', 'describe']) {
       const go = run('./output/sceno-go', command, file)
