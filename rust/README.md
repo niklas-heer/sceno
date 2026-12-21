@@ -55,6 +55,8 @@ KDL stays declarative. Only the explicit **Generate KDL** action or `expand` com
 
 [The example component](examples/deploy-flow.mr) reads [a list of stages](examples/deploy-flow.input) and returns [ordinary KDL](examples/deploy-flow.kdl). Each component exports `pub fn expand(input: String) -> Result<String, String>` or returns a plain `String`. Expansion rejects host calls. The VM has a 16 MiB memory budget, five million fuel units and a call depth of 64. Script, input and output limits are 64, 32 and 256 KiB. These VM limits do not bound total compiler or browser memory.
 
+If generated KDL fails validation, use `expand --raw` to inspect it. The command still exits with a failure status.
+
 The CLI enables the `morrow` and `export` features by default. Studio enables Morrow and uses browser rasterization for PNG.
 
 ## Check compatibility

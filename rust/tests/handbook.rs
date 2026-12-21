@@ -80,6 +80,26 @@ fn docs_lists_topics_and_renders_each_one() {
 }
 
 #[test]
+fn docs_accepts_legacy_json_flags() {
+    let dir = directory("legacy-json");
+    let expected = sceno(&dir, &["docs", "guide", "--json"], 0).stdout;
+    for args in [
+        &["guide", "-json"][..],
+        &["docs", "guide", "-json"],
+        &["docs", "-json", "guide"],
+        &["docs", "guide", "--json=true"],
+    ] {
+        assert_eq!(sceno(&dir, args, 0).stdout, expected, "{args:?}");
+    }
+    assert_eq!(
+        sceno(&dir, &["docs", "guide", "-json=false"], 0).stdout,
+        sceno(&dir, &["docs", "guide"], 0).stdout
+    );
+    let out = sceno(&dir, &["docs", "guide", "--frob"], 2);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown option --frob for docs"));
+}
+
+#[test]
 fn docs_json_keeps_the_go_contract() {
     let dir = directory("contract");
     let guide = sceno(&dir, &["docs", "guide", "--json"], 0);

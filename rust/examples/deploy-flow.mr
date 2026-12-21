@@ -60,6 +60,20 @@ fn is_id_char(c: String) -> Bool {
     is_digit(c) || b.len() == 1 && b[0] >= b'a' && b[0] <= b'z'
 }
 
+// Words a generated id must never be: Sceno statement words end a shape or edge line, KDL
+// reads the others as booleans, null or numbers, and `note-N` is the id of a generated note.
+fn is_reserved(id: String) -> Bool {
+    let words = ["diagram", "title", "subtitle", "layout", "style", "gap", "padding", "slide",
+                 "shape", "node", "edge", "code", "theme", "true", "false", "null", "nan", "inf",
+                 "infinity"]
+    for word in words {
+        if id == word {
+            return true
+        }
+    }
+    id.starts_with("note-")
+}
+
 fn slug(label: String) -> String {
     let mut out = ""
     let mut dash = false
@@ -77,7 +91,7 @@ fn slug(label: String) -> String {
     if out == "" {
         return "step"
     }
-    if is_digit(out.slice(0, 1).unwrap_or("")) {
+    if is_digit(out.slice(0, 1).unwrap_or("")) || is_reserved(out) {
         "s-" + out
     } else {
         out

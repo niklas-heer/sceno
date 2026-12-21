@@ -74,7 +74,7 @@
       "sceno docs validation --json": "validate + advise reference",
       "sceno init [-o file.kdl]": "Create a validated starter; --template selects a pattern, --list lists templates, --force replaces an existing file",
       "sceno preview -i file.kdl": "Local live preview, source editing, geometry inspection, verified repair preview/apply/undo, and exports (--no-open, --port)",
-      "sceno expand -i component.mr --data input.txt": "Run a Morrow component and print validated KDL",
+      "sceno expand -i component.mr --data input.txt": "Run a Morrow component and print validated KDL. Add --raw to inspect invalid output.",
       "sceno render -i f -o out -format slides": "HTML presentation (16:9 by default; slide=4x3 supported)",
       "sceno render -i f -o out": "Export PNG by default; -format svg,pdf for more; --all for every format",
       "sceno validate -i f --json": "Check spec + layout; returns ok, errors, next_steps",

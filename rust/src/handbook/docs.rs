@@ -22,11 +22,23 @@ pub const TOPICS: &[&str] = &[
 ];
 
 pub fn run(args: &[String], version: &str) -> Result<String, String> {
-    let json = args.iter().any(|a| a == "--json");
-    let topic = args
-        .iter()
-        .find(|a| *a != "--json")
-        .map_or("", String::as_str);
+    let (mut json, mut topic) = (false, "");
+    for arg in args {
+        let Some(flag) = arg.strip_prefix('-') else {
+            if topic.is_empty() {
+                topic = arg;
+            }
+            continue;
+        };
+        // Accept the legacy single-dash `-json` and `--json=BOOL` as well as `--json`.
+        let flag = flag.strip_prefix('-').unwrap_or(flag);
+        json = match flag.split_once('=') {
+            None if flag == "json" => true,
+            Some(("json", value)) => crate::parse_bool(value)
+                .ok_or_else(|| format!("invalid boolean value for {arg}"))?,
+            _ => return Err(format!("unknown option {arg} for docs")),
+        };
+    }
     render(topic, json, version)
 }
 

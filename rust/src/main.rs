@@ -20,7 +20,7 @@ const HELP: &str = "Sceno · diagrams and slides from KDL
   sceno describe -i FILE [--json] [--no-fix]
   sceno render -i FILE -o BASE [-format svg,png,pdf,html,slides | --all]
                [--style polished|sketch] [--slide N] [--no-fix] [--json-errors]
-  sceno expand -i COMPONENT.mr --data INPUT
+  sceno expand -i COMPONENT.mr --data INPUT [--raw]
   sceno docs [TOPIC] [--json]
   sceno version [--json]
 
@@ -46,6 +46,8 @@ struct Options {
     sketch: bool,
     ai: bool,
     ai_cmd: Option<String>,
+    /// `expand`: print the generated KDL even when it does not validate.
+    raw: bool,
 }
 
 const FORMATS: [&str; 5] = ["svg", "png", "pdf", "html", "slides"];
@@ -138,6 +140,7 @@ fn options(
             "i" | "input" => opt.input = value()?,
             "json" if !matches!(command, "render" | "expand") => opt.json = flag_bool(inline, key)?,
             "data" if command == "expand" => opt.data = value()?,
+            "raw" if command == "expand" => opt.raw = flag_bool(inline, key)?,
             "o" | "output" if command == "render" => opt.output = value()?,
             // The last -format wins, as in v0.5.x.
             "format" | "f" if command == "render" => format = Some(value()?),
@@ -226,6 +229,37 @@ fn expand(script: &str, opt: &Options) -> Result<String, String> {
 #[cfg(not(feature = "morrow"))]
 fn expand(_: &str, _: &Options) -> Result<String, String> {
     Err("rebuild with --features morrow".into())
+}
+
+/// Explains invalid KDL that a component generated. The `.mr` script is not KDL, so the
+/// usual "validate, then render -i FILE" advice would point at the wrong file.
+fn expand_diagnostics(opt: &Options, report: &Report, kdl: &str) -> String {
+    let lines: Vec<&str> = kdl.lines().collect();
+    let mut w = format!(
+        "{} generated invalid KDL from {} ({} error(s)).\n\n",
+        opt.input,
+        opt.data,
+        report.errors.len()
+    );
+    for e in &report.errors {
+        w.push_str(&format!("error: {}: {}\n", e.code, e.message));
+        if let Some(text) = e.line.checked_sub(1).and_then(|i| lines.get(i)) {
+            w.push_str(&format!("  generated line {}: {}\n", e.line, text.trim()));
+        }
+        if !e.fix.is_empty() {
+            w.push_str(&format!("  fix: {}\n", e.fix));
+        }
+    }
+    if opt.raw {
+        w.push_str("\nThe generated KDL is on stdout. Correct the component or its input and expand again.\n");
+    } else {
+        let input = shlex::try_quote(&opt.input).expect("argv cannot contain NUL");
+        let data = shlex::try_quote(&opt.data).expect("argv cannot contain NUL");
+        w.push_str(&format!(
+            "\nTo inspect the generated KDL, run\n  sceno expand -i {input} --data {data} --raw > generated.kdl\n  sceno validate -i generated.kdl --json\n"
+        ));
+    }
+    w
 }
 
 fn ai_review(command: &str, report: &serde_json::Value) -> Result<String, String> {
@@ -326,7 +360,7 @@ fn run(mut args: Vec<String>) -> Result<bool, String> {
         eprintln!("Use sceno {command} in place of the {name} alias.")
     }
     if matches!(command, "--help" | "-h" | "help")
-        || (command == "docs" && matches!(args.as_slice(), [flag] if is_help(flag)))
+        || (command == "docs" && args.iter().any(|flag| is_help(flag)))
     {
         output(&format!("{HELP}\n"))?;
         return Ok(true);
@@ -396,6 +430,15 @@ fn run(mut args: Vec<String>) -> Result<bool, String> {
                 .map_or_else(|| "no slides".into(), |issue| issue.message.clone()));
         }
         "validate" | "describe" | "advise" => diagnostics(command, &opt, &report)?,
+        "expand" => {
+            let kdl = expanded.as_deref().expect("expanded component");
+            if report.ok || opt.raw {
+                output(kdl)?
+            }
+            if !report.ok {
+                eprint!("{}", expand_diagnostics(&opt, &report, kdl))
+            }
+        }
         _ if !report.ok => {
             if opt.json_errors {
                 eprintln!(
@@ -409,7 +452,6 @@ fn run(mut args: Vec<String>) -> Result<bool, String> {
                 )
             }
         }
-        "expand" => output(expanded.as_deref().expect("expanded component"))?,
         _ => output::render(&report, &opt)?,
     }
     Ok(report.ok || matches!(command, "advise" | "describe"))
