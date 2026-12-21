@@ -293,7 +293,7 @@ Grid indices (`row`, `layer`, `at`) must be integers from 0 through 10,000. Posi
 
 Sceno reports unknown diagram, shape and edge properties. If a file that worked in an earlier version fails validation, check the property names with `sceno docs spec`. Earlier versions silently ignored some misspellings.
 
-KDL stays declarative. Only `sceno expand` and Studio’s **Generate KDL** action run Morrow. You can inspect and edit the generated KDL before using it.
+KDL stays declarative. Use `sceno expand`, Studio’s **Generate KDL** action or **Traffic lab** to run Morrow. You can inspect and edit the generated KDL before using it.
 
 Stack model details: `sceno docs stack --json`.
 
@@ -358,6 +358,10 @@ sceno render -i examples/slides-demo.kdl -o output/talk.slides.html -format slid
 ```
 
 Open `.slides.html` in a browser — **← / → / Space** to navigate. Use `--all` to also get `sceno.slides.html` alongside svg/png/pdf when `-o output/sceno`.
+
+## Simulate a traffic spike
+
+Open **Traffic lab** in [Studio](rust/README.md#try-traffic-lab) to see how quickly a request queue grows. Choose **Spike**, turn on **Autoscale** and adjust worker capacity to clear the backlog. Save a working HTML copy to share offline, or open one frame as editable KDL.
 
 ## Interactive walkthroughs
 

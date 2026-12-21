@@ -1,6 +1,6 @@
 # sceno.nheer.io
 
-The static site includes a [repair demo](https://sceno.nheer.io/#demo), a searchable handbook, Studio and a playable worker outage walkthrough. A Cloudflare Worker named `sceno` serves the files. Studio runs entirely in the browser.
+The static site includes a [repair demo](https://sceno.nheer.io/#demo), a searchable handbook, Studio, the Traffic lab simulation and a playable worker outage walkthrough. A Cloudflare Worker named `sceno` serves the files. Studio runs entirely in the browser.
 
 ## Build and test
 

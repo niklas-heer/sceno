@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data:; worker-src blob:">
+<title>Traffic lab · Sceno</title>
+<link rel="icon" href="data:image/svg+xml;base64,@ICON@">
+<style>@FONTS@
+@STYLE@</style>
+</head>
+<body>
+<header>
+  <div class="wrap row">
+    <img alt="" src="data:image/svg+xml;base64,@ICON@" width="32" height="32">
+    <h1>Traffic lab</h1>
+    <div class="spacer"></div>
+    <button id="snapshot" disabled>Save KDL</button>
+    <button class="primary" id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Save HTML</button>
+    <button id="close" aria-label="Close traffic lab" title="Back to Studio (Esc)" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+  </div>
+</header>
+<main class="wrap">
+  <div class="row lead">
+    <div><h2>Worker pool</h2><p>Send more requests than the workers can handle. Then add capacity to drain the queue.</p></div>
+    <div class="spacer"></div>
+    <div class="row playback">
+      <span id="time">00:00</span>
+      <button id="play" class="primary"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 4v16l13-8Z"/></svg><span>Play</span></button>
+      <button id="step" title="Advance one second">+1 s</button>
+      <button id="reset" title="Reset simulation" aria-label="Reset simulation"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6"/></svg></button>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="canvas" aria-label="Traffic flow">
+      <div id="diagram">Starting the local engine…</div>
+      <div class="captions"><span>Ingress<b id="inflow"></b></span><span>Queue<b id="waiting"></b></span><span>Pool<b id="active"></b></span></div>
+      <div class="stats">
+        <div><h3>Throughput</h3><strong id="rate">0</strong> req/s</div>
+        <div><h3>Total capacity</h3><strong id="total">0</strong> req/s</div>
+        <div><h3>Worker load</h3><strong id="load">0%</strong> <span id="bar"></span></div>
+      </div>
+    </section>
+    <section class="controls" aria-label="Simulation controls">
+      <div class="row"><label for="traffic">Incoming traffic</label><div class="spacer"></div><output for="traffic"></output></div>
+      <input id="traffic" type="range" min="1" max="10000">
+      <div class="row presets"><button data-rate="1200">Quiet</button><button data-rate="2400">Typical</button><button data-rate="8000"><svg viewBox="0 0 24 24"><path d="m14 2-10 12h7l-1 8 10-12h-7Z"/></svg>Spike</button></div>
+      <hr>
+      <div class="row"><label for="capacity">Per worker</label><div class="spacer"></div><output for="capacity"></output></div>
+      <input id="capacity" type="range" min="250" max="2500">
+      <div class="row pool">
+        <h3>Workers</h3><div class="spacer"></div>
+        <button id="less" aria-label="Remove one worker">−</button>
+        <strong id="workers"></strong>
+        <button id="more" aria-label="Add one worker">+</button>
+      </div>
+      <div id="rack" aria-hidden="true"></div>
+      <hr>
+      <label class="row" for="auto">Autoscale<div class="spacer"></div><input type="checkbox" id="auto" role="switch"></label>
+      <p>Add or remove one worker per second as demand changes, up to six workers.</p>
+      <div id="advice"></div>
+    </section>
+    <section class="chart" aria-labelledby="queueTitle">
+      <div class="row">
+        <div><h3 id="queueTitle">Queued requests</h3><strong id="queued">0</strong></div>
+        <div class="spacer"></div>
+        <span id="status" role="status"></span>
+      </div>
+      <svg viewBox="0 0 640 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="tint" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
+        <path d="M0 6H640M0 51H640M0 96H640" stroke="#d7e3de" stroke-dasharray="3 4"/>
+        <path id="area" fill="url(#tint)"/>
+        <path id="line" stroke="currentColor" stroke-linejoin="round" fill="none" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="row axis"><span id="start"></span><div class="spacer"></div><span id="end"></span></div>
+    </section>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <footer>Sceno · Local Morrow simulation · One-second steps · No live traffic</footer>
+</main>
+<script type="application/json" id="seed">@SEED@</script>
+<script>
+'use strict'
+const config = @CONFIG@
+@DRAWING@
+@SCRIPT@
+</script>
+</body>
+</html>

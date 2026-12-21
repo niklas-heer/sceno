@@ -616,3 +616,125 @@ test('the drag overlay flags a blocked drop before the pointer is released', asy
   await ready()
   assert.equal(await source(), text)
 })
+
+test('traffic lab steps, scales, exports a paused offline copy and opens an undoable snapshot', async () => {
+  const before = await source()
+  await p.click('#simulate')
+  const lab = p.frameLocator('#lab iframe')
+  const control = (id) => lab.locator('#' + id)
+  const at = async (id, value) => lab.locator('#' + id, { hasText: value }).waitFor()
+  await control('reset').click()
+  await at('rate', '2,000')
+  await control('step').click()
+  await at('queued', '400')
+  assert.equal(await control('workers').innerText(), '2')
+  const result = p.waitForEvent('download')
+  await control('save').click()
+  const download = await result
+  const exported = path.join(tmp, 'traffic.html')
+  await download.saveAs(exported)
+  const copy = await browser.newPage()
+  copy.setDefaultTimeout(4000)
+  try {
+    await copy.route(/^https?:/, (route) => route.abort())
+    await copy.goto(pathToFileURL(exported).href)
+    await copy.waitForSelector('#diagram svg')
+    assert.equal(await copy.innerText('#play'), 'Play')
+    assert.equal(await copy.innerText('#queued'), '400')
+    assert.equal(await copy.isVisible('#close'), false)
+    await copy.click('#step')
+    await copy.locator('#queued', { hasText: '800' }).waitFor()
+    await copy.click('#auto')
+    await copy.click('#step')
+    await copy.locator('#workers', { hasText: '3' }).waitFor()
+    assert.equal(await copy.innerText('#queued'), '200')
+    await copy.click('[data-rate="8000"]')
+    await copy.click('#step')
+    await copy.locator('#workers', { hasText: '4' }).waitFor()
+    assert.equal(await copy.innerText('#queued'), '4,200')
+    await copy.evaluate(axe.source)
+    const issues = await copy.evaluate(async () =>
+      (await axe.run()).violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    )
+    assert.deepEqual(issues, [])
+    for (const width of [320, 390, 720, 880, 1360]) {
+      await copy.setViewportSize({ width, height: 820 })
+      assert.ok(
+        await copy.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        'layout at ' + width,
+      )
+    }
+  } finally {
+    await copy.close()
+  }
+  await control('auto').click()
+  await control('step').click()
+  await at('workers', '3')
+  await at('queued', '0')
+  await at('rate', '2,800')
+  await control('step').click()
+  await at('rate', '2,400')
+  await control('snapshot').click()
+  await p.waitForSelector('#lab', { state: 'hidden' })
+  await ready()
+  assert.equal(await source(), fs.readFileSync(path.join(root, 'rust/examples/traffic.kdl'), 'utf8'))
+  await p.click('#morrow')
+  assert.equal(await p.inputValue('#component'), 'traffic')
+  await p.click('#snapshotInput')
+  const replay = await p.evaluate(() => run({ script: $('script').value, input: $('data').value }))
+  assert.equal(replay.generated, await source())
+  await p.keyboard.press('Escape')
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), before)
+  await p.click('#simulate')
+  await control('diagram').locator('svg').waitFor()
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#lab', { state: 'hidden' })
+  assert.equal(await source(), before)
+})
+
+test('reduced motion starts paused and the controls keep the latest settings', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  page.setDefaultTimeout(5000)
+  try {
+    await page.route(/^https?:/, (route) => route.abort())
+    await page.goto(pathToFileURL(path.join(target, 'traffic.simulation.html')).href)
+    await page.waitForSelector('#diagram svg')
+    assert.equal(await page.innerText('#play'), 'Play')
+    await page.evaluate(() => {
+      document.getElementById('step').click()
+      for (let i = 0; i < 80; i++) {
+        const input = document.getElementById('traffic')
+        input.value = 8000 + i
+        input.dispatchEvent(new Event('input'))
+      }
+    })
+    await page.locator('#queued', { hasText: '6,079' }).waitFor()
+    assert.equal(await page.innerText('#time'), '00:01')
+    await page.click('#more')
+    await page.locator('#total', { hasText: '3,000' }).waitFor()
+    await page.locator('#capacity').focus()
+    await page.keyboard.press('End')
+    await page.locator('#total', { hasText: '7,500' }).waitFor()
+    assert.equal(await page.innerText('#queued'), '6,079')
+    await page.click('#play')
+    await page.locator('#time', { hasText: '00:02' }).waitFor()
+    assert.equal(await page.locator('.packet').count(), 0)
+    await page.click('#reset')
+    await page.locator('#total', { hasText: '2,000' }).waitFor()
+    assert.equal(await page.innerText('#time'), '00:00')
+    assert.equal(await page.innerText('#queued'), '0')
+    const result = page.waitForEvent('download')
+    await page.click('#snapshot')
+    const downloaded = await result
+    const saved = fs.readFileSync(await downloaded.path(), 'utf8')
+    assert.match(saved, /^\/\/ \{"traffic":2400,"capacity":1000,"workers":2,"queued":0/)
+    assert.equal(
+      JSON.parse(execFileSync(engine, ['validate', '-i', '-', '--json'], { input: saved })).ok,
+      true,
+    )
+  } finally {
+    await page.close()
+  }
+})

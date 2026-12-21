@@ -53,6 +53,7 @@ try {
   }
   cpSync(at("../rust/assets/fonts/LICENSE.txt"), `${out}/fonts/Inter-OFL.txt`);
   write("studio/index.html", read(at("../rust/target/sceno-studio.html")));
+  write("simulation/index.html", read(at("../rust/target/traffic.simulation.html")));
   const example = "rust/examples/worker-outage";
   const deck = cli("expand", "-i", example + ".mr", "--data", example + ".input");
   if (deck.trimEnd() !== read(at("../" + example + ".kdl"))) throw Error("Regenerate the worker outage example");
@@ -117,7 +118,7 @@ try {
     }),
   );
   const paths = handbook({ guide, scenes, starter, diagram, write });
-  const links = ["/", ...paths, "/studio/", "/walkthrough/"].map((path) => `<url><loc>${origin}${path}</loc></url>`);
+  const links = ["/", ...paths, "/studio/", "/walkthrough/", "/simulation/"].map((path) => `<url><loc>${origin}${path}</loc></url>`);
   write("sitemap.xml", `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${links.join("")}</urlset>`);
   console.log(`Built Studio, a walkthrough, ${paths.length} documentation pages and ${values.results} demo results.`);
 } finally {

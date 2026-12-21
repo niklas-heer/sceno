@@ -179,6 +179,12 @@ function chapters({ guide, scenes, starter, diagram }) {
           <p>For keyboard placement, focus a shape and press <kbd>Enter</kbd>. Choose a direction and an anchor, then select <strong>Place</strong>. Keep each shape on its own line so Studio can edit it.</p>`,
         ),
         section(
+          "traffic",
+          "Run a simulation",
+          `<p>Choose <strong>Traffic lab</strong> in the toolbar to open a built-in worker pool. Your diagram stays open in the background. <strong>Edit snapshot</strong> brings one frame into Studio as editable KDL. Undo returns to your diagram. Choose <strong>Morrow → Traffic lab step → Use last snapshot input</strong> to inspect the numbers that produced that frame.</p>
+          <p><a href="/docs/morrow/#traffic">Learn how to overload the pool and drain the queue.</a></p>`,
+        ),
+        section(
           "local",
           "Keep your editor open",
           `${snippet("sceno preview architecture.kdl")}
@@ -379,6 +385,14 @@ function guides(deck, guide) {
       description:
         "A Morrow component is a small program that turns input text into editable KDL. Use one to compare scenarios without rewriting every slide.",
       sections: [
+        section(
+          "traffic",
+          "Find the bottleneck in a worker pool",
+          `<p><a href="/simulation/">Open Traffic lab</a> and select <strong>Reset</strong> to pause at the starting point. Two workers can handle 2,000 requests per second. At 2,400 incoming requests per second, each press of <strong>+1 s</strong> adds 400 to the queue.</p>
+          <p>Enable <strong>Autoscale</strong> and advance another second. The pool can add or remove one worker each second, up to six. Try <strong>Spike</strong> to send 8,000 requests per second. At the default capacity, even six workers fall behind. Raise the capacity per worker or lower incoming traffic to catch up.</p>
+          <p><strong>Save HTML</strong> downloads a working copy with the controls, chart and simulation engine. It opens paused and runs offline. <strong>Save KDL</strong> saves a single diagram. In Studio, use <strong>Edit snapshot</strong> instead.</p>
+          <p>The <a href="${repo}/blob/main/rust/examples/traffic.mr">Morrow model</a> uses whole requests and one-second steps. It assumes workers start immediately, share the load and never drop a request. It stops if the queue would exceed one billion requests.</p>`,
+        ),
         section(
           "outage",
           "Try a longer outage",

@@ -8,7 +8,7 @@ async function initialize() {
   wasm_bindgen.initSync({ module })
 }
 const initialized = initialize()
-self.onmessage = async ({ data: { id, source, script, input, repair } }) => {
+self.onmessage = async ({ data: { id, source, script, input, simulation, repair } }) => {
   try {
     await initialized
     if (repair) {
@@ -16,9 +16,9 @@ self.onmessage = async ({ data: { id, source, script, input, repair } }) => {
       self.postMessage({ id, repaired })
     } else if (script !== undefined) {
       const generated = wasm_bindgen.expand_component(script, input)
-      const [report] = JSON.parse(wasm_bindgen.evaluate_kdl(generated))
+      const [report, svgs] = JSON.parse(wasm_bindgen.evaluate_kdl(generated))
       if (!report.ok) throw Error(report.errors.map((e) => e.message).join('\n') || 'Empty diagram')
-      self.postMessage({ id, generated })
+      self.postMessage({ id, generated, svg: simulation ? svgs[0] : undefined })
     } else {
       const [report, svgs] = JSON.parse(wasm_bindgen.evaluate_kdl(source))
       self.postMessage({ id, report, svgs })

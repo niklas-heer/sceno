@@ -25,6 +25,22 @@ While the source is invalid, Studio dims the previous drawing and disables slide
 
 SVG and 2× PNG downloads use the current slide. HTML includes the whole deck. Use the native CLI for a vector PDF.
 
+## Try Traffic lab
+
+Choose **Traffic lab** in Studio, or open the standalone `rust/target/traffic.simulation.html` built by `mask rust-studio`. The [Morrow model](examples/traffic.mr) simulates a queue feeding one to six workers. Each step adds the incoming requests, then processes as much of the queue as the active workers can handle.
+
+1. Select **Reset** and press **+1 s**. Two workers each handle 1,000 requests per second. With 2,400 arriving, 400 wait.
+2. Enable **Autoscale** and press **+1 s** again. The third worker brings capacity to 3,000. The pool handles all 2,800 requests, including the backlog.
+3. Press **Play** and choose **Spike**. The pool adds at most one worker per second. Increase capacity per worker or lower the incoming rate to drain the queue.
+
+**Save HTML** creates an offline copy that opens paused. **Edit snapshot** opens the current frame as editable KDL in Studio. Undo restores the previous document. The standalone lab offers **Save KDL** instead. To reproduce a snapshot in Studio, choose **Morrow → Traffic lab step → Use last snapshot input**. Open **Edit component code** to inspect or change the model for this draft.
+
+To run one step in the CLI, edit [traffic.input](examples/traffic.input) and run the following command. The first line of the output records the resulting worker count, queue length and throughput. For the next step, copy the new `queued` and `workers` values into the input.
+
+```sh
+./sceno expand -i rust/examples/traffic.mr --data rust/examples/traffic.input
+```
+
 ## Play a walkthrough
 
 In Studio, choose **Examples → worker-outage.kdl**, then **Walkthrough** in the preview toolbar. Click any step, use the arrow keys or press **Play**. **Home** and **End** jump to the first and last steps. Press **Z** to zoom, **Esc** to return to the editor. **Export → Walkthrough** downloads one offline HTML file. The local `sceno preview` also offers this download for the saved deck.

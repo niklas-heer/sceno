@@ -122,8 +122,8 @@ test("every KDL example in the docs passes sceno validate", { timeout: 300000 },
   }
 });
 
-test("the Studio and walkthrough pages ship with their resources", () => {
-  for (const page of ["studio", "walkthrough"]) {
+test("Studio, Traffic lab and walkthrough pages ship with their resources", () => {
+  for (const page of ["studio", "simulation", "walkthrough"]) {
     const file = join(dist, page, "index.html");
     assert.ok(existsSync(file), `${file} is missing`);
     const text = readFileSync(file, "utf8");

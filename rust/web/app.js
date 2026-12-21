@@ -1,6 +1,7 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const icons = {
+  pulse: 'M2 12h5l3-9 4 18 3-9h5',
   magnet: 'M4 4v10a8 8 0 0 0 16 0V4h-5v10a3 3 0 0 1-6 0V4Z M4 9h5 M15 9h5',
   play: 'M6 4v16l13-8Z',
   folder: 'M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8Z',
@@ -338,7 +339,7 @@ source.onblur = () => {
   typing = null
 }
 document.addEventListener('keydown', (e) => {
-  if ($('generator').open || $('repair').open || $('player').open) return
+  if ($('generator').open || $('repair').open || $('player').open || $('lab').open) return
   if (e.key === 'Escape') {
     if (activeDrag) return activeDrag.cancel()
     deselect()
@@ -601,7 +602,16 @@ for (const [id, target] of [
     menu.style.left = Math.max(6, rect.right - 232) + 'px'
   })
 }
-let component
+// The generator has its own editable draft. A saved lab always uses the
+// bundled model, even if a draft has been changed in the editor.
+resources.components.traffic = { input: resources.trafficInput, script: resources.traffic }
+let component, snapshotInput
+$('snapshotInput').onclick = () => {
+  $('data').value = snapshotInput
+}
+function offerSnapshotInput() {
+  $('snapshotInput').hidden = !snapshotInput || $('component').value !== 'traffic'
+}
 function loadComponent() {
   if (component) {
     component.input = $('data').value
@@ -611,10 +621,13 @@ function loadComponent() {
   component = resources.components[key]
   $('data').value = component.input
   $('script').value = component.script
+  offerSnapshotInput()
   $('description').textContent =
-    key === 'worker-outage'
-      ? 'Change the workload or the outage duration. Generate four editable slides, then choose Walkthrough to play them.'
-      : 'Edit the stages below. Change wrap to set the number of stages per row. Generate replaces your diagram with editable KDL.'
+    key === 'traffic'
+      ? 'Generate one frame. Set seconds to 0 for a snapshot or 1 to advance one second. Changes here apply only to this draft.'
+      : key === 'worker-outage'
+        ? 'Change the workload or the outage duration. Generate four editable slides, then choose Walkthrough to play them.'
+        : 'Edit the stages below. Change wrap to set the number of stages per row. Generate replaces your diagram with editable KDL.'
   $('failure').textContent = ''
 }
 $('component').onchange = loadComponent
@@ -626,6 +639,7 @@ $('morrow').onclick = () => {
     loadComponent()
   }
   $('failure').textContent = ''
+  offerSnapshotInput()
   $('generator').showModal()
 }
 let expansion = 0
@@ -643,7 +657,10 @@ $('generate').onclick = async () => {
     const { generated } = await run({ script: $('script').value, input: $('data').value })
     if (id !== expansion || !$('generator').open) return
     $('generator').close()
-    replace(generated, $('component').value === 'worker-outage' ? 'worker-outage.kdl' : 'generated.kdl')
+    replace(
+      generated,
+      $('component').value === 'deploy-flow' ? 'generated.kdl' : $('component').value + '.kdl',
+    )
   } catch (e) {
     if (id === expansion) $('failure').textContent = e.message
   } finally {
@@ -702,6 +719,27 @@ function walkthrough() {
   })
   return resources.walkthrough.replace('/*FONTS*/', fontStyles).replace('<!--STEPS-->', () => steps.join(''))
 }
+const lab = $('lab')
+const simulation = lab.querySelector('iframe')
+$('simulate').onclick = () => {
+  simulation.srcdoc = simulationPage(resources, fontStyles(), true)
+  lab.showModal()
+}
+simulation.onload = () => {
+  if (lab.open) simulation.contentWindow.focus()
+}
+lab.onclose = () => {
+  simulation.srcdoc = ''
+}
+window.addEventListener('message', (e) => {
+  if (!lab.open || e.source !== simulation.contentWindow) return
+  if (e.data === 'sceno:close-lab') lab.close()
+  if (e.data?.type === 'sceno:snapshot' && typeof e.data.text === 'string') {
+    lab.close()
+    snapshotInput = e.data.input
+    replace(e.data.text, 'traffic.kdl')
+  }
+})
 const player = $('player')
 const frame = player.querySelector('iframe')
 $('present').onclick = () => {

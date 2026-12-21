@@ -621,6 +621,7 @@ summary {
   border-color: var(--line);
   max-width: 74%;
 }
+#lab,
 #player {
   width: 100vw;
   height: 100dvh;
@@ -630,6 +631,7 @@ summary {
   border-radius: 0;
   overflow: hidden;
 }
+#lab iframe,
 #player iframe {
   display: block;
   width: 100%;
@@ -654,6 +656,7 @@ summary {
     padding-block: 6px;
   }
 }
+#simulate,
 #snap[aria-pressed='true'] {
   background: var(--soft);
   color: var(--green);
@@ -666,6 +669,7 @@ summary {
 #snap[aria-pressed='false'] {
   color: var(--muted);
 }
+#simulate:hover,
 #snap:hover {
   background: #dcece5;
 }
@@ -675,6 +679,10 @@ summary {
   }
 }
 @media (max-width: 530px) {
+  #simulate i {
+    display: inline-flex;
+  }
+  #simulate span,
   #snap span {
     display: none;
   }

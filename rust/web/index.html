@@ -13,6 +13,7 @@
   <h1 class="brand" aria-label="Sceno Studio"><img width="32" height="32" src="data:image/svg+xml;base64,@ICON@" alt=""><span>SCENO</span><strong>Studio</strong></h1>
   <span class="badge">Rust</span>
   <div class="spacer"></div>
+  <button id="simulate" title="Simulate traffic in a worker pool" aria-label="Traffic lab"><i data-icon="pulse"></i><span>Traffic lab</span></button>
   <button id="open" title="Open a local KDL file"><i data-icon="folder"></i>Open</button>
   <input id="file" type="file" accept=".kdl,text/plain" hidden>
   <button id="examples" popovertarget="library"><i data-icon="layers"></i>Examples<i data-icon="down"></i></button>
@@ -84,6 +85,9 @@
 </section>
 </main>
 <div id="dragHint" role="status" hidden></div>
+<dialog id="lab" aria-label="Traffic lab">
+  <iframe sandbox="allow-scripts allow-downloads" title="Traffic simulator"></iframe>
+</dialog>
 <dialog id="player" aria-label="Walkthrough">
   <iframe sandbox="allow-scripts" title="Interactive walkthrough"></iframe>
 </dialog>
@@ -107,10 +111,12 @@
         <label for="component">Component</label>
         <select id="component">
           <option value="deploy-flow">Deployment flow</option>
+          <option value="traffic">Traffic lab step</option>
           <option value="worker-outage">Worker outage walkthrough</option>
         </select>
       </div>
       <p id="description"></p>
+      <button type="button" id="snapshotInput" hidden>Use last snapshot input</button>
       <label for="data">Input</label>
       <textarea id="data" spellcheck="false"></textarea>
       <details><summary>Edit component code</summary><textarea id="script" aria-label="Morrow component" spellcheck="false"></textarea></details>

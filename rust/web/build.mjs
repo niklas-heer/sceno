@@ -51,7 +51,12 @@ const style =
   ')}' +
   read('web/style.css')
 const templates = {
-  ...Object.fromEntries(['services', 'approval', 'events'].map(name => [name + '.kdl', read('../website/scenes/' + name + '.kdl')])),
+  ...Object.fromEntries(
+    ['services', 'approval', 'events'].map((name) => [
+      name + '.kdl',
+      read('../website/scenes/' + name + '.kdl'),
+    ]),
+  ),
   'illustrated.kdl': read('examples/illustrated.kdl'),
   'worker-outage.kdl': read('examples/worker-outage.kdl'),
   'orders.kdl': read('examples/orders.kdl'),
@@ -67,7 +72,23 @@ const worker =
     '@WASM@',
     gzipSync(readFileSync(dir + '/engine_bg.wasm'), { level: 9 }).toString('base64'),
   )
+function simulationPage(resources, fonts, embedded) {
+  const config = JSON.stringify({ worker: resources.worker, script: resources.traffic, embedded }).replaceAll(
+    '<',
+    '\\u003c',
+  )
+  return resources.simulation.replace('@FONTS@', () => fonts).replace('@CONFIG@', () => config)
+}
+const simulation = read('web/simulation.html')
+  .replaceAll('@ICON@', b64(assets + 'icon.svg'))
+  .replace('@STYLE@', () => read('web/simulation.css'))
+  .replace('@DRAWING@', () => read('web/drawing.js'))
+  .replace('@SCRIPT@', () => read('web/simulation.js'))
+  .replace('@SEED@', JSON.stringify({ traffic: 2400, capacity: 1000, workers: 2, queued: 0, auto: 0 }))
 const resources = {
+  simulation,
+  traffic: read('examples/traffic.mr'),
+  trafficInput: read('examples/traffic.input'),
   interLicense: read('assets/fonts/LICENSE.txt'),
   worker,
   templates,
@@ -80,9 +101,14 @@ const resources = {
   walkthrough: read('web/walkthrough.html'),
   deck: read('web/deck.html'),
 }
+writeFileSync(
+  'target/traffic.simulation.html',
+  simulationPage(resources, '/*' + resources.interLicense + '*/' + fonts, false),
+)
 const bundle = [
   "'use strict'",
   'const resources=' + JSON.stringify(resources).replaceAll('<', '\\u003c'),
+  simulationPage.toString(),
   read('web/drawing.js'),
   read('web/placement.js'),
   read('web/gestures.js'),

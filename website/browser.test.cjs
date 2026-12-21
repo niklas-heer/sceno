@@ -362,6 +362,15 @@ async function guide(browser) {
   await page.locator("#paper svg").waitFor();
   assert.equal(await page.locator("#source").inputValue(), source);
   assert.equal(await page.innerText("#filename"), "approval.kdl");
+  await page.goto(origin + "/simulation/");
+  await page.locator("#diagram svg").waitFor();
+  await page.click("#reset");
+  await page.click("#step");
+  await page.locator("#queued", { hasText: "400" }).waitFor();
+  await page.click("#auto");
+  await page.click("#step");
+  await page.locator("#workers", { hasText: "3" }).waitFor();
+  assert.equal(await page.innerText("#queued"), "0");
   await page.goto(origin + "/walkthrough/");
   await page.keyboard.press("ArrowRight");
   assert.equal(await page.innerText("h1"), "Worker offline");
