@@ -33,6 +33,8 @@ Choose **Traffic lab** in Studio, or open the standalone `rust/target/traffic.si
 2. Enable **Autoscale** and press **+1 s** again. The third worker brings capacity to 3,000. The pool handles all 2,800 requests, including the backlog.
 3. Press **Play** and choose **Spike**. The pool adds at most one worker per second. Increase capacity per worker or lower the incoming rate to drain the queue.
 
+Use the arrow keys to change incoming traffic by 100 requests per second or worker capacity by 50. Hold **Shift** for single requests. Changing either slider while paused updates the rates and queue color without advancing time.
+
 **Save HTML** creates an offline copy that opens paused. **Edit snapshot** opens the current frame as editable KDL in Studio. Undo restores the previous document. The standalone lab offers **Save KDL** instead. To reproduce a snapshot in Studio, choose **Morrow → Traffic lab step → Use last snapshot input**. Open **Edit component code** to inspect or change the model for this draft.
 
 To run one step in the CLI, edit [traffic.input](examples/traffic.input) and run the following command. The first line of the output records the resulting worker count, queue length and throughput. For the next step, copy the new `queued` and `workers` values into the input.

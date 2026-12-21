@@ -243,6 +243,16 @@ fn overload_turns_warm_and_recovery_cools() {
     assert!(over.contains("subtitle=\"9,000 waiting\""), "{over}");
     assert!(over.contains("shape box pool \"1 worker\" subtitle=\"1 × 1,000 req/s · 100% busy\""));
 
+    // A slider change updates rates without advancing the clock.
+    for (incoming, color) in [(8500, CORAL), (2000, AMBER), (1500, AMBER)] {
+        let snapshot = expand(SCRIPT, &input(incoming, 1000, 2, 6000, 0, 1)).unwrap();
+        assert_eq!(state(&snapshot).queued, 6000);
+        assert!(
+            snapshot.contains(&format!("icon=queue {color}")),
+            "{snapshot}"
+        );
+    }
+
     // Draining: the queue shrinks, so it is amber while the saturated pool stays coral.
     let draining = expand(SCRIPT, &input(1000, 1000, 2, 5000, 1, 0)).unwrap();
     assert_eq!(state(&draining).queued, 4000);
@@ -446,7 +456,7 @@ fn repeated_ticks_are_cheap() {
         q = s.queued;
     }
     let each = started.elapsed() / TICKS;
-    eprintln!("traffic tick: {each:?} per expand (compile + run)");
+    eprintln!("traffic tick: {each:?} per expand averaged over {TICKS} ticks");
     // Generous for unoptimized test builds; a release build is far below this.
     assert!(each < Duration::from_millis(250), "{each:?} per tick");
 }

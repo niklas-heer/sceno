@@ -12,6 +12,7 @@ const engine = new Worker(workerURL)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let model,
   lastInput,
+  rendered,
   elapsed,
   samples,
   generated,
@@ -49,6 +50,8 @@ function advice(data) {
   const headroom = data.capacity * data.workers - data.traffic
   const needed = Math.ceil(data.traffic / data.capacity)
   if (needed > 6) return 'Even six workers would fall behind. Raise capacity or lower traffic.'
+  if (model.auto && data.workers < 6 && data.queued > headroom)
+    return 'Autoscale will add a worker on the next step.'
   if (headroom < 0) {
     const added = needed - data.workers
     const extra = added === 1 ? 'one more worker' : added + ' more workers'
@@ -58,7 +61,10 @@ function advice(data) {
     return headroom
       ? number(headroom) + ' req/s of spare capacity.'
       : 'At capacity. A spike will leave requests waiting.'
-  if (!headroom) return 'Add capacity to clear the queue.'
+  if (!headroom)
+    return data.workers === 6
+      ? 'All six workers are busy. Raise capacity per worker or lower traffic to clear the queue.'
+      : 'Add capacity to clear the queue.'
   return 'At this rate the queue will clear in ' + number(Math.ceil(data.queued / headroom)) + ' s.'
 }
 
@@ -102,10 +108,7 @@ function animate() {
   svg.querySelectorAll('.packet').forEach((el) => el.remove())
   if (!playing || motion.matches) return
   for (const edge of svg.querySelectorAll('path[data-edge]')) {
-    const rate =
-      edge.dataset.edge === '0'
-        ? model.traffic
-        : Math.min(model.traffic + model.queued, model.capacity * model.workers)
+    const rate = edge.dataset.edge === '0' ? rendered.traffic : rendered.processed
     const duration = 1.65 - Math.min(1, rate / 9000)
     for (let i = 0; i < 2; i++) {
       const packet = document.createElementNS(svg.namespaceURI, 'circle')
@@ -172,10 +175,30 @@ function fail(message) {
   pending = null
   queuedStep = undefined
   play(false)
+  if (lastInput) {
+    // Restore the controls behind the last exportable frame.
+    model = {
+      traffic: rendered.traffic,
+      capacity: rendered.capacity,
+      workers: rendered.workers,
+      queued: rendered.queued,
+      auto: lastInput.auto,
+    }
+    controls()
+    $('snapshot').disabled = $('save').disabled = false
+  }
   $('error').textContent = message
   $('error').hidden = false
 }
-engine.onerror = () => fail('The simulation stopped. Reopen Traffic lab to restart the local engine.')
+engine.onerror = () => {
+  fail(
+    embedded
+      ? 'The simulation stopped. Reopen Traffic lab to restart it.'
+      : 'The simulation stopped. Reload this page to restart it.',
+  )
+  for (const control of document.querySelectorAll('.controls :is(button,input),.playback button'))
+    control.disabled = true
+}
 engine.onmessage = ({ data }) => {
   if (data.id !== pending?.id) return
   const task = pending
@@ -188,7 +211,9 @@ engine.onmessage = ({ data }) => {
   if (data.error) return fail(data.error)
   try {
     const state = JSON.parse(data.generated.split('\n', 1)[0].slice(3))
-    const changed = model.workers !== state.workers || task.seconds === 0
+    const changed = rendered?.traffic !== state.traffic || rendered?.processed !== state.processed
+    paint(data.svg)
+    rendered = state
     model.workers = state.workers
     model.queued = state.queued
     generated = data.generated
@@ -199,7 +224,6 @@ engine.onmessage = ({ data }) => {
       if (samples.length > 61) samples.shift()
     }
     controls()
-    paint(data.svg)
     if (changed) animate()
     chart(state)
     $('error').hidden = true
@@ -223,7 +247,36 @@ function adjust(changes) {
   // Keep the requested second when a control changes during an in-flight tick.
   evaluate(queuedStep ?? pending?.seconds ?? 0)
 }
-for (const key of ranges) $(key).oninput = () => adjust({ [key]: $(key).valueAsNumber })
+for (const key of ranges) {
+  const slider = $(key)
+  const stride = key === 'traffic' ? 100 : 50
+  const hint = 'Arrow keys adjust by ' + stride + '. Hold Shift for single requests.'
+  slider.title = hint
+  slider.setAttribute('aria-description', hint)
+  // Keep the full 1–10,000 range and exact saved rates, including the endpoints.
+  const snapped = (value) => Math.max(+slider.min, Math.min(+slider.max, Math.round(value / stride) * stride))
+  let dragging = false
+  slider.onkeydown = (e) => {
+    const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]
+    if (!direction) return
+    dragging = false
+    if (e.shiftKey) return
+    e.preventDefault()
+    const towards = direction > 0 ? Math.floor : Math.ceil
+    adjust({ [key]: snapped((towards(slider.valueAsNumber / stride) + direction) * stride) })
+  }
+  slider.onpointerdown = (e) => {
+    dragging = !e.shiftKey
+  }
+  slider.onblur =
+    slider.onpointerup =
+    slider.onpointercancel =
+    slider.onlostpointercapture =
+      () => {
+        dragging = false
+      }
+  slider.oninput = () => adjust({ [key]: dragging ? snapped(slider.valueAsNumber) : slider.valueAsNumber })
+}
 for (const button of document.querySelectorAll('[data-rate]'))
   button.onclick = () => adjust({ traffic: Number(button.dataset.rate) })
 $('more').onclick = () => adjust({ workers: model.workers + 1 })
@@ -236,7 +289,14 @@ motion.onchange = animate
 document.onvisibilitychange = () => {
   if (document.hidden) play(false)
 }
-window.onpagehide = () => play(false)
+window.onpagehide = (e) => {
+  play(false)
+  // A page in the back-forward cache can resume with this worker.
+  if (!e.persisted) {
+    engine.terminate()
+    URL.revokeObjectURL(workerURL)
+  }
+}
 function save(text, name, type) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type }))

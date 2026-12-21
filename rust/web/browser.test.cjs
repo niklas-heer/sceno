@@ -779,3 +779,85 @@ test('guides paint above grouped backgrounds and a rejected preview can be retri
     assert.match(await source(), /shape box b .* dx=\d+/)
   }
 })
+
+test('paused traffic changes keep the queue color, scaling advice and keyboard steps consistent', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  page.setDefaultTimeout(5000)
+  try {
+    await page.goto(pathToFileURL(path.join(target, 'traffic.simulation.html')).href)
+    await page.click('[data-rate="8000"]')
+    await page.click('#step')
+    await page.locator('#queued', { hasText: '6,000' }).waitFor()
+    await page.locator('#traffic').press('ArrowUp')
+    await page.locator('#status', { hasText: '6,100/s' }).waitFor()
+    assert.equal(await page.inputValue('#traffic'), '8100')
+    assert.ok(await page.locator('[data-node=queue] [fill="#fde3dd"]').count())
+    await page.click('[data-rate="1200"]')
+    await page.click('#auto')
+    await page.locator('#advice', { hasText: 'Autoscale will add' }).waitFor()
+    assert.ok(await page.locator('[data-node=queue] [fill="#fdefd3"]').count())
+    await page.locator('#capacity').press('ArrowDown')
+    await page.locator('#total', { hasText: '1,900' }).waitFor()
+    await page.locator('#capacity').press('Shift+ArrowUp')
+    await page.locator('#total', { hasText: '1,902' }).waitFor()
+    assert.equal(await page.innerText('#queued'), '6,000')
+  } finally {
+    await page.close()
+  }
+})
+
+test('saved labs animate the first frame and adjust packet speed as the pool catches up', async () => {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(5000)
+  try {
+    const file = path.join(tmp, 'early-play.html')
+    const html = fs.readFileSync(path.join(target, 'traffic.simulation.html'), 'utf8')
+    const seed = {
+      traffic: 1200,
+      capacity: 1000,
+      workers: 2,
+      queued: 1200,
+      seconds: 1,
+      auto: 0,
+      paused: true,
+    }
+    fs.writeFileSync(
+      file,
+      html
+        .replace(/(id="seed">)[^<]+/, (_, prefix) => prefix + JSON.stringify(seed))
+        .replace('</body>', '<script>document.getElementById("play").click()</script></body>'),
+    )
+    await page.goto(pathToFileURL(file).href)
+    await page.waitForSelector('.packet', { state: 'attached' })
+    const duration = () => page.locator('.packet animateMotion').last().getAttribute('dur')
+    const busy = parseFloat(await duration())
+    await page.locator('#time', { hasText: '00:03' }).waitFor()
+    assert.ok(parseFloat(await duration()) > busy)
+    assert.equal(await page.innerText('#rate'), '1,200')
+  } finally {
+    await page.close()
+  }
+})
+
+test('the queue limit pauses playback and preserves the last valid exports', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  page.setDefaultTimeout(5000)
+  try {
+    await page.goto(pathToFileURL(path.join(target, 'traffic.simulation.html')).href)
+    await page.waitForSelector('#diagram svg')
+    await page.evaluate(() => {
+      model.queued = 1000000000
+      evaluate(0)
+    })
+    await page.locator('#queued', { hasText: '1,000,000,000' }).waitFor()
+    await page.click('#step')
+    await page.locator('#error', { hasText: 'queue limit' }).waitFor()
+    assert.ok(await page.isEnabled('#snapshot'))
+    assert.ok(await page.isEnabled('#save'))
+    await page.click('[data-rate="1200"]')
+    await page.click('#step')
+    await page.locator('#queued', { hasText: '999,999,200' }).waitFor()
+  } finally {
+    await page.close()
+  }
+})

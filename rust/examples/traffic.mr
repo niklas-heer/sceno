@@ -237,7 +237,8 @@ pub fn expand(input: String) -> Result<String, String> {
         icon: "globe", fill: SKY, stroke: SKY_LINE, x: COL_INGRESS)))
 
     // The queue warms as it fills and turns coral while it is still growing.
-    let growing = s.queued > m.queued
+    // A snapshot holds the count still, so compare rates for both snapshots and ticks.
+    let growing = s.queued > 0 && m.traffic > s.processed
     let queue_fill = if growing { CORAL } else if s.queued > 0 { AMBER } else { NEUTRAL }
     let queue_line = if growing { CORAL_LINE } else if s.queued > 0 { AMBER_LINE } else { NEUTRAL_LINE }
     let waiting = if s.queued == 0 { "Empty" } else { f"{grouped(s.queued)} waiting" }

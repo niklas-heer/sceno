@@ -656,6 +656,12 @@ summary {
     padding-block: 6px;
   }
 }
+#snapshotInput {
+  margin-bottom: 12px;
+  width: fit-content;
+  border-color: var(--line);
+}
+#snapshotInput,
 #simulate,
 #snap[aria-pressed='true'] {
   background: var(--soft);
@@ -669,6 +675,7 @@ summary {
 #snap[aria-pressed='false'] {
   color: var(--muted);
 }
+#snapshotInput:hover,
 #simulate:hover,
 #snap:hover {
   background: #dcece5;
