@@ -69,6 +69,6 @@ The [reference data](tests/contract.json) covers the repository examples, starte
 - Studio can repair node collisions. Put each shape on its own line so the editor can update it safely.
 - Each source file can contain up to 2 MiB of KDL and 1,000 slides. The parser rejects ambiguous input such as shapes outside slide blocks in a deck. Move those shapes into the slides where they belong.
 - On very dense diagrams, the router can stop searching for detours and report `routing_budget_exhausted`. Inspect the remaining crossing reports or split the diagram into slides.
-- SVG text sizes may be fractional. PDF keeps text selectable and omits the soft SVG shadow. Its font subsets are per page. Browser and native PNG rendering can differ slightly.
+- SVG text sizes may be fractional. PDF keeps text selectable and omits the soft SVG shadow. Each page has its own font subsets. PDF resource order can vary between runs, so compare rendered pages or extracted text when testing changes. Browser and native PNG rendering can differ slightly.
 
 See [the migration decision](../decisions/2026-12-20_233236727_switch-sceno-to-rust.md) and [the local comparison](measurements.md). To reproduce a result with Go, follow the [reference build instructions](../README.md#upgrading-from-go).
