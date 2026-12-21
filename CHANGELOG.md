@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
+## [0.6.1](https://github.com/niklas-heer/sceno/releases/tag/v0.6.1) (2026-12-21)
+
+You can now build Sceno, run its compatibility tests and prepare releases without installing Go. Existing diagrams and CLI commands work as before.
+
+* Sceno checks the Rust engine against saved inputs and results from the previous Go engine. These checks cover drawing geometry, text placement, diagnostic reports and exit codes.
+* If you use `sceno --engine go` for comparisons, put the [v0.5.4 executable](https://github.com/niklas-heer/sceno/releases/tag/v0.5.4) on your PATH as `sceno-go`. The repository no longer includes the Go source or the `mask go-reference` task.
+
 ## [0.6.0](https://github.com/niklas-heer/sceno/releases/tag/v0.6.0) (2026-12-21)
 
 [Open the illustrated example in Studio](https://sceno.nheer.io/studio/?example=illustrated.kdl), move a service and see the KDL change. The new Rust CLI and the offline editor share the same layout engine.
