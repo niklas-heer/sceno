@@ -67,7 +67,7 @@ test('offline worker and native Rust agree on every report and SVG', async () =>
     },
   }
   for (const [name, ref] of Object.entries(cases)) {
-    const file = ref.source ? path.join(tmp, name + '.kdl') : path.join(root, name)
+    const file = ref.source ? path.join(tmp, 'input.kdl') : path.join(root, name)
     if (ref.source) fs.writeFileSync(file, ref.source)
     const validation = spawnSync(engine, ['validate', '-i', file, '--compact'], {
       maxBuffer: 32 * 1024 * 1024,
@@ -100,7 +100,7 @@ test('offline worker and native Rust agree on every report and SVG', async () =>
       )
       await p.evaluate((svg) => drawing(svg).localName, svg)
     }
-    if (!ref.source) results.push(data.ms)
+    if (name.endsWith('.kdl')) results.push(data.ms)
   }
   results.sort((a, b) => a - b)
   console.log('Warm worker evaluation in ms', {

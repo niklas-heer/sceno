@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  # Keep in step with rustImage in ci/pipeline.go.
+  # Keep in step with the Rust image in the Dang pipeline.
   RUST_TOOLCHAIN: "1.100.1"
 
 jobs:

@@ -12,7 +12,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 mask site
 ```
 
-The build writes to the ignored `website/dist` directory. Set `WASM_BINDGEN` to an executable path if the tool is outside your PATH. The example diagrams, CLI reference, shape and icon catalogs, and error list come from the Rust binary built from this checkout. The release link uses `internal/version/VERSION`.
+The build writes to the ignored `website/dist` directory. Set `WASM_BINDGEN` to an executable path if the tool is outside your PATH. The example diagrams, CLI reference, shape and icon catalogs, and error list come from the Rust binary built from this checkout. The release link uses `rust/VERSION`.
 
 The browser tests need Playwright and axe-core. Install them once, then run everything:
 
@@ -81,7 +81,7 @@ Only `/_events/*` runs the Worker. It checks the request again, limits each acti
 ## Deploy
 
 1. Deploy the private counter Worker with its `ScenoMetrics` entrypoint first. Its `record(action)` method takes one of the seven names and returns `true` when it has counted it.
-2. Check that the GitHub release for the version in `internal/version/VERSION` exists, because the page links to it.
+2. Check that the GitHub release for the version in `rust/VERSION` exists, because the page links to it.
 3. Run `mask test-site`.
 4. Sign in to Cloudflare with Wrangler, set `COUNTER_SERVICE` to the counter Worker's name and run `mask deploy-site`. This writes the production configuration to `website/.wrangler/production.json`, which Git ignores, and deploys it with Wrangler 4.171.0. The first deployment creates the domain `sceno.nheer.io`.
 5. Run `node website/browser.test.cjs --live`. It sends no counts.

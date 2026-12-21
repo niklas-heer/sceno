@@ -1,7 +1,4 @@
-//! Visual score and engine advice for one placed and routed slide. A port of
-//! the Go stack engine (`internal/scene/evaluate.go`, `rules.go`,
-//! `analyze.go`, `edge_render.go`, `icons.go`) and of
-//! `internal/layout/suggest.go`.
+//! Visual score and engine advice for one placed and routed slide.
 //!
 //! [`analyze`] returns the slide's `visual_score` and the engine findings that
 //! the layout and routing passes have not already reported. Hints and warnings
@@ -1299,7 +1296,7 @@ fn icon_overlaps_label(n: &Node) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Path geometry (Go `internal/geom`)
+// Path geometry
 
 fn dist(a: Point, b: Point) -> f64 {
     (b.x - a.x).hypot(b.y - a.y)

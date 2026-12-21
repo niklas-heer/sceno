@@ -1,5 +1,4 @@
-//! Icon catalog (24x24 stroke icons) as inline SVG fragments. Ported from Go
-//! `internal/icons`. Fragments are fixed literals: user input only selects one.
+//! Icons use a 24×24 view box. User input selects a fixed SVG fragment by name.
 
 const VIEW: f64 = 24.0;
 

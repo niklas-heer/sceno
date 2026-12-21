@@ -104,12 +104,13 @@ is_breaking() {
   local subject="$2"
   local body
 
-  if [[ "$subject" == *"!":* ]]; then
+  local breaking_title_re='[[:alnum:]_]+(\(.*\))?!:'
+  if [[ "$subject" =~ $breaking_title_re ]]; then
     return 0
   fi
 
-  body="$(git -C "$ROOT" log -1 --format=%B "$hash" 2>/dev/null || true)"
-  if grep -qi 'BREAKING CHANGE:' <<< "$body"; then
+  body="$(git -C "$ROOT" log -1 --format=%b "$hash" 2>/dev/null || true)"
+  if grep -qE 'BREAKING[ -]CHANGE:' <<< "$body"; then
     return 0
   fi
   return 1
@@ -118,9 +119,9 @@ is_breaking() {
 breaking_summary() {
   local hash="$1"
   local body line
-  body="$(git -C "$ROOT" log -1 --format=%B "$hash" 2>/dev/null || true)"
+  body="$(git -C "$ROOT" log -1 --format=%b "$hash" 2>/dev/null || true)"
   while IFS= read -r line; do
-    if [[ "$line" =~ ^BREAKING[[:space:]]CHANGE:[[:space:]]*(.*)$ ]]; then
+    if [[ "$line" =~ BREAKING[[:space:]-]CHANGE:[[:space:]]*(.*)$ ]]; then
       echo "${BASH_REMATCH[1]}"
       return 0
     fi

@@ -1,7 +1,4 @@
-//! Go-compatible diagnostic reports for `validate`, `advise` and `describe`.
-//!
-//! A port of Go `internal/diag`, `internal/advise`, `internal/inspect` and the
-//! report side of `internal/scene` onto the Rust engine's [`Report`]. Geometry
+//! Diagnostic reports for `validate`, `advise` and `describe`. Geometry
 //! comes from the evaluated slides, so the JSON and text describe exactly what
 //! render paints. Field names, nesting, `null` versus omitted values, message
 //! formats and next steps follow the Go schema. Object keys are inserted in Go

@@ -89,7 +89,7 @@ fn main() {
         let details = reports::json(
             "validate",
             "checkout.kdl",
-            include_str!("../../internal/version/VERSION").trim(),
+            include_str!("../VERSION").trim(),
             &report,
         );
         let rect = d.nodes.iter().find(|n| n.id == "plan").unwrap().rect;
@@ -153,7 +153,7 @@ fn main() {
         );
     }
     let starter = evaluate(include_str!(
-        "../../internal/starter/templates/service-architecture.kdl"
+        "../handbook/templates/service-architecture.kdl"
     ));
     assert!(starter.ok);
     let mut parts = publication::font_parts();

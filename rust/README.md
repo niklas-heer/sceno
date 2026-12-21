@@ -94,17 +94,19 @@ The CLI enables the `morrow` and `export` features by default. Studio enables Mo
 
 ## Check compatibility
 
-Run `mask rust-check` from the repository root with the usual Go build prerequisites. It runs the Rust tests, checks formatting and lints the code. It also checks compatibility against two versions of Sceno.
+Run `mask rust-check` from the repository root with stable Rust, mask and Node.js 22 or newer. It runs the Rust tests, checks formatting and lints the code. It also checks compatibility against two versions of Sceno.
 
 **Published Go release.** The [v0.5.4 baseline](tests/v0.5.4.json) includes all 22 KDL files in the release tag, three README examples and two examples from the bundled guide. The [release test](tests/released.rs) checks that each input still validates and preserves slide order, shapes, labels and connections. It checks bounds and scores too. Five shapes moved or changed size after fixes to grid snapping and callout alignment. Three scores rose because an edge that meets its own callout no longer counts as an obstruction. The test records the old and new values.
 
-The [export check](tools/exports.mjs) compares the filenames from `render --all` with the release and checks SVG shape IDs, PNG dimensions, PDF page counts and HTML slide counts. It also runs the deployment example through Morrow, checks the generated KDL and exports it in all five formats.
+The [export check](tools/exports.mjs) compares the filenames from `render --all` with the release and checks SVG shape IDs, PNG dimensions, PDF page counts and HTML slide counts. It also runs the deployment example through Morrow, checks the generated KDL and verifies exports for new and changed examples.
 
 Normal tests use the saved baseline. To verify it independently, check out the repository with the `v0.5.4` tag available and run `node rust/tools/released.mjs /path/to/sceno-0.5.4` with the published binary from commit `b610868`.
 
-**Go reference in this repository.** This includes fixes made after v0.5.4. The [report check](tools/reports.mjs) runs `validate`, `advise` and `describe` on 31 current cases and the 27 release inputs. It compares JSON and exit codes, allowing extra source line numbers and numeric differences below 0.000001.
+**Final Go reference.** The [saved reports](tests/go-reports.json.br) include fixes made after v0.5.4. The [report check](tools/reports.mjs) runs `validate`, `advise` and `describe` on 31 historical cases and the 27 release inputs. It compares JSON and exit codes across all 174 runs. It normalizes input paths and version stamps, allows extra source line numbers and accepts numeric differences below 0.000001. One reviewed wording change in `describe` removes the old Go function name from `agent.hint`.
 
-The [reference data](tests/contract.json) covers the repository examples, starter files and ten focused cases. [The comparison](tools/compare.mjs) records diagnostic codes, slide numbers, repair targets and properties, scores, node IDs, kinds, labels, bounds, interior measurements, routes, label boxes, SVG viewports and the text and position of each visible SVG text run. It normalizes line breaks for Go's display labels, rounds geometry to six decimal places and allows half a pixel for node bounds. Use `node rust/tools/compare.mjs --record` only after reviewing an intentional Go change. Review the fixture diff before committing it.
+To check the saved reports against a rebuilt Go executable, run `node rust/tools/reports.mjs --check /path/to/sceno-go`. The capture comes from commit `437fa8b`.
+
+The [reference data](tests/contract.json) covers the 21 examples and starters available at the switch and ten focused cases. Run `mask verify` for current examples, including diagrams that use newer features. [The comparison](tools/compare.mjs) records diagnostic codes, slide numbers, repair targets and properties, scores, node IDs, kinds, labels, bounds, interior measurements, routes, label boxes, SVG viewports and the text and position of each visible SVG text run. It normalizes line breaks for Go's display labels, rounds geometry to six decimal places and allows half a pixel for node bounds. Keep the Go results fixed when changing Rust. For intentional differences, add a focused test and document why the result changed.
 
 For browser tests, follow the [website test setup](../website/README.md) to install Playwright, Chromium and axe-core, then run `mask test-studio`. Run `SCENO_WEBKIT=1 node --test rust/web/browser.test.cjs` to test WebKit too.
 
@@ -116,4 +118,4 @@ For browser tests, follow the [website test setup](../website/README.md) to inst
 - On very dense diagrams, the router can stop searching for detours and report `routing_budget_exhausted`. Inspect the remaining crossing reports or split the diagram into slides.
 - SVG text sizes may be fractional. PDF keeps text selectable and omits the soft SVG shadow. Each page has its own font subsets. PDF resource order can vary between runs, so compare rendered pages or extracted text when testing changes. Browser and native PNG rendering can differ slightly.
 
-See [the migration decision](../decisions/2026-12-20_233236727_switch-sceno-to-rust.md) and [the local comparison](measurements.md). To reproduce a result with Go, follow the [reference build instructions](../README.md#upgrading-from-go).
+Read [why Sceno switched to Rust](../decisions/2026-12-20_233236727_switch-sceno-to-rust.md), [what we measured](measurements.md) and [how to recover the earlier implementation](../decisions/2026-12-21_012747978_retire-the-go-reference-build.md).

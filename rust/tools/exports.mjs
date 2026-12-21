@@ -1,11 +1,9 @@
 // Exercise the release binary, including all of the optional export backends.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { target, rustBin as cli } from './reference.mjs'
 import assert from 'node:assert/strict'
-process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
-const cli = 'rust/target/release/sceno'
-const tmp = mkdtempSync('rust/target/export-')
+const tmp = mkdtempSync(target + '/export-')
 const exec = (...args) => execFileSync(cli, args, { stdio: ['ignore', 'pipe', 'pipe'] })
 try {
   const data = JSON.parse(readFileSync('rust/tests/contract.json'))
@@ -17,17 +15,25 @@ try {
   assert.equal(deployment.slides.length, 1)
   assert.equal(deployment.slides[0].nodes.length, 7)
   assert.equal(deployment.slides[0].edges.length, 6)
-  const current = Object.entries(data).filter(([, ref]) => ref.slides)
+  const frozen = Object.entries(data).filter(([, ref]) => ref.slides)
   const released = Object.entries(JSON.parse(readFileSync('rust/tests/v0.5.4.json')))
-  for (const [name, ref] of [
-    ...current,
-    ...released,
-    [component, { source: expanded, slides: deployment.slides }],
-  ]) {
+  // Check new or changed KDL separately from the immutable Go inputs.
+  const current = []
+  for (const root of ['examples', 'rust/handbook/templates', 'rust/examples', 'website/scenes']) {
+    for (const file of readdirSync(root, {recursive: true}).filter((f) => f.endsWith('.kdl'))) {
+      const name = root + '/' + file
+      const source = readFileSync(name, 'utf8')
+      if (data[name]?.source === source) continue
+      const report = JSON.parse(exec('validate', '-i', name, '--compact'))
+      assert.ok(report.ok, name)
+      current.push([name, { source, slides: report.slides }])
+    }
+  }
+  for (const [name, ref] of [...frozen, ...released, ...current]) {
     const dir = mkdtempSync(tmp + '/case-')
     const base = dir + '/drawing'
-    const file = ref.source ? dir + '/input.kdl' : name
-    if (ref.source) writeFileSync(file, ref.source)
+    const file = dir + '/input.kdl'
+    writeFileSync(file, ref.source)
     const validate = JSON.parse(exec('validate', '-i', file, '--json'))
     assert.ok(validate.ok, name)
     exec('render', '-i', file, '--all', '-o', base)
@@ -65,7 +71,7 @@ try {
     rmSync(dir, { recursive: true })
   }
   console.log(
-    `Checked all exports on ${current.length} current inputs, ${released.length} released inputs and the Morrow example.`,
+    `Checked all exports on ${frozen.length} reference inputs, ${released.length} release inputs and ${current.length} additional examples.`,
   )
 } finally {
   rmSync(tmp, { recursive: true, force: true })

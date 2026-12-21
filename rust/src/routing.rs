@@ -1,7 +1,4 @@
-//! Connector routing and edge label placement, ported from the Go engine
-//! (`internal/layout/route*.go`, `internal/layout/edge_collision.go`,
-//! `internal/geom/anchor.go`, `internal/geom/edge_label.go` and
-//! `internal/composition/labels.go`).
+//! Connector routing and edge label placement.
 //!
 //! `route` fills every edge's `points` from source border to target border and
 //! its `label_rect` when it carries a label. Routes are orthogonal, prefer the

@@ -1,5 +1,4 @@
-//! Line tokenizer for the sceno KDL dialect. Mirrors `internal/spec/kdl.go`:
-//! one physical line holds one or more statements, strings use JSON-like
+//! Each physical line can hold multiple KDL statements. Strings use JSON-like
 //! escapes, and `key=value` pairs become property tokens.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

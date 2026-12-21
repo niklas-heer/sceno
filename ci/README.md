@@ -1,23 +1,25 @@
 # Sceno CI (Dagger)
 
-Pipeline-as-code for the native Rust `sceno` in `rust/`. The same Dagger functions run locally and in GitHub Actions. CI and releases do not build or run the Go implementation. The orchestration module itself is written in Go through the Dagger Go SDK.
+The [Dang module](main.dang) runs the same Dagger functions locally and in GitHub Actions. Its shell scripts also run directly from the repository root.
 
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/), Colima or rootless Podman. For Podman, set `_EXPERIMENTAL_DAGGER_RUNNER_HOST=image+podman://registry.dagger.io/engine:v1.0.0-beta.32`.
-- [Dagger CLI](https://docs.dagger.io/install) v1.0.0-beta.32+. This is a pre-release: the stable v0.21 engines force vulnerable OpenTelemetry versions into this module. Install it with `curl -fsSL https://dl.dagger.io/dagger/install.sh | DAGGER_VERSION=v1.0.0-beta.32 BIN_DIR=$HOME/.local/bin sh`, and switch to v1.0.0 once it is released.
+- Dagger CLI v1.0.0-beta.32. Run `mise install` from the repository root to install the pinned CLI and mask. Then use `mise run ci` or run the commands below with mise active.
 
-The pipeline uses Rust **1.100.1** (`rustImage` in `pipeline.go`). The workflows pin the same version in `RUST_TOOLCHAIN`; change both together. Every build uses one command:
+The pipeline uses Rust **1.100.1** (`rustImage` in `main.dang`). When you change it, update `RUST_TOOLCHAIN` in both workflows. The native build runs
 
 ```bash
 cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --bin sceno
 ```
 
-`SCENO_COMMIT` (seven characters) and `SCENO_BUILD_DATE` are read at compile time and reported by `sceno version`. The version comes from `internal/version/VERSION`.
+`ci/build.sh OUT [RUST_TARGET]` runs it inside Dagger and copies the binary to `OUT`.
+
+`SCENO_COMMIT` (seven characters) and `SCENO_BUILD_DATE` are read at compile time and reported by `sceno version`. The version comes from `rust/VERSION`. `ci/build.sh` shortens the commit and reports empty values as `unknown`.
 
 ## Commands
 
-Run these commands from the repository root. Dagger reads the project directory by default and skips local builds, environment files and website dependencies before uploading the source.
+Run these commands from the repository root. Dagger reads the project directory by default and skips Git metadata, local builds, environment files and website dependencies before uploading the source. `dagger call build`, `build-all` and `release` sync their output, so a failed build fails the command.
 
 ```bash
 dagger functions                     # list pipeline functions
@@ -25,8 +27,8 @@ dagger call test
 dagger call smoke --commit=$(git rev-parse HEAD)
 dagger call ci --commit=$(git rev-parse HEAD)
 dagger call build-all export --path=dist
-dagger call release-check --tag="v$(cat internal/version/VERSION)"
-dagger call release --tag="v$(cat internal/version/VERSION)" export --path=dist   # Linux archives only
+dagger call release-check --tag="v$(cat rust/VERSION)"
+dagger call release --tag="v$(cat rust/VERSION)" export --path=dist   # Linux archives only
 
 ci/smoke.sh rust/target/release/sceno                            # smoke-test any native binary
 ci/package.sh aarch64-apple-darwin sceno_darwin_arm64.tar.gz dist # build, package, smoke on this host
@@ -36,18 +38,18 @@ ci/package.sh aarch64-apple-darwin sceno_darwin_arm64.tar.gz dist # build, packa
 
 | Function | Description |
 |----------|-------------|
-| `test` | Preview state tests in Node.js 22, `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test`, all features |
-| `smoke` | Build the CLI, run `ci/smoke.sh`, then `scripts/verify-corpus.sh` on every example and starter template |
+| `test` | Release version tests, preview state tests in Node.js 22, `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test`, all features |
+| `smoke` | Build the CLI, run `ci/smoke.sh`, verify every example and starter template and compare the results with the [saved baselines](../rust/README.md#check-compatibility) |
 | `lint-scripts` | `bash -n` on `scripts/*.sh` and `ci/*.sh` |
 | `build` | Static Linux build for `x86_64-unknown-linux-musl` (default) or `aarch64-unknown-linux-musl` |
 | `build-all` | Both Linux binaries, named `sceno-linux-amd64` and `sceno-linux-arm64` |
 | `ci` | Full pipeline: test, smoke, lint-scripts, build-all |
-| `release-check` | Verify the tag matches `VERSION`, then test and smoke |
-| `release` | `release-check`, then Linux release archives, `SHA256SUMS` and `install.sh` |
+| `release-check` | `ci/release-check.sh` verifies the tag matches `rust/VERSION`, then lint-scripts, test and smoke |
+| `release` | `release-check`, then Linux release archives (`ci/archive.sh`), `SHA256SUMS` and `install.sh` |
 
 ## Smoke tests
 
-`ci/smoke.sh` runs a binary with an empty environment, so it cannot fall back to Go or another `sceno` on `PATH`. It checks the version, commit and build date, `--help`, `docs`, `init --list`, `validate` (including standard input and a rejected broken diagram), `advise`, `describe`, and every export format by file signature, for a diagram and a deck.
+`ci/smoke.sh` runs a binary with an empty environment, so it cannot fall back to another `sceno` on `PATH`. It checks the version, commit and build date, `--help`, `docs`, `init --list`, `validate` (including standard input and a rejected broken diagram), `advise`, `describe`, and every export format by file signature, for a diagram and a deck.
 
 ## Release archives
 
@@ -60,7 +62,7 @@ GitHub Actions runs `ci/package.sh` on each target platform. Each runner builds 
 | `sceno_linux_amd64.tar.gz` | `ubuntu-24.04` | `x86_64-unknown-linux-musl` |
 | `sceno_linux_arm64.tar.gz` | `ubuntu-24.04-arm` | `aarch64-unknown-linux-musl` |
 
-Each archive holds `sceno`, `LICENSE`, `README.md` and `install.sh`, as before. Linux binaries are static, like the Go releases. macOS binaries target macOS 13 or later and link only system libraries.
+Each archive holds `sceno`, `LICENSE`, `README.md` and `install.sh`, as before. Linux binaries are static, as in earlier releases. macOS binaries target macOS 13 or later and link only system libraries.
 
 ## GitHub Actions
 

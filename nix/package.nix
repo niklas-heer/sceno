@@ -8,35 +8,15 @@
   buildDate ? "unknown",
 }:
 
-let
-  root = ../.;
-  # The crate in rust/ embeds files from the rest of the repository (fonts,
-  # VERSION, starter templates and docs), so keep the whole tree minus build
-  # output and the website's dependencies.
-  excluded = [
-    "rust/target"
-    "output"
-    "dist"
-    "website/node_modules"
-    "result"
-  ];
-in
 rustPlatform.buildRustPackage {
   pname = "sceno";
-  version = lib.trim (builtins.readFile ../internal/version/VERSION);
+  version = lib.trim (builtins.readFile ../rust/VERSION);
 
+  # The native CLI embeds everything it needs from the crate directory.
   src = lib.cleanSourceWith {
-    src = lib.cleanSource root;
-    filter =
-      path: _type:
-      let
-        relative = lib.removePrefix (toString root + "/") (toString path);
-      in
-      !(builtins.elem relative excluded);
+    src = lib.cleanSource ../rust;
+    filter = path: _type: baseNameOf path != "target";
   };
-
-  cargoRoot = "rust";
-  buildAndTestSubdir = "rust";
   cargoLock.lockFile = ../rust/Cargo.lock;
 
   cargoBuildFlags = [
@@ -50,7 +30,8 @@ rustPlatform.buildRustPackage {
     SCENO_BUILD_DATE = buildDate;
   };
 
-  # CI runs the full suite; the package build only proves the binary starts.
+  # The test suite and site generator also use ../examples and ../website.
+  # CI runs those from the full checkout. This package checks the CLI alone.
   doCheck = false;
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];

@@ -1,7 +1,4 @@
-//! Geometry: measured node sizing, grid and relative placement, hybrid/free
-//! positioning, alignment, container fitting, nudges and node collision
-//! resolution/detection. A port of the Go pipeline in
-//! `internal/pipeline/build.go` up to (not including) edge routing.
+//! Measure and place nodes, fit containers and resolve collisions before routing.
 //!
 //! [`place`] writes each node's final `rect`, its resolved grid `column`
 //! (`-1` when it has no grid slot: fixed shapes and fitted containers) and

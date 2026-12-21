@@ -29,7 +29,7 @@ Other names default to PNG. Use --compact for the Studio JSON report.
 Use sceno --engine go COMMAND to run the optional sceno-go reference on PATH.";
 
 fn version() -> &'static str {
-    include_str!("../../internal/version/VERSION").trim()
+    include_str!("../VERSION").trim()
 }
 
 #[derive(Default)]
@@ -494,7 +494,7 @@ fn main() -> ExitCode {
             match reference.args(args).status() {
                 Ok(status) => return ExitCode::from(status.code().unwrap_or(1) as u8),
                 Err(e) => Err(format!(
-                    "could not run sceno-go from PATH ({e}). Build it with mask go-reference."
+                    "could not run sceno-go from PATH ({e}). Install the v0.5.4 binary as sceno-go or use --engine rust."
                 )),
             }
         }

@@ -1,6 +1,4 @@
-//! Per-slide scene facts: Go `diag.Issue` diagnostics, stack engine findings,
-//! the stacked-plane scene model, spacing measurements and the 2D scene
-//! analysis (`internal/scene` `stack.go`, `spacing.go`, `analyze.go`).
+//! Per-slide findings, stacked planes, spacing measurements and scene analysis.
 use super::catalog::{self, PLANES};
 use super::{
     canvas, chrome, container, edge_key, f0, fixed, gap, group_column, intersection, layer, list,

@@ -9,7 +9,7 @@ fn coordinates(actual: &[f64], expected: &Value, name: &str) {
     for (a, b) in actual.iter().zip(want) {
         assert!(
             (a - b.as_f64().unwrap()).abs() <= 1e-6,
-            "{name}: {a} != {b}"
+            "{name}: got {actual:?}, expected {want:?}"
         );
     }
 }
@@ -71,15 +71,13 @@ fn text_runs(svg: &str, reference: &Value, name: &str) {
 
 #[test]
 fn repository_corpus_matches_go() {
-    let contract: Value = serde_json::from_str(include_str!("contract.json")).unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let data = fs::read(root.join("tests/contract.json")).unwrap();
+    let contract: Value = serde_json::from_slice(&data).unwrap();
     let mut count = 0;
     for (name, expected) in contract.as_object().unwrap() {
-        let source = match expected["source"].as_str() {
-            Some(source) => source.to_owned(),
-            None => fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(name))
-                .unwrap(),
-        };
-        let report = evaluate(&source);
+        let source = expected["source"].as_str().expect("frozen Go input");
+        let report = evaluate(source);
         assert_eq!(report.ok, expected["ok"], "{name}: {:?}", report.errors);
         let serialized = serde_json::to_value(&report).unwrap();
         for key in ["errors", "warnings"] {

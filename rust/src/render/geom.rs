@@ -1,6 +1,4 @@
-//! Geometry shared by the polished SVG renderer: connector simplification,
-//! arrowheads and rounded paths. Ported
-//! from the Go `internal/geom` package.
+//! Connector simplification, arrowheads and rounded paths for SVG.
 
 use crate::model::{Point, Rect};
 use std::f64::consts::PI;

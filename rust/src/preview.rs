@@ -1,6 +1,6 @@
 //! `sceno preview`: a local, authenticated edit and inspection session.
 //!
-//! Serves the Go preview web UI (`internal/preview/web`) unchanged and
+//! Serves the embedded preview UI and
 //! implements its HTTP contract: `/api/state`, `/api/events` (server-sent
 //! events), `/api/source`, `/api/repair/preview`, `/api/repair/apply`,
 //! `/api/undo` and `/api/export`. The server listens on 127.0.0.1 only,
@@ -32,10 +32,10 @@ const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsa
 const WATCH_INTERVAL: Duration = Duration::from_millis(400);
 const KEEPALIVE: Duration = Duration::from_secs(20);
 
-const INDEX_HTML: &str = include_str!("../../internal/preview/web/index.html");
-const APP_CSS: &str = include_str!("../../internal/preview/web/app.css");
-const APP_JS: &str = include_str!("../../internal/preview/web/app.js");
-const STATE_JS: &str = include_str!("../../internal/preview/web/state.js");
+const INDEX_HTML: &str = include_str!("../preview/web/index.html");
+const APP_CSS: &str = include_str!("../preview/web/app.css");
+const APP_JS: &str = include_str!("../preview/web/app.js");
+const STATE_JS: &str = include_str!("../preview/web/state.js");
 
 #[derive(Debug, PartialEq)]
 struct Args {

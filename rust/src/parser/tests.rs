@@ -33,7 +33,9 @@ fn corpus_files() -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut dirs = vec![
         root.join("examples"),
-        root.join("internal/starter/templates"),
+        root.join("rust/handbook/templates"),
+        root.join("rust/examples"),
+        root.join("website/scenes"),
     ];
     while let Some(dir) = dirs.pop() {
         for entry in std::fs::read_dir(&dir).expect("corpus directory") {
@@ -52,7 +54,7 @@ fn corpus_files() -> Vec<PathBuf> {
 #[test]
 fn whole_corpus_parses() {
     let files = corpus_files();
-    assert_eq!(files.len(), 21, "corpus: {files:?}");
+    assert!(files.len() >= 29, "corpus: {files:?}");
     for file in files {
         let source = std::fs::read_to_string(&file).expect("read corpus file");
         let diagrams =
@@ -75,6 +77,22 @@ fn whole_corpus_parses() {
                 assert!(e.line > 0);
             }
         }
+    }
+}
+
+#[test]
+fn callout_aliases_keep_their_default_accents() {
+    let diagrams = ok(include_str!("../../tests/fixtures/info-shapes.kdl"));
+    let nodes = &diagrams[0].nodes;
+    assert_eq!(nodes.len(), 3);
+    for (node, (id, accent)) in
+        nodes
+            .iter()
+            .zip([("info", "#3b82f6"), ("warn", "#f59e0b"), ("tip", "#10b981")])
+    {
+        assert_eq!(node.id, id);
+        assert_eq!(node.kind, "infobox");
+        assert_eq!(node.props["accent"], accent);
     }
 }
 

@@ -1,4 +1,4 @@
-//! KDL parser and semantic validation, ported from `internal/spec`.
+//! KDL parser and semantic validation.
 //!
 //! [`parse`] turns one source document into one [`Diagram`] per slide (or a
 //! single diagram without slides). Errors come back as [`Issue`]s with the

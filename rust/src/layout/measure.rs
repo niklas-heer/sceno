@@ -1,5 +1,4 @@
-//! Measured node sizing and the silhouette-safe content grid (port of Go
-//! `internal/measure` and the writable-region parts of `internal/geom`).
+//! Node sizing and the writable region inside each shape.
 use super::fonts::{Weight, text_width_weight};
 use super::{IconPos, LNode};
 use crate::model::{Node, Rect, actor_figure, cylinder_rim_ry};

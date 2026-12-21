@@ -1,0 +1,225 @@
+"""
+Sceno CI/CD pipeline. Run it locally with `dagger call ci`.
+
+It builds and tests the native Rust sceno in rust/. Dagger builds the static
+Linux binaries; macOS archives build on native runners through ci/package.sh.
+The shell steps live in ci/*.sh so they also run without Dagger.
+"""
+type Sceno {
+  """
+  The repository, without Git metadata, local build output, environment files
+  and website dependencies.
+  """
+  let source: Directory! @defaultPath("/") @ignorePatterns([
+    ".git",
+    ".env",
+    ".env.*",
+    ".wrangler",
+    "website/.wrangler",
+    "output",
+    "dist",
+    "result",
+    "scratch",
+    "rust/target",
+    "website/node_modules",
+    "website/dist",
+    "sceno",
+  ])
+
+  """
+  The Rust toolchain for tests, smoke runs and Linux builds. The workflows pin
+  the same version in RUST_TOOLCHAIN; change both together.
+  """
+  let rustImage: String! = "rust:1.100.1-bookworm"
+  # Smoke runs the native binary in Node. Keep both images on the same Debian suite.
+  let nodeImage: String! = "node:22-bookworm-slim"
+
+  """
+  A Rust container with the repository at /src and shared Cargo caches. The
+  target directory is a cache volume, so builds copy binaries out of it.
+  """
+  let rustBase: Container! {
+    container
+      .from(rustImage)
+      .withExec(["rustup", "component", "add", "rustfmt", "clippy"])
+      .withMountedCache("/usr/local/cargo/registry", cacheVolume("sceno-cargo-registry"))
+      .withMountedCache("/usr/local/cargo/git", cacheVolume("sceno-cargo-git"))
+      .withMountedCache("/cargo-target", cacheVolume("sceno-cargo-target"))
+      .withEnvVariable("CARGO_TARGET_DIR", "/cargo-target")
+      .withEnvVariable("CARGO_TERM_COLOR", "never")
+      # aarch64 musl links with the bundled LLD, so no cross C toolchain is needed.
+      .withEnvVariable("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER", "rust-lld")
+      .withDirectory("/src", source)
+      .withWorkdir("/src")
+      # A checkout can restore older timestamps than the cached crate. Refresh
+      # the local inputs so Cargo recompiles Sceno while reusing dependencies.
+      .withExec(["find", "rust", "examples", "website/scenes", "-type", "f", "-exec", "touch", "{}", "+"])
+      .withExec(["cargo", "fetch", "--locked", "--manifest-path", "rust/Cargo.toml"])
+  }
+
+  """
+  rustBase with the raw commit and build time. ci/build.sh shortens the
+  commit and turns empty values into "unknown".
+  """
+  let withBuildInfo(commit: String!, builtAt: String!): Container! {
+    rustBase
+      .withEnvVariable("SCENO_COMMIT", commit)
+      .withEnvVariable("SCENO_BUILD_DATE", builtAt)
+  }
+
+  """
+  An Alpine container with bash and the repository at /src.
+  """
+  let scripts: Container! {
+    container
+      .from("alpine:3.20")
+      .withExec(["apk", "add", "--no-cache", "bash"])
+      .withDirectory("/src", source)
+      .withWorkdir("/src")
+  }
+
+  """
+  Runs release version and preview state tests, cargo fmt, strict Clippy and cargo test.
+
+  The preview tests use Node.js 22; the Rust checks enable all features.
+  """
+  pub test: String! {
+    let ui = container
+      .from(nodeImage)
+      .withDirectory("/web", source.directory("rust/preview/web"))
+      .withWorkdir("/web")
+      .withExec(["node", "--test", "state.test.cjs"])
+      .stdout
+    let native = rustBase
+      .withExec(["scripts/test-release-version.sh"])
+      .withExec(["cargo", "fmt", "--manifest-path", "rust/Cargo.toml", "--check"])
+      .withExec(["cargo", "clippy", "--manifest-path", "rust/Cargo.toml", "--locked", "--all-features", "--all-targets", "--", "-D", "warnings"])
+      .withExec(["cargo", "test", "--manifest-path", "rust/Cargo.toml", "--locked", "--all-features"])
+      .stdout
+    ui + "\n" + native
+  }
+
+  """
+  Builds the native CLI, smoke-tests it and verifies the full KDL corpus.
+  """
+  pub smoke(
+    """
+    Git commit SHA (shortened to seven characters)
+    """
+    commit: String! = "",
+    """
+    Build timestamp (RFC3339)
+    """
+    builtAt: String! = "",
+  ): String! {
+    let verified = withBuildInfo(commit, builtAt)
+      .withExec(["ci/build.sh", "rust/target/release/sceno"])
+      .withExec(["ci/smoke.sh", "rust/target/release/sceno"])
+      .withEnvVariable("SCENO_BIN", "rust/target/release/sceno")
+      .withEnvVariable("SCENO_VERIFY_OUT", "/tmp/sceno-corpus")
+      .withExec(["scripts/verify-corpus.sh"])
+    container
+      .from(nodeImage)
+      .withDirectory("/src", source)
+      .withWorkdir("/src")
+      .withFile("/src/rust/target/release/sceno", verified.file("/src/rust/target/release/sceno"))
+      .withExec(["scripts/check-compatibility.sh"])
+      .stdout + verified.stdout
+  }
+
+  """
+  Syntax-checks the shell scripts in scripts/ and ci/.
+  """
+  pub lintScripts: String! {
+    scripts
+      .withExec(["bash", "-ec", "for f in scripts/*.sh ci/*.sh; do bash -n \"$f\"; echo ok \"$f\"; done"])
+      .stdout
+  }
+
+  """
+  Compiles a static Linux sceno for one Rust target triple.
+  """
+  pub build(
+    """
+    x86_64-unknown-linux-musl or aarch64-unknown-linux-musl
+    """
+    target: String! = "x86_64-unknown-linux-musl",
+    commit: String! = "",
+    builtAt: String! = "",
+  ): File! {
+    withBuildInfo(commit, builtAt)
+      .withExec(["ci/build.sh", "/out/sceno", target])
+      .file("/out/sceno")
+      .sync
+  }
+
+  """
+  Compiles static Linux binaries for amd64 and arm64.
+  """
+  pub buildAll(commit: String! = "", builtAt: String! = ""): Directory! {
+    directory
+      .withFile("sceno-linux-amd64", build("x86_64-unknown-linux-musl", commit, builtAt))
+      .withFile("sceno-linux-arm64", build("aarch64-unknown-linux-musl", commit, builtAt))
+      .sync
+  }
+
+  """
+  Runs the full CI pipeline: test, smoke, lint-scripts and build-all.
+  """
+  pub ci(commit: String! = "", builtAt: String! = ""): String! {
+    let testOut = test
+    let smokeOut = smoke(commit, builtAt)
+    let lintOut = lintScripts
+    # Checking the binaries makes the run wait for both builds and fail with them.
+    let built = scripts
+      .withDirectory("/built", buildAll(commit, builtAt))
+      .withExec(["test", "-s", "/built/sceno-linux-amd64"])
+      .withExec(["test", "-s", "/built/sceno-linux-arm64"])
+      .withExec(["echo", "Linux amd64 and arm64 binaries built"])
+      .stdout
+    "== test ==\n" + testOut + "\n== smoke ==\n" + smokeOut + "\n== lint-scripts ==\n" + lintOut + "\n== build-all ==\n" + built + "\nci ok\n"
+  }
+
+  """
+  Checks the tag against rust/VERSION, then runs lint-scripts, test and smoke.
+  """
+  pub releaseCheck(
+    """
+    Release tag, e.g. v0.1.0
+    """
+    tag: String!,
+    commit: String! = "",
+    builtAt: String! = "",
+  ): String! {
+    let verified = scripts.withExec(["ci/release-check.sh", tag]).stdout
+    let lintOut = lintScripts
+    let testOut = test
+    let smokeOut = smoke(commit, builtAt)
+    verified + "\n== lint-scripts ==\n" + lintOut + "\n== test ==\n" + testOut + "\n== smoke ==\n" + smokeOut + "\nrelease check ok\n"
+  }
+
+  """
+  Runs release-check, then returns the Linux archives, SHA256SUMS and install.sh.
+  GitHub Actions builds all four archives, macOS included, on native runners;
+  use this for a local Linux dist.
+  """
+  pub release(
+    """
+    Release tag, e.g. v0.1.0
+    """
+    tag: String!,
+    commit: String! = "",
+    builtAt: String! = "",
+  ): Directory! {
+    let checked = releaseCheck(tag, commit, builtAt)
+    scripts
+      .withNewFile("/release-check.txt", checked)
+      .withFile("/stage/amd64/sceno", build("x86_64-unknown-linux-musl", commit, builtAt))
+      .withFile("/stage/arm64/sceno", build("aarch64-unknown-linux-musl", commit, builtAt))
+      .withExec(["ci/archive.sh", "/stage/amd64/sceno", "sceno_linux_amd64.tar.gz", "/dist"])
+      .withExec(["ci/archive.sh", "/stage/arm64/sceno", "sceno_linux_arm64.tar.gz", "/dist"])
+      .withExec(["bash", "-ec", "cd /dist && sha256sum *.tar.gz > SHA256SUMS && cp /src/scripts/install.sh install.sh && cat SHA256SUMS"])
+      .directory("/dist")
+      .sync
+  }
+}

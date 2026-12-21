@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Bump VERSION file (semantic versioning).
+# Bump rust/VERSION (semantic versioning).
 # Usage: scripts/bump-version.sh [patch|minor|major]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION_FILE="${ROOT}/internal/version/VERSION"
+VERSION_FILE="${ROOT}/rust/VERSION"
 KIND="${1:-patch}"
 
 if [[ ! -f "$VERSION_FILE" ]]; then

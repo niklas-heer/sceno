@@ -1,4 +1,4 @@
-//! Node collision resolution and detection (port of Go `internal/collision`).
+//! Node collision resolution and detection.
 use super::LNode;
 use super::measure::is_container;
 use crate::model::Rect;

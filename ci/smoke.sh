@@ -4,8 +4,9 @@
 #   ci/smoke.sh path/to/sceno
 #
 # Checks the build metadata, the documented commands, every export format and
-# that the binary runs without a PATH, so it cannot shell out to Go or another
-# sceno. Set SCENO_COMMIT to also require that commit in `sceno version`.
+# that the binary runs without a PATH, so it cannot shell out to another
+# sceno. Set SCENO_COMMIT to also require its first seven characters in
+# `sceno version`.
 set -euo pipefail
 export LC_ALL=C
 
@@ -13,7 +14,7 @@ binary="${1:?usage: ci/smoke.sh path/to/sceno}"
 case "$binary" in /*) ;; *) binary="$PWD/$binary" ;; esac
 [[ -x "$binary" ]] || { echo "smoke: binary not executable: $binary" >&2; exit 2; }
 
-version="$(tr -d '[:space:]' < internal/version/VERSION)"
+version="$(tr -d '[:space:]' < rust/VERSION)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/sceno-smoke.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 example=examples/relative-placement.kdl
@@ -37,11 +38,17 @@ grep -q "sceno ${version}" "$work/version.txt" || fail "version text does not re
 isolated version --json > "$work/version.json"
 has_json version "\"${version}\"" "$work/version.json"
 has_json engine '"rust"' "$work/version.json"
-if [[ -n "${SCENO_COMMIT:-}" ]]; then
-  has_json commit "\"${SCENO_COMMIT}\"" "$work/version.json"
+commit="${SCENO_COMMIT:-}"
+commit="${commit//[[:space:]]/}"
+if [[ -n "$commit" ]]; then
+  has_json commit "\"${commit:0:7}\"" "$work/version.json"
 fi
-if [[ -n "${SCENO_BUILD_DATE:-}" ]]; then
-  grep -qF "\"${SCENO_BUILD_DATE}\"" "$work/version.json" || fail "version lacks date ${SCENO_BUILD_DATE}"
+built_at="${SCENO_BUILD_DATE:-}"
+built_at="${built_at//[[:space:]]/}"
+if [[ -n "$built_at" ]]; then
+  # The RFC3339 zone can contain a literal plus sign.
+  tr -d '[:space:]' < "$work/version.json" | grep -qF "\"date\":\"${built_at}\"" ||
+    fail "version lacks date ${built_at}"
 fi
 
 echo "== help and documentation"

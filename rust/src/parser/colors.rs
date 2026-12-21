@@ -1,5 +1,4 @@
-//! Closed color grammar shared with `internal/theme`. Colors are copied into
-//! SVG attributes and CSS, so anything else is rejected at parse time.
+//! Only accepted color literals can enter SVG attributes and CSS.
 
 pub(super) const COLOR_SYNTAX: &str = "#rgb, #rrggbb (optionally with alpha), rgb(), rgba(), hsl(), hsla(), a CSS color name, none, or transparent";
 

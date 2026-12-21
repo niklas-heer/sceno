@@ -1,5 +1,4 @@
-//! Grid placement, relative slots, column packing, smart-guide alignment and
-//! container fitting (port of Go `internal/layout` grid/relative/pack/align/fit).
+//! Grid placement, relative slots, column packing, alignment and container fitting.
 use super::fonts::{Weight, text_width_weight};
 use super::measure::is_container;
 use super::{LNode, LayoutError, MAX_GRID_COORDINATE};

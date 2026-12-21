@@ -1,10 +1,10 @@
 # Rust evaluation, 21 December 2026
 
-Rust is now the default Sceno engine. On this machine, the Rust CLI took less than half the time of the Go reference on all six workloads. The 93 report and exit code comparisons in this benchmark used the Go reference in this repository. All matched. The [release checks](README.md#check-compatibility) cover the published v0.5.4 binary separately.
+Rust is now the default Sceno engine. On this machine, the Rust CLI took less than half the time of the Go reference on all six workloads. The 93 report and exit code comparisons in this benchmark used the Go reference at commit `437fa8b`. All matched. The [release checks](README.md#check-compatibility) cover the published v0.5.4 binary separately.
 
 ## Results on this machine
 
-These results are medians from separate process launches on Linux x86-64. The machine used an AMD Ryzen 7 PRO 7840U, Go 1.27.5 and Rust 1.100.1. The [benchmark](tools/benchmark.go) alternates which executable runs first. It discards one warmup per executable and takes nine validation samples and five export samples per file. Memory is the median of each process's peak resident set, in MiB.
+These results are medians from separate process launches on Linux x86-64. The machine used an AMD Ryzen 7 PRO 7840U, Go 1.27.5 and Rust 1.100.1. The [benchmark](tools/benchmark.rs) alternates which executable runs first. It discards one warmup per executable and takes nine validation samples and five export samples per file. Memory is the median of each process's peak resident set, in MiB.
 
 | KDL file | Command | Go time | Rust time | Go peak | Rust peak |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ Follow the [setup instructions](README.md), then run these commands from the rep
 mask rust-check
 mask test-studio
 SCENO_WEBKIT=1 node --test rust/web/browser.test.cjs
-go run rust/tools/benchmark.go
+cargo run --locked --manifest-path rust/Cargo.toml --example benchmark -- /path/to/previous/sceno
 ```
 
 The benchmark uses Linux resource counters. Timing depends on CPU power settings, filesystem speed and other activity. For differences between formats and limits on dense diagrams, see the [compatibility notes](README.md#compatibility-notes).

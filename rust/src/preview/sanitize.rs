@@ -1,10 +1,6 @@
-//! Rebuilds renderer SVG as inert markup before it enters the preview DOM.
-//!
-//! Mirrors Go `internal/preview/sanitize.go`: only passive SVG geometry is
-//! kept. Animation, HTML integration points, resource images, links, styles
-//! and executable elements are removed with their whole subtree. Malformed
-//! XML fails closed and returns an empty string. Unlike Go, `color` is kept
-//! (paint-checked) because Rust icons paint with `currentColor`.
+//! Keep passive SVG geometry in the preview DOM. Remove animation, HTML, external
+//! resources, links, styles and executable elements with their subtrees. Reject
+//! malformed XML. Validate `color` so icons can inherit it via `currentColor`.
 
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";

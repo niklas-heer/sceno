@@ -1,5 +1,5 @@
-//! Public input compatibility with the last shipped Go version. The current
-//! Go reference already contains later fixes and cannot stand in for v0.5.4.
+//! Public input compatibility with the last shipped Go version. The separate
+//! contract fixtures include fixes made after v0.5.4.
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Stdio};

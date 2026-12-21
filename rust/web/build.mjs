@@ -38,7 +38,7 @@ const assets = '../website/public/'
 const fonts = ['Regular', 'Medium', 'SemiBold', 'Bold']
   .map(
     (face, i) =>
-      `@font-face{font-family:Inter;font-weight:${[400, 500, 600, 700][i]};src:url(data:font/woff2;base64,${b64(face === 'SemiBold' ? 'web/Inter-SemiBold.woff2' : assets + 'fonts/Inter-' + face + '.woff2')})}`,
+      `@font-face{font-family:Inter;font-weight:${[400, 500, 600, 700][i]};src:url(data:font/woff2;base64,${b64('assets/fonts/Inter-' + face + '.woff2')})}`,
   )
   .join('')
 const style =
@@ -56,8 +56,8 @@ const templates = {
   'worker-outage.kdl': read('examples/worker-outage.kdl'),
   'orders.kdl': read('examples/orders.kdl'),
   'relative-placement.kdl': read('../examples/relative-placement.kdl'),
-  'request-flow.kdl': read('../internal/starter/templates/request-flow.kdl'),
-  'presentation.kdl': read('../internal/starter/templates/presentation.kdl'),
+  'request-flow.kdl': read('handbook/templates/request-flow.kdl'),
+  'presentation.kdl': read('handbook/templates/presentation.kdl'),
   'slides-dark.kdl': read('../examples/slides-dark.kdl'),
 }
 const worker =
@@ -68,7 +68,7 @@ const worker =
     gzipSync(readFileSync(dir + '/engine_bg.wasm'), { level: 9 }).toString('base64'),
   )
 const resources = {
-  interLicense: read('../internal/fonts/data/LICENSE.txt'),
+  interLicense: read('assets/fonts/LICENSE.txt'),
   worker,
   templates,
   components: Object.fromEntries(

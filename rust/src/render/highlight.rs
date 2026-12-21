@@ -1,6 +1,4 @@
-//! Minimal syntax highlighter for code blocks (go, json, yaml, bash, kdl).
-//! Ported from Go `internal/highlight`, scanning characters instead of bytes
-//! so multi-byte text never splits.
+//! Code highlighting scans characters so a token never splits a UTF-8 sequence.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

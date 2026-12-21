@@ -636,3 +636,24 @@ fn illustrated_style_errors_reproduce_with_the_suggested_command() {
         assert!(report.to_string().contains("edge_collision"));
     }
 }
+
+#[test]
+fn legacy_engine_is_external_and_opt_in() {
+    let run = |engine: &str| {
+        Command::new(env!("CARGO_BIN_EXE_sceno"))
+            .env("SCENO_ENGINE", "go")
+            .env("PATH", directory("missing-engine"))
+            .args(["--engine", engine, "version", "--json"])
+            .output()
+            .unwrap()
+    };
+    let missing = run("go");
+    assert_eq!(missing.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&missing.stderr);
+    assert!(message.contains("sceno-go from PATH"), "{message}");
+    assert!(!message.contains("mask go-reference"));
+    let rust = run("rust");
+    assert!(rust.status.success());
+    let version: serde_json::Value = serde_json::from_slice(&rust.stdout).unwrap();
+    assert_eq!(version["engine"], "rust");
+}

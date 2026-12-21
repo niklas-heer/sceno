@@ -1,6 +1,4 @@
-//! Preview session state: the JSON snapshot the web UI renders, verified
-//! repairs, safe source writes and session Undo. Mirrors Go
-//! `internal/preview/state.go` and the session half of `server.go`.
+//! Session snapshots, verified repairs, safe source writes and Undo.
 use super::sanitize::safe_svg;
 use sceno_rs::{
     engine::{Report, evaluate},

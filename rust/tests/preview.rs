@@ -1,4 +1,4 @@
-//! `sceno preview` HTTP contract, mirroring Go `internal/preview/server_test.go`.
+//! HTTP contract for `sceno preview`.
 use serde_json::{Value, json};
 use std::{
     fs,

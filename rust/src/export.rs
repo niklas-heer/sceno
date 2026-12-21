@@ -26,10 +26,10 @@ pub const MAX_PNG_DIMENSION: f64 = 32768.0;
 pub const MAX_PNG_PIXELS: f64 = 32_000_000.0;
 
 const FONT_FAMILY: &str = "Inter";
-static INTER_REGULAR: &[u8] = include_bytes!("../../internal/fonts/data/Inter-Regular.ttf");
-static INTER_MEDIUM: &[u8] = include_bytes!("../../internal/fonts/data/Inter-Medium.ttf");
-static INTER_SEMIBOLD: &[u8] = include_bytes!("../../internal/fonts/data/Inter-SemiBold.ttf");
-static INTER_BOLD: &[u8] = include_bytes!("../../internal/fonts/data/Inter-Bold.ttf");
+static INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
+static INTER_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
+static INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
+static INTER_BOLD: &[u8] = include_bytes!("../assets/fonts/Inter-Bold.ttf");
 
 /// Rasterizes one SVG to PNG bytes. `scale` multiplies the SVG's size in
 /// user units; zero or negative values use [`DEFAULT_PNG_SCALE`].

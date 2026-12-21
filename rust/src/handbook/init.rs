@@ -12,19 +12,19 @@ const DEFAULT_TEMPLATE: &str = "service-architecture";
 const SOURCES: &[(&str, &str)] = &[
     (
         "service-architecture",
-        include_str!("../../../internal/starter/templates/service-architecture.kdl"),
+        include_str!("../../handbook/templates/service-architecture.kdl"),
     ),
     (
         "deployment-pipeline",
-        include_str!("../../../internal/starter/templates/deployment-pipeline.kdl"),
+        include_str!("../../handbook/templates/deployment-pipeline.kdl"),
     ),
     (
         "request-flow",
-        include_str!("../../../internal/starter/templates/request-flow.kdl"),
+        include_str!("../../handbook/templates/request-flow.kdl"),
     ),
     (
         "presentation",
-        include_str!("../../../internal/starter/templates/presentation.kdl"),
+        include_str!("../../handbook/templates/presentation.kdl"),
     ),
 ];
 

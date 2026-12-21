@@ -2,7 +2,7 @@
   "name": "sceno",
   "engineVersion": "v1.0.0-beta.32",
   "sdk": {
-    "source": "go"
+    "source": "dang"
   },
   "source": "ci"
 }

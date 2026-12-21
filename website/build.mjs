@@ -45,10 +45,13 @@ const temp = mkdtempSync(join(tmpdir(), "sceno-web-"));
 try {
   rmSync(out, { recursive: true, force: true });
   cpSync(at("public"), out, { recursive: true });
-  for (const weight of ["Regular", "Medium", "SemiBold", "Bold"])
-    cpSync(at(`../internal/fonts/data/Inter-${weight}.ttf`), `${out}/fonts/Inter-${weight}.ttf`);
-  cpSync(at("../internal/fonts/data/LICENSE.txt"), `${out}/fonts/Inter-OFL.txt`);
-  cpSync(at("../rust/web/Inter-SemiBold.woff2"), `${out}/fonts/Inter-SemiBold.woff2`);
+  for (const weight of ["Regular", "Medium", "SemiBold", "Bold"]) {
+    for (const ext of ["ttf", "woff2"]) {
+      const file = `Inter-${weight}.${ext}`;
+      cpSync(at(`../rust/assets/fonts/${file}`), `${out}/fonts/${file}`);
+    }
+  }
+  cpSync(at("../rust/assets/fonts/LICENSE.txt"), `${out}/fonts/Inter-OFL.txt`);
   write("studio/index.html", read(at("../rust/target/sceno-studio.html")));
   const example = "rust/examples/worker-outage";
   const deck = cli("expand", "-i", example + ".mr", "--data", example + ".input");
@@ -91,7 +94,7 @@ try {
   delete data.starter;
   write("scenes.json", JSON.stringify(data));
   const values = {
-    version: read(at("../internal/version/VERSION")),
+    version: read(at("../rust/VERSION")),
     drawing: drawing(data, data.start),
     results: String(Object.keys(data.scenes).length),
     arrow: icon("arrow"),

@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  # Keep in step with rustImage in ci/pipeline.go.
+  # Keep in step with the Rust image in the Dang pipeline.
   RUST_TOOLCHAIN: "1.100.1"
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
         run: echo "date=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Run CI pipeline
-        uses: dagger/dagger-for-github@v8.4.0
+        uses: dagger/dagger-for-github@v8.4.1
         with:
           version: "1.0.0-beta.32"
           module: .

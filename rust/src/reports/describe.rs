@@ -1,5 +1,4 @@
-//! Go `inspect.Report`: a textual description of the laid-out slides for
-//! agents that cannot view images.
+//! Text descriptions of the laid-out slides for agents that cannot view images.
 use super::scene::{Diagnostic, Evaluation, dx_dy, node_layer};
 use super::validate::Diag;
 use super::{
@@ -10,8 +9,7 @@ use sceno_rs::model::{Diagram, Node, Point, Rect};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
-const HINT: &str =
-    "Uses pipeline.BuildAndEvaluate — same geometry and scene engine as validate and render.";
+const HINT: &str = "Describe uses the same geometry and scene engine as validate and render.";
 const READ_FIRST: [&str; 7] = [
     "narrative — plain-language overview",
     "scene — 2D paint order, groups, occlusion, edge visibility",

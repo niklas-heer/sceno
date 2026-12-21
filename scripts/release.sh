@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Release sceno: suggest semver, run CI, bump VERSION, update CHANGELOG, tag, push.
+# Release sceno: suggest semver, run CI, bump rust/VERSION, update CHANGELOG, tag, push.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,21 +12,11 @@ SKIP_CI="${skip_ci:-}"
 FORCE="${force:-}"
 OVERRIDE_VERSION="${version:-}"
 
-VERSION_FILE="${ROOT}/internal/version/VERSION"
+VERSION_FILE="${ROOT}/rust/VERSION"
 CHANGELOG="${ROOT}/CHANGELOG.md"
-SVU="${SVU:-github.com/caarlos0/svu/v3@v3.4.0}"
 
 current_version() {
   tr -d '[:space:]' < "$VERSION_FILE"
-}
-
-latest_tag() {
-  local current="$1"
-  if git rev-parse "v${current}" >/dev/null 2>&1; then
-    echo "v${current}"
-    return
-  fi
-  git tag -l 'v*.*.*' --sort=-v:refname | head -1
 }
 
 repo_url() {
@@ -44,12 +34,12 @@ repo_url() {
   fi
 }
 
-svu_next() {
-  go run "$SVU" next --v0 --tag.prefix=""
+suggest_next() {
+  ./scripts/next-version.sh next
 }
 
-svu_reason() {
-  go run "$SVU" next --v0 --verbose --tag.prefix="" 2>&1 | sed '/^[0-9]/d' || true
+suggest_reason() {
+  ./scripts/next-version.sh explain
 }
 
 validate_version() {
@@ -137,17 +127,16 @@ confirm() {
 main() {
   preflight
 
-  local current next tag base reason=""
+  local current next base reason=""
   current="$(current_version)"
-  tag="$(latest_tag "$current")"
-  base="${tag:-}"
+  base="$(./scripts/next-version.sh base)"
 
   if [[ -n "$OVERRIDE_VERSION" ]]; then
     next="$OVERRIDE_VERSION"
     echo "Using override version: ${next}"
   else
-    next="$(svu_next)"
-    reason="$(svu_reason)"
+    next="$(suggest_next)"
+    reason="$(suggest_reason)"
   fi
 
   validate_version "$next"
@@ -167,12 +156,12 @@ main() {
   fi
   echo
   echo "Commits since ${base:-start}:"
-  git log "${base}..HEAD" --oneline --no-merges 2>/dev/null | sed 's/^/  /' || true
+  git log "${base:+${base}..}HEAD" --oneline --no-merges 2>/dev/null | sed 's/^/  /' || true
   echo
 
   if [[ -n "$DRY_RUN" ]]; then
-    echo "Dry run — no changes made."
-    echo "Would: bump VERSION → ${next}, update CHANGELOG, run CI, commit, tag v${next}, push."
+    echo "Dry run. No changes made."
+    echo "Would run CI, update rust/VERSION and CHANGELOG.md, commit, tag v${next} and push."
     echo
     echo "Release notes preview:"
     echo "---"

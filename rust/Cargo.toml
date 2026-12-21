@@ -47,3 +47,10 @@ strip = "debuginfo"
 [[example]]
 name = "site"
 path = "src/site.rs"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+libc = "0.2"
+
+[[example]]
+name = "benchmark"
+path = "tools/benchmark.rs"

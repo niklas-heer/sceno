@@ -6,7 +6,7 @@ pub fn font_parts() -> [String; 5] {
     [
         format!(
             "/*{}*/@font-face{{font-family:Inter;font-weight:400;src:url(data:font/ttf;base64,",
-            include_str!("../../internal/fonts/data/LICENSE.txt")
+            include_str!("../assets/fonts/LICENSE.txt")
         ),
         ")}@font-face{font-family:Inter;font-weight:500;src:url(data:font/ttf;base64,".into(),
         ")}@font-face{font-family:Inter;font-weight:600;src:url(data:font/ttf;base64,".into(),
@@ -235,24 +235,12 @@ fn player_fonts(slides: &[String], diagrams: &[sceno_rs::model::Diagram]) -> Str
     {
         return fonts();
     }
-    let mut css = format!(
-        "/*{}*/",
-        include_str!("../../internal/fonts/data/LICENSE.txt")
-    );
+    let mut css = format!("/*{}*/", include_str!("../assets/fonts/LICENSE.txt"));
     let faces: [(u16, &[u8]); 4] = [
-        (
-            400,
-            include_bytes!("../../website/public/fonts/Inter-Regular.woff2"),
-        ),
-        (
-            500,
-            include_bytes!("../../website/public/fonts/Inter-Medium.woff2"),
-        ),
-        (600, include_bytes!("../web/Inter-SemiBold.woff2")),
-        (
-            700,
-            include_bytes!("../../website/public/fonts/Inter-Bold.woff2"),
-        ),
+        (400, include_bytes!("../assets/fonts/Inter-Regular.woff2")),
+        (500, include_bytes!("../assets/fonts/Inter-Medium.woff2")),
+        (600, include_bytes!("../assets/fonts/Inter-SemiBold.woff2")),
+        (700, include_bytes!("../assets/fonts/Inter-Bold.woff2")),
     ];
     for (weight, data) in faces {
         css.push_str(&format!(

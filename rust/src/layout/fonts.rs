@@ -28,10 +28,10 @@ impl Weight {
     }
 }
 
-static REGULAR: &[u8] = include_bytes!("../../../internal/fonts/data/Inter-Regular.ttf");
-static MEDIUM: &[u8] = include_bytes!("../../../internal/fonts/data/Inter-Medium.ttf");
-static SEMIBOLD: &[u8] = include_bytes!("../../../internal/fonts/data/Inter-SemiBold.ttf");
-static BOLD: &[u8] = include_bytes!("../../../internal/fonts/data/Inter-Bold.ttf");
+static REGULAR: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
+static MEDIUM: &[u8] = include_bytes!("../../assets/fonts/Inter-Medium.ttf");
+static SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/Inter-SemiBold.ttf");
+static BOLD: &[u8] = include_bytes!("../../assets/fonts/Inter-Bold.ttf");
 
 /// Raw font bytes, for renderers that embed `@font-face` rules.
 ///

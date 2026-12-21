@@ -2,7 +2,7 @@ name: Nix
 
 # Builds the flake when its inputs change, so a stale Cargo.lock, a Rust
 # release newer than the locked nixpkgs or a missing embedded file fails here
-# instead of for Nix users. The crate embeds files from internal/ and website/.
+# instead of for Nix users.
 on:
   pull_request:
     paths:
@@ -10,8 +10,6 @@ on:
       - "flake.lock"
       - "nix/**"
       - "rust/**"
-      - "internal/**"
-      - "website/public/fonts/**"
       - ".github/workflows/nix.yml"
   push:
     branches: [main]
@@ -20,8 +18,6 @@ on:
       - "flake.lock"
       - "nix/**"
       - "rust/**"
-      - "internal/**"
-      - "website/public/fonts/**"
       - ".github/workflows/nix.yml"
   workflow_dispatch:
 

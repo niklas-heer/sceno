@@ -189,18 +189,13 @@ sceno preview deploy.kdl
 
 The executable is still called `sceno`. If you installed it with `go install`, check `command -v sceno` after installing the Rust build. An older copy earlier on your PATH will still run.
 
-To compare a file with the previous engine, build the optional reference with Go 1.27.1 or later and run
+Run `sceno version --json` and look for `"engine": "rust"`. The [compatibility notes](rust/README.md#compatibility-notes) explain changes to parsing and rendering.
 
-```bash
-mask go-reference
-PATH="$PWD/output:$PATH" sceno --engine go validate -i examples/relative-placement.kdl --json
-```
-
-`SCENO_ENGINE=go` selects the same `sceno-go` executable on PATH. Sceno uses Rust from v0.6.0 onward. Check `sceno version --json` for `"engine": "rust"`. See the [compatibility notes](rust/README.md#compatibility-notes) for differences.
-
-Sceno accepts up to 2 MiB of KDL per file. Use one statement per line and put the contents of a diagram or slide on separate lines between its braces. Use `//` for comments. In a deck, put every shape and edge inside a slide.
+To check a diagram against the [last Go release](https://github.com/niklas-heer/sceno/releases/tag/v0.5.4), put that executable on your PATH as `sceno-go`. Run `sceno --engine go validate -i diagram.kdl --json` or set `SCENO_ENGINE=go`. The external binary is optional. The normal build and tests need no Go installation.
 
 ## Commands
+
+Sceno accepts up to 2 MiB of KDL per file. Use one statement per line and put the contents of a diagram or slide on separate lines between its braces. Use `//` for comments. In a deck, put every shape and edge inside a slide.
 
 Core commands and the self-documentation hub:
 
@@ -421,11 +416,11 @@ sceno docs goals --json
 
 ## Development
 
-Requires [mask](https://github.com/jacobdeichert/mask) for project tasks (`brew install mask`).
+Use [mask](https://github.com/jacobdeichert/mask) for project tasks. With [mise](https://mise.jdx.dev/), run `mise install` to install the pinned versions of mask and Dagger. The compatibility checks need Node.js 22 or newer.
 
 ```bash
-mask test      # Rust unit and integration tests
-mask rust-check # compare with the optional Go reference
+mask test      # release version checks and Rust tests
+mask rust-check # check saved reports, geometry and exports
 mask test-ui   # preview state tests (Node.js, included in Dagger CI)
 mask test-preview  # local browser workflow (Chromium, see website/README.md)
 mask verify    # all KDL examples: validate, advise, describe, and every export
@@ -442,7 +437,7 @@ mask dist
 
 ### CI with Dagger
 
-The CI pipeline lives in [`ci/`](ci/) as Go code. Run it locally before pushing:
+The [Dagger pipeline](ci/main.dang) uses Dang. Run it locally before pushing.
 
 ```bash
 # Requires Docker (or Colima) and the Dagger CLI: https://docs.dagger.io/install
@@ -458,12 +453,12 @@ GitHub Actions runs the Dagger pipeline and tests each release archive on its ow
 ### Repository hygiene
 
 - Commit source, tests, KDL fixtures, runtime documentation, and `docs/how-it-works.png`. The PNG is a deliberate tracked README asset generated from `examples/how-it-works.kdl` with `mask docs-diagram`.
-- Ignore local build and review output: `/sceno`, `/dist/`, `/output/`, coverage/profiling files, `.env*`, `.DS_Store`, and Dagger-generated `ci/dagger.gen.go` / `ci/internal/` bindings.
+- Ignore local build and review output: `/sceno`, `/dist/`, `/output/`, profiling files, `.env*`, `.DS_Store` and `rust/target/`.
 - Before committing, run `git status --short --ignored` to confirm every remaining file is intentionally tracked or ignored; do not commit generated release bundles or visual-audit output.
 
 ## Releasing
 
-The release script uses Go to run `svu`, which infers the next version from [Conventional Commits](https://www.conventionalcommits.org/) since the last tag. To start a release, run
+The release script uses Git and Bash to infer the next version from [Conventional Commits](https://www.conventionalcommits.org/) since the last tag. To start a release, run
 
 ```bash
 mask release
@@ -473,17 +468,17 @@ mask release
 |---------------|------------------------|
 | `fix:` | patch (0.1.0 → 0.1.1) |
 | `feat:` | minor (0.1.0 → 0.2.0) |
-| `feat!:` or `BREAKING CHANGE:` | major (0.1.0 → 1.0.0) |
+| `feat!:` or `BREAKING CHANGE:` | minor (0.1.0 → 0.2.0) |
 
 `mask release` will:
 
 1. Suggest the next version (e.g. **0.4.0**) and show which commits drove the bump
 2. Ask for confirmation (skip with `-y`)
 3. Run full CI via Dagger
-4. Bump `internal/version/VERSION` and prepend `CHANGELOG.md` — grouped by conventional commit type (`feat`, `fix`, `refactor`, …) with scopes and commit links
-5. Commit, tag `vX.Y.Z`, and push — GitHub Actions publishes binaries and uses the CHANGELOG section as the GitHub Release body
+4. Update `rust/VERSION` and prepend the release notes to `CHANGELOG.md`
+5. Commit, tag `vX.Y.Z` and push. GitHub Actions publishes binaries and copies the changelog section to the release page.
 
-After GitHub publishes the release archives, update `Formula/sceno.rb` in [`niklas-heer/homebrew-tap`](https://github.com/niklas-heer/homebrew-tap) with the new version and the four hashes from `SHA256SUMS`. Verify with `brew audit --strict --online niklas-heer/tap/sceno`, `brew install niklas-heer/tap/sceno`, and `brew test niklas-heer/tap/sceno`.
+After GitHub publishes the archives, the [Homebrew workflow](https://github.com/niklas-heer/homebrew-tap/actions/workflows/sceno.yml) reads the four hashes from `SHA256SUMS`, tests the formula on macOS and Linux and opens a pull request. Review and merge it to publish the formula.
 
 Preview without changing anything:
 

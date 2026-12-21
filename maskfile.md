@@ -30,9 +30,11 @@ echo "built ./$BINARY ($VERSION)"
 
 ## test
 
-> Run Rust unit and integration tests
+> Run release version checks and Rust unit and integration tests
 
 ```sh
+set -e
+scripts/test-release-version.sh
 cargo test --manifest-path rust/Cargo.toml --locked --all-features
 ```
 
@@ -41,7 +43,7 @@ cargo test --manifest-path rust/Cargo.toml --locked --all-features
 > Test preview draft preservation and request ordering (requires Node.js)
 
 ```sh
-node --test internal/preview/web/state.test.cjs
+node --test rust/preview/web/state.test.cjs
 ```
 
 ## install
@@ -179,7 +181,7 @@ echo "built dist/sceno-darwin-arm64 ($VERSION)"
 
 ## bump-patch
 
-> Manually bump patch version in internal/version/VERSION
+> Manually bump patch version in rust/VERSION
 
 Prefer `mask release` for automated semver. Use this only to override manually.
 
@@ -189,7 +191,7 @@ Prefer `mask release` for automated semver. Use this only to override manually.
 
 ## bump-minor
 
-> Manually bump minor version in internal/version/VERSION
+> Manually bump minor version in rust/VERSION
 
 ```sh
 ./scripts/bump-version.sh minor
@@ -197,7 +199,7 @@ Prefer `mask release` for automated semver. Use this only to override manually.
 
 ## bump-major
 
-> Manually bump major version in internal/version/VERSION
+> Manually bump major version in rust/VERSION
 
 ```sh
 ./scripts/bump-version.sh major
@@ -213,7 +215,7 @@ Prefer `mask release` for the full flow. Use after a manual VERSION bump.
 source scripts/lib.sh
 sceno_env
 test -n "$VERSION" || (echo "VERSION file missing" && exit 1)
-git diff --quiet internal/version/VERSION || (echo "Commit VERSION changes first" && exit 1)
+git diff --quiet rust/VERSION || (echo "Commit VERSION changes first" && exit 1)
 git tag -a "v$VERSION" -m "Release v$VERSION"
 echo "Created tag v$VERSION"
 echo "Push with: git push origin main && git push origin v$VERSION"
@@ -301,7 +303,7 @@ npx --yes wrangler@4.171.0 deploy --config website/.wrangler/production.json
 ```sh
 set -e
 mask build
-node --test internal/preview/web/browser.test.cjs
+node --test rust/preview/web/browser.test.cjs
 ```
 
 ## rust-build
@@ -312,32 +314,17 @@ node --test internal/preview/web/browser.test.cjs
 cargo build --manifest-path rust/Cargo.toml --release --locked --all-features --bin sceno
 ```
 
-## go-reference
-
-> Build the optional Go compatibility reference as output/sceno-go
-
-```sh
-source scripts/lib.sh
-sceno_env
-mkdir -p output
-go build -ldflags="$LDFLAGS" -o output/sceno-go "$CMD"
-```
-
 ## rust-check
 
-> Compare the Rust engine with Go and exercise all native exports
+> Check the recorded compatibility baselines and exercise all native exports
 
 ```sh
 set -e
 mask build
 cargo fmt --manifest-path rust/Cargo.toml --check
 cargo clippy --manifest-path rust/Cargo.toml --locked --all-features --all-targets -- -D warnings
-cargo test --manifest-path rust/Cargo.toml --locked --all-features
-mask go-reference
-node rust/tools/compare.mjs --check
-node rust/tools/compare.mjs --strict
-node rust/tools/reports.mjs
-node rust/tools/exports.mjs
+mask test
+scripts/check-compatibility.sh
 ```
 
 ## rust-studio
