@@ -30,9 +30,14 @@ function startDrag(e, node, group) {
   }
   const overlay = (name) => element('g', { class: name, 'aria-hidden': true, 'pointer-events': 'none' })
   const projection = overlay('projection'),
+    backgrounds = overlay('projected-containers'),
     guides = overlay('guides'),
     targets = overlay('targets')
   const relative = { rightOf: 'Right of', leftOf: 'Left of', above: 'Above', below: 'Below' }
+  const containers = new Set(
+    slide.nodes.filter((n) => n.kind === 'frame' || n.kind === 'lane').map((n) => n.id),
+  )
+  const isBackdrop = (el) => containers.has(el.dataset.node)
   const fitted = slide.nodes.some((n) => n.props.parent === node.id)
   let slots, targetRects
   function feedback(label, blocked) {
@@ -86,8 +91,11 @@ function startDrag(e, node, group) {
     const selected = items.find((el) => el.dataset.node === node.id)
     if (!selected) return
     selected.classList.add('origin')
-    projection.setAttribute('transform', 'translate(' + offsetX + ' ' + offsetY + ')')
-    projection.replaceChildren(...items)
+    const translation = 'translate(' + offsetX + ' ' + offsetY + ')'
+    backgrounds.setAttribute('transform', translation)
+    projection.setAttribute('transform', translation)
+    backgrounds.replaceChildren(...items.filter(isBackdrop))
+    projection.replaceChildren(...items.filter((el) => !isBackdrop(el)))
     plane.classList.add('projecting')
     feedback(move.label, false)
   }
@@ -103,6 +111,7 @@ function startDrag(e, node, group) {
         if (activeDrag === drag && text === latest) showCheck(data)
       })
       .catch((error) => {
+        preview = null
         if (activeDrag === drag && text === latest) feedback(error.message, true)
       })
       .finally(() => {
@@ -122,9 +131,11 @@ function startDrag(e, node, group) {
       moving = true
       paper.classList.add('moving')
       group.classList.add('origin')
-      // Guides belong behind the labels, including on an invalid drop.
-      plane.insertBefore(guides, plane.querySelector('[data-node]'))
-      plane.append(targets, projection)
+      // Keep guides above container fills and below labels on both drawings.
+      const firstShape = [...plane.children].find((el) => el.hasAttribute('data-node') && !isBackdrop(el))
+      plane.insertBefore(backgrounds, firstShape ?? null)
+      backgrounds.after(guides, targets)
+      plane.append(projection)
     }
     const pos = local(ev)
     const snap = !alt && $('snap').getAttribute('aria-pressed') === 'true'
@@ -145,6 +156,7 @@ function startDrag(e, node, group) {
       : move.append || 'Original position'
     const hasMove = !!(move.dx || move.dy || move.direction)
     plane.classList.remove('projecting')
+    backgrounds.replaceChildren()
     projection.replaceChildren()
     group.setAttribute('transform', 'translate(' + move.dx + ' ' + move.dy + ') ' + transform)
     guides.replaceChildren(...move.guides.map((line) => element('line', line)))
@@ -161,7 +173,10 @@ function startDrag(e, node, group) {
     if (!scheduled && !request) scheduled = requestAnimationFrame(check)
   }
   function modifier(ev) {
-    if (ev.key === 'Alt' && moving) moveTo(pointer, ev.altKey)
+    if (ev.key === 'Alt' && moving) {
+      ev.preventDefault()
+      moveTo(pointer, ev.altKey)
+    }
   }
   function finish(commit) {
     if (activeDrag !== drag) return
@@ -177,6 +192,7 @@ function startDrag(e, node, group) {
     group.classList.remove('origin')
     group.setAttribute('transform', transform)
     hint.hidden = true
+    backgrounds.remove()
     projection.remove()
     guides.remove()
     targets.remove()

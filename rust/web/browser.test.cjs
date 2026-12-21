@@ -738,3 +738,44 @@ test('reduced motion starts paused and the controls keep the latest settings', a
     await page.close()
   }
 })
+
+test('guides paint above grouped backgrounds and a rejected preview can be retried on drop', async () => {
+  for (const kind of ['lane', 'frame']) {
+    await fill(`diagram gap=40 {
+      shape ${kind} zone "Zone"
+      shape box a "A" parent=zone at=0,0
+      shape box b "B" parent=zone at=1,0
+      shape box c "C" parent=zone at=2,0
+    }`)
+    const box = await p.locator('[data-node=b]').boundingBox()
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + 24, y + 1, { steps: 3 })
+    await p.waitForSelector('.projected-containers [data-node=zone]')
+    assert.ok(
+      await p.evaluate(() => {
+        const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+        const guide = paper.querySelector('.guides line')
+        return (
+          after(paper.querySelector('.projected-containers [data-node=zone]'), guide) &&
+          after(guide, paper.querySelector('.projection [data-node=b]'))
+        )
+      }),
+    )
+    await p.evaluate(() => {
+      const actual = run
+      run = async () => {
+        run = actual
+        throw Error('Preview stopped')
+      }
+    })
+    await p.mouse.move(x + 36, y + 1)
+    await p.locator('#dragHint', { hasText: 'Preview stopped' }).waitFor()
+    assert.ok(await p.evaluate(() => !!paper.querySelector('[data-node=zone] ~ .guides line')))
+    await p.mouse.up()
+    await ready()
+    assert.match(await source(), /shape box b .* dx=\d+/)
+  }
+})
