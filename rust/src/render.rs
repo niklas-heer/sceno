@@ -13,7 +13,7 @@ mod highlight;
 mod icons;
 mod sketch;
 
-pub use sketch::sketch_svg;
+pub use sketch::{sketch_page_theme, sketch_svg};
 
 use crate::layout::{ContentLayout, content_layout};
 use crate::layout::{Weight, text_advance, text_width, text_width_weight};
@@ -125,10 +125,14 @@ struct Palette {
     bg_lane: String,
     bg_textbox: String,
     bg_code: String,
+    /// Muted surface (`muted`); only page chrome uses it.
+    bg_muted: String,
     border: String,
     fg_primary: String,
     fg_secondary: String,
     fg_muted: String,
+    /// Brand accent (`accent`); only page chrome uses it.
+    accent: String,
     edge_default: String,
     edge_opacity: &'static str,
     shadow: String,
@@ -141,13 +145,46 @@ struct Palette {
 
 /// Only validated colors from the SVG palette enter the HTML wrapper.
 pub fn page_colors(d: &Diagram) -> (String, String) {
-    let p = Palette::resolve(d);
-    let bg = if p.bg_canvas.eq_ignore_ascii_case("none") {
-        "transparent".into()
-    } else {
-        p.bg_canvas
-    };
-    (bg, p.fg_primary)
+    let t = page_theme(d);
+    (t.background, t.foreground)
+}
+
+/// Resolved page colors for HTML wrappers around a diagram. Every value is a
+/// closed-grammar color literal (`none` becomes `transparent`), so it is safe
+/// to write into CSS.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageTheme {
+    pub background: String,
+    pub foreground: String,
+    pub card: String,
+    pub border: String,
+    pub muted: String,
+    pub accent: String,
+}
+
+impl PageTheme {
+    fn from_palette(p: &Palette) -> Self {
+        let css = |c: &str| {
+            if c.eq_ignore_ascii_case("none") {
+                "transparent".to_string()
+            } else {
+                c.to_string()
+            }
+        };
+        Self {
+            background: css(&p.bg_canvas),
+            foreground: css(&p.fg_primary),
+            card: css(&p.bg_card),
+            border: css(&p.border),
+            muted: css(&p.bg_muted),
+            accent: css(&p.accent),
+        }
+    }
+}
+
+/// Page colors for polished output, from the theme and its variables.
+pub fn page_theme(d: &Diagram) -> PageTheme {
+    PageTheme::from_palette(&Palette::resolve(d))
 }
 
 impl Palette {
@@ -158,10 +195,12 @@ impl Palette {
             bg_lane: "#fafafa".into(),
             bg_textbox: "#f4f4f5".into(),
             bg_code: "#f4f4f5".into(),
+            bg_muted: "#f4f4f5".into(),
             border: "#e4e4e7".into(),
             fg_primary: "#09090b".into(),
             fg_secondary: "#52525b".into(),
             fg_muted: "#71717a".into(),
+            accent: "#7c3aed".into(),
             edge_default: "#a1a1aa".into(),
             edge_opacity: "0.92",
             shadow: "#09090b".into(),
@@ -180,10 +219,12 @@ impl Palette {
             bg_lane: "#0f0f12".into(),
             bg_textbox: "#27272a".into(),
             bg_code: "#0c0c0e".into(),
+            bg_muted: "#27272a".into(),
             border: "#3f3f46".into(),
             fg_primary: "#fafafa".into(),
             fg_secondary: "#d4d4d8".into(),
             fg_muted: "#a1a1aa".into(),
+            accent: "#a78bfa".into(),
             edge_default: "#71717a".into(),
             edge_opacity: "0.95",
             shadow: "#000000".into(),
@@ -198,11 +239,12 @@ impl Palette {
     /// Theme mode from `d.theme`, then diagram props in key order: the
     /// shorthand keys (`background`, `fg`, `card`, …) and `var.NAME`.
     fn resolve(d: &Diagram) -> Self {
-        let mut p = if d.theme.trim().eq_ignore_ascii_case("dark") {
-            Self::dark()
-        } else {
-            Self::light()
-        };
+        Self::resolve_as(d, d.theme.trim().eq_ignore_ascii_case("dark"))
+    }
+
+    /// Like [`Palette::resolve`], starting from the light or dark base.
+    fn resolve_as(d: &Diagram, dark: bool) -> Self {
+        let mut p = if dark { Self::dark() } else { Self::light() };
         let mut transparent = false;
         for (key, value) in &d.props {
             let key = key.trim();
@@ -249,6 +291,8 @@ impl Palette {
         match key.trim().to_ascii_lowercase().as_str() {
             "background" | "bg" | "canvas" => self.bg_canvas = value,
             "card" => self.bg_card = value,
+            "muted" => self.bg_muted = value,
+            "accent" => self.accent = value,
             "lane" => self.bg_lane = value,
             "textbox" => self.bg_textbox = value,
             "code" | "codebg" | "code-background" => self.bg_code = value,
@@ -1389,6 +1433,43 @@ mod tests {
         let out = svg(&d);
         assert!(out.contains(r##"fill="#101010""##) && out.contains(r##"stroke="#00ff00""##));
         assert!(!out.contains("bogus"));
+    }
+
+    #[test]
+    fn page_theme_resolves_aliases_and_rejects_unsafe_values() {
+        let t = page_theme(&sample());
+        assert_eq!(
+            t,
+            PageTheme {
+                background: "#fafafa".into(),
+                foreground: "#09090b".into(),
+                card: "#ffffff".into(),
+                border: "#e4e4e7".into(),
+                muted: "#f4f4f5".into(),
+                accent: "#7c3aed".into(),
+            }
+        );
+        let mut d = sample();
+        d.theme = "dark".into();
+        d.props.insert("var.foreground".into(), "#eeeeee".into());
+        d.props.insert("muted".into(), "#222222".into());
+        d.props
+            .insert("var.accent".into(), "hsl(270, 80%, 70%)".into());
+        d.props.insert("var.card".into(), "transparent".into());
+        d.props.insert("border".into(), "#000;}body{".into());
+        d.props.insert("transparent".into(), "true".into());
+        let t = page_theme(&d);
+        assert_eq!(t.background, "transparent");
+        assert_eq!(t.foreground, "#eeeeee");
+        assert_eq!(t.card, "transparent");
+        assert_eq!(t.border, "#3f3f46");
+        assert_eq!(t.muted, "#222222");
+        assert_eq!(t.accent, "hsl(270, 80%, 70%)");
+        // Page-only slots never reach the polished SVG.
+        let mut plain = sample();
+        plain.props.insert("muted".into(), "#123456".into());
+        plain.props.insert("accent".into(), "#654321".into());
+        assert_eq!(svg(&plain), svg(&sample()));
     }
 
     #[test]

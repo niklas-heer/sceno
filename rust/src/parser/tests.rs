@@ -680,3 +680,21 @@ fn theme_aliases_resolve_in_source_order() {
     assert_eq!(p["transparent"], "true");
     assert_eq!(p["var.background"], "#ffffff");
 }
+
+#[test]
+fn named_decks_keep_their_title_on_every_slide() {
+    let d = ok(
+        "diagram title=\"Tour\" {\nslide \"One\" {\nshape a \"A\"\n}\nslide \"Two\" {\nshape b \"B\"\n}\n}",
+    );
+    assert_eq!(d[0].title, "One");
+    assert!(d.iter().all(|s| s.props["deckTitle"] == "Tour"));
+    let unnamed = ok("diagram {\nslide \"One\" {\nshape a \"A\"\n}\n}");
+    assert!(!unnamed[0].props.contains_key("deckTitle"));
+    let blank = ok("diagram title=\"  \" {\nslide \"One\" {\nshape a \"A\"\n}\n}");
+    assert!(!blank[0].props.contains_key("deckTitle"));
+    let plain = ok("diagram title=\"Solo\" {\nshape a \"A\"\n}");
+    assert!(
+        !plain[0].props.contains_key("deckTitle"),
+        "only decks with slides"
+    );
+}

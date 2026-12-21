@@ -689,11 +689,20 @@ async function download(format) {
         return '<section><div class="slide-inner">' + root.outerHTML + '</div></section>'
       })
       const title = document.createElement('title')
-      title.textContent = report.slides[0].title || file || 'Sceno'
+      const first = report.slides[0]
+      title.textContent = first.props.deckTitle || first.props.title || first.title || file || 'Sceno'
       const theme = document.createElement('div')
       const canvas = drawing(svgs[0]).querySelector(':scope > rect')
       const fill = canvas?.getAttribute('fill')
       theme.style.backgroundColor = fill === 'none' ? 'transparent' : fill || ''
+      const dark = first.theme === 'dark'
+      const chrome = dark
+        ? { card: '#18181b', border: '#3f3f46', foreground: '#fafafa', muted: '#27272a', accent: '#a78bfa' }
+        : { card: '#ffffff', border: '#e4e4e7', foreground: '#09090b', muted: '#f4f4f5', accent: '#7c3aed' }
+      for (const [name, fallback] of Object.entries(chrome)) {
+        const color = first.props['var.' + name] || fallback
+        theme.style.setProperty('--' + name, color === 'none' ? 'transparent' : color)
+      }
       const header = resources.deck
         .replace('/*THEME*/', () => 'body{' + theme.style.cssText + '}')
         .replace('/*FONTS*/', () => fontStyles())

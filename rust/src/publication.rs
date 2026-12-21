@@ -38,23 +38,55 @@ pub fn standalone(svg: &str, css: &str) -> String {
     svg.replacen('>', &format!("><style>{css}</style>"), 1)
 }
 
-fn page_style(d: &sceno_rs::model::Diagram, sketch: bool) -> String {
-    let (bg, fg) = if sketch {
-        ("white".into(), "#1e1e1e".into())
+fn page_theme(d: &sceno_rs::model::Diagram, sketch: bool) -> sceno_rs::render::PageTheme {
+    if sketch {
+        sceno_rs::render::sketch_page_theme(d)
     } else {
-        sceno_rs::render::page_colors(d)
-    };
-    format!("body{{background:{bg};color:{fg}}}")
+        sceno_rs::render::page_theme(d)
+    }
+}
+
+fn page_style(d: &sceno_rs::model::Diagram, sketch: bool) -> String {
+    let t = page_theme(d, sketch);
+    format!("body{{background:{};color:{}}}", t.background, t.foreground)
+}
+
+/// Deck pages also expose the resolved palette as CSS variables for page
+/// controls. Values are validated color literals, so they are safe in CSS.
+fn deck_style(d: &sceno_rs::model::Diagram, sketch: bool) -> String {
+    let t = page_theme(d, sketch);
+    format!(
+        ":root{{--background:{bg};--foreground:{fg};--card:{};--border:{};--muted:{};--accent:{}}}body{{background:{bg};color:{fg}}}",
+        t.card,
+        t.border,
+        t.muted,
+        t.accent,
+        bg = t.background,
+        fg = t.foreground,
+    )
+}
+
+fn escape_title(title: &str) -> String {
+    title
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn page_title(d: &sceno_rs::model::Diagram) -> String {
     if d.title.trim().is_empty() {
         return "Sceno".into();
     }
-    d.title
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    escape_title(&d.title)
+}
+
+/// A deck page is named after the diagram, as Sceno v0.5.4 did, not after
+/// its first slide.
+fn deck_title(first: &sceno_rs::model::Diagram) -> String {
+    match first.props.get("deckTitle") {
+        Some(title) if !title.trim().is_empty() => escape_title(title),
+        _ => page_title(first),
+    }
 }
 
 /// Standalone diagrams need no scripts or navigation.
@@ -67,13 +99,13 @@ pub fn html(svg: &str, css: &str, d: &sceno_rs::model::Diagram) -> String {
 }
 
 pub fn deck(slides: &[String], css: &str, first: &sceno_rs::model::Diagram) -> String {
-    let theme = page_style(first, slides[0].contains("data-style=\"sketch\""));
+    let theme = deck_style(first, slides[0].contains("data-style=\"sketch\""));
     let mut page = include_str!("../web/deck.html")
         .replace("/*THEME*/", &theme)
         .replacen("/*FONTS*/", css, 1)
         .replacen(
             "<title>Sceno slides</title>",
-            &format!("<title>{}</title>", page_title(first)),
+            &format!("<title>{}</title>", deck_title(first)),
             1,
         );
     for (i, svg) in slides.iter().enumerate() {

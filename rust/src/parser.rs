@@ -24,7 +24,8 @@
 //!   the last one written: `var.background` (`bg`, `background`, `var.bg`,
 //!   `var.canvas`), `var.foreground` (`fg`, `var.fg`, `var.text`), `card`,
 //!   `border`, `muted`, `accent`, and custom `var.*`. Alias `var.*` keys and
-//!   `bg=transparent` are not kept verbatim.
+//!   `bg=transparent` are not kept verbatim. Slides of a deck with a nonblank
+//!   diagram `title` also carry it as `deckTitle`.
 //! - `Diagram::theme` is `light` or `dark`, `aspect` is empty, `16x9` or
 //!   `4x3` (decks with several slides default to `16x9`), and `layout` is
 //!   `auto`, `hybrid` or `free`.
@@ -1366,7 +1367,7 @@ fn build(spec: Spec) -> Vec<Diagram> {
     if spec.slides.len() > 1 && aspect.is_empty() {
         aspect = "16x9".to_string();
     }
-    let base = Diagram {
+    let mut base = Diagram {
         title: spec.title.clone(),
         subtitle: spec.subtitle.clone(),
         layout: spec.layout.clone(),
@@ -1384,6 +1385,12 @@ fn build(spec: Spec) -> Vec<Diagram> {
             edges: spec.edges.into_iter().map(to_edge).collect(),
             ..base
         }];
+    }
+    // Slides replace the diagram title with their own; keep the deck's name
+    // for pages that present the whole deck.
+    if !spec.title.trim().is_empty() {
+        base.props
+            .insert("deckTitle".to_string(), spec.title.clone());
     }
     spec.slides
         .into_iter()

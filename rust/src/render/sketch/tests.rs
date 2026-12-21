@@ -206,7 +206,7 @@ fn connector_draws_routed_points_without_second_smoothing() {
     );
     e.props.insert("dashed".into(), "true".into());
     let mut b = String::new();
-    connector(&mut b, 0, &e);
+    connector(&mut b, 0, &e, INK);
     assert!(!b.contains(" Q ") && !b.contains(" T ") && !b.contains(" C "));
     assert!(b.contains(r#"d="M 296.0 160.0 L 223.0 220.0 L 205.0 220.0""#));
     assert!(b.contains(r#"stroke-dasharray="8 6""#));
@@ -373,4 +373,140 @@ fn short_headers_stay_inside_small_canvases() {
         let x = text.split('"').next().unwrap().parse::<f64>().unwrap();
         assert!(x > vp.x && x < vp.right(), "{x} outside {vp:?}");
     }
+}
+
+#[test]
+fn dark_theme_uses_light_ink_on_dark_surfaces() {
+    let light = sketch_svg(&sample());
+    let mut d = sample();
+    d.theme = "dark".into();
+    let out = sketch_svg(&d);
+    assert_standalone(&out);
+    assert!(
+        !out.contains(r##"fill="#ffffff""##),
+        "no white canvas or pills"
+    );
+    assert!(out.contains(r##"fill="#09090b""##), "dark canvas");
+    assert!(out.contains(r##"fill="#b197fc""##), "title");
+    assert!(out.contains(r##"fill="#343a40" stroke="#868e96""##), "node");
+    assert!(out.contains(r##"fill="#4d4318""##), "note");
+    assert!(out.contains(r##"fill="#e9ecef""##) && !out.contains(r##"fill="#1e1e1e""##));
+    assert!(
+        out.contains(r##"rx="4" fill="#18181b" stroke="#3f3f46""##),
+        "edge label pill uses the dark palette"
+    );
+    assert_ne!(light, out);
+    // Each dark text color keeps at least 4.5:1 against the surfaces it sits on.
+    let ratio = |a: &str, b: &str| {
+        let (x, y) = (luminance(a).unwrap(), luminance(b).unwrap());
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    };
+    for (fg, bg) in [
+        (DARK_INK, "#09090b"),
+        (DARK_INK, DARK_FILL),
+        (DARK_INK, DARK_NOTE_FILL),
+        (DARK_INK, DARK_TEXTBOX_FILL),
+        (DARK_TITLE_COLOR, "#09090b"),
+        (DARK_SUBTITLE_COLOR, DARK_FILL),
+        (DARK_SUBTITLE_COLOR, "#09090b"),
+    ] {
+        assert!(ratio(fg, bg) >= 4.5, "{fg} on {bg}: {}", ratio(fg, bg));
+    }
+}
+
+#[test]
+fn transparent_and_custom_backgrounds_are_respected() {
+    let mut d = sample();
+    d.props.insert("transparent".into(), "true".into());
+    let out = sketch_svg(&d);
+    assert!(out.contains(r#"fill="none"/>"#) && !out.contains(r##"fill="#ffffff"/>"##));
+    assert!(out.contains(r##"fill="#1e1e1e""##), "light ink stays");
+    d.theme = "dark".into();
+    let out = sketch_svg(&d);
+    assert!(out.contains(r#"fill="none"/>"#) && out.contains(r##"fill="#e9ecef""##));
+
+    let mut d = sample();
+    d.aspect = "16x9".into();
+    d.props.insert("var.background".into(), "#000".into());
+    let out = sketch_svg(&d);
+    assert!(out.contains(r##"<rect width="1920" height="1080" fill="#000"/>"##));
+    assert!(
+        out.contains(r##"fill="#343a40""##),
+        "dark canvas switches scheme"
+    );
+    d.props
+        .insert("var.background".into(), "rgb(250, 240, 230)".into());
+    let out = sketch_svg(&d);
+    assert!(
+        out.contains(r##"fill="#e9ecef" stroke="#e2e8f0""##),
+        "light scheme"
+    );
+}
+
+#[test]
+fn node_text_follows_authored_fill_contrast() {
+    let api = |d: &Diagram| {
+        let out = sketch_svg(d);
+        let start = out.find(r#"data-node="api""#).unwrap();
+        let end = out.find(r#"data-node="users""#).unwrap();
+        out[start..end].to_string()
+    };
+    let default = api(&sample());
+    assert!(default.contains(r##"fill="#1e1e1e""##), "default light ink");
+    let mut d = sample();
+    d.nodes[1].props.insert("fill".into(), "#111827".into());
+    let dark_fill = api(&d);
+    assert!(
+        dark_fill.contains(r##"fill="#e9ecef""##) && !dark_fill.contains(r##"fill="#1e1e1e""##)
+    );
+    let mut d = sample();
+    d.theme = "dark".into();
+    d.nodes[1].props.insert("fill".into(), "#fde68a".into());
+    let light_fill = api(&d);
+    assert!(
+        light_fill.contains(r##"fill="#1e1e1e""##),
+        "dark ink on a light fill"
+    );
+}
+
+#[test]
+fn luminance_parses_opaque_colors_only() {
+    assert_eq!(luminance("#fff"), Some(1.0));
+    assert_eq!(luminance("black"), Some(0.0));
+    assert!(luminance("#09090b").unwrap() < CONTRAST_PIVOT);
+    assert!(luminance("rgb(250 240 230)").unwrap() > CONTRAST_PIVOT);
+    for c in [
+        "none",
+        "#ffffff80",
+        "rgba(0,0,0,0.5)",
+        "rgb(300,0,0)",
+        "#ggg",
+        "red",
+    ] {
+        assert_eq!(luminance(c), None, "{c}");
+    }
+}
+
+#[test]
+fn page_theme_matches_the_sketch_scheme() {
+    let t = sketch_page_theme(&sample());
+    assert_eq!(
+        (t.background.as_str(), t.foreground.as_str()),
+        ("#ffffff", "#1e1e1e")
+    );
+    assert_eq!(t.accent, "#7c3aed");
+    let mut d = sample();
+    d.theme = "dark".into();
+    d.props.insert("transparent".into(), "true".into());
+    d.props.insert("var.accent".into(), "#00ff00".into());
+    let t = sketch_page_theme(&d);
+    assert_eq!(
+        (
+            t.background.as_str(),
+            t.foreground.as_str(),
+            t.card.as_str(),
+            t.accent.as_str()
+        ),
+        ("transparent", "#e9ecef", "#18181b", "#00ff00")
+    );
 }
