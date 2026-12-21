@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:"
+    />
+    <title>Sceno walkthrough</title>
+    <style>
+      /*FONTS*/
+      :root {
+        --ink: #142e2a;
+        --muted: #526963;
+        --line: #dae4e0;
+        --accent: #0b6551;
+        --wash: #e7f4ee;
+        color: var(--ink);
+        background: #fff;
+        font:
+          14px Inter,
+          system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 1800px;
+        margin: auto;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 420px;
+        display: flex;
+        flex-direction: column;
+        padding: 0 clamp(16px, 4vw, 82px);
+      }
+      header,
+      footer,
+      .controls,
+      button,
+      .brand,
+      nav {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        min-height: 70px;
+        border-bottom: 1px solid var(--line);
+        gap: 8px;
+      }
+      .brand {
+        min-width: 0;
+        gap: 10px;
+        margin-right: auto;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.6px;
+      }
+      .brand svg {
+        width: 29px;
+        height: 29px;
+      }
+      .brand span {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-weight: 500;
+        color: var(--muted);
+        font-size: 14px;
+        letter-spacing: -0.2px;
+        padding-left: 12px;
+        border-left: 1px solid var(--line);
+      }
+      button {
+        cursor: pointer;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: inherit;
+        font:
+          500 14px Inter,
+          system-ui,
+          sans-serif;
+        min-height: 40px;
+        min-width: 40px;
+        border-radius: 9px;
+        padding: 0 10px;
+      }
+      button svg {
+        width: 19px;
+        height: 19px;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        fill: none;
+      }
+      button:disabled {
+        opacity: 0.36;
+        cursor: default;
+      }
+      button:hover:enabled {
+        background: #eff5f2;
+      }
+      button:focus-visible {
+        outline: 3px solid #22826c;
+        outline-offset: 2px;
+      }
+      #flow {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #flow[aria-pressed='true'] {
+        color: var(--accent);
+        background: var(--wash);
+      }
+      #flow svg {
+        width: 23px;
+      }
+      #exit {
+        border-color: var(--line);
+      }
+      #summary {
+        display: flex;
+        align-items: center;
+        gap: clamp(16px, 4vw, 70px);
+      }
+      #metric {
+        flex: none;
+        min-width: 155px;
+        padding-left: 28px;
+        border-left: 1px solid var(--line);
+        display: grid;
+        gap: 7px;
+        color: var(--muted);
+        font-weight: 500;
+        max-width: 32%;
+        overflow-wrap: anywhere;
+      }
+      #metric strong {
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        font-size: clamp(26px, 3vw, 48px);
+        line-height: 1;
+        letter-spacing: -0.05em;
+        font-weight: 600;
+      }
+      #metric i {
+        height: 6px;
+        border-radius: 4px;
+        background: #e2ebe7;
+        overflow: hidden;
+      }
+      #metric i::before {
+        content: '';
+        display: block;
+        height: 100%;
+        width: 100%;
+        transform-origin: left;
+        transform: scaleX(var(--fraction, 0));
+        background: var(--tone, #13846a);
+      }
+      #metric[data-trend='up'] {
+        --tone: #d58123;
+      }
+      #copy {
+        flex: 1;
+        min-width: 0;
+        padding: clamp(16px, 4vh, 54px) 0 clamp(14px, 3vh, 38px);
+        overflow-wrap: anywhere;
+        max-height: 34vh;
+        overflow: auto;
+      }
+      #number {
+        font-size: 11px;
+        color: var(--accent);
+        font-weight: 700;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        font-variant-numeric: tabular-nums;
+      }
+      h1 {
+        font-size: clamp(28px, 3.8vw, 60px);
+        line-height: 1.12;
+        font-weight: 600;
+        letter-spacing: -0.055em;
+        margin: 9px 0 0;
+      }
+      p {
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: clamp(15px, 1.3vw, 21px);
+        line-height: 1.5;
+        letter-spacing: -0.018em;
+      }
+      p:empty {
+        display: none;
+      }
+      @media (min-height: 531px) {
+        p:not(:empty) {
+          min-height: 3em;
+        }
+      }
+      @media (max-width: 760px) and (min-height: 531px) {
+        p:not(:empty) {
+          min-height: 4.5em;
+        }
+      }
+      #stage {
+        position: relative;
+        flex: 1;
+        min-height: 132px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        overflow: hidden;
+        background: var(--surface, #f8fbfa);
+        isolation: isolate;
+      }
+      #stage::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle, #77968e44 1px, transparent 1.15px) center / 18px 18px;
+        mask-image: linear-gradient(to bottom, #000, transparent 45%, transparent 55%, #000);
+      }
+      #stage > svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      footer {
+        gap: clamp(16px, 3vw, 52px);
+        padding: clamp(16px, 3.8vh, 44px) 0;
+      }
+      .controls {
+        gap: 5px;
+      }
+      .controls button {
+        border-color: var(--line);
+        width: 44px;
+        height: 44px;
+        padding: 0;
+      }
+      #play {
+        background: var(--accent);
+        color: #fff;
+        border-color: transparent;
+      }
+      #play:hover {
+        background: #074f40;
+      }
+      nav {
+        gap: 12px;
+        overflow: auto;
+        flex: 1;
+        scrollbar-width: thin;
+        padding: 4px;
+        margin: -4px;
+        scroll-snap-type: x proximity;
+      }
+      nav button {
+        flex: 1 0 142px;
+        min-width: 0;
+        max-width: 42vw;
+        align-items: center;
+        justify-content: flex-start;
+        position: relative;
+        padding: 15px 3px 4px;
+        text-align: left;
+        scroll-snap-align: start;
+        color: var(--muted);
+        font-size: 14px;
+        border-radius: 4px;
+        letter-spacing: -0.2px;
+      }
+      nav button::before,
+      nav button::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: var(--line);
+        border-radius: 4px;
+      }
+      nav button::after {
+        right: auto;
+        width: 0;
+        background: var(--accent);
+      }
+      nav button[aria-current='step'] {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      nav button[aria-current='step']::before {
+        background: #adddce;
+      }
+      nav button[aria-current='step']::after {
+        width: 100%;
+      }
+      nav .playing::after {
+        animation: progress 7s linear;
+      }
+      @keyframes progress {
+        from {
+          width: 0;
+        }
+      }
+      nav b {
+        font-weight: 500;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      nav span {
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      @media (max-width: 760px) {
+        header {
+          min-height: 56px;
+          gap: 3px;
+        }
+        .brand span {
+          display: none;
+        }
+        #flow span {
+          display: none;
+        }
+        #summary {
+          display: block;
+        }
+        #copy {
+          padding: 20px 0 16px;
+        }
+        #metric {
+          border: 0;
+          padding: 0 0 18px;
+          max-width: none;
+          align-items: center;
+          grid-template-columns: auto 1fr auto;
+          gap: 12px;
+        }
+        #metric strong {
+          font-size: 23px;
+        }
+        #metric i {
+          grid-row: 1;
+          grid-column: 2;
+        }
+        footer {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .controls {
+          justify-content: center;
+          gap: 10px;
+        }
+        nav {
+          order: -1;
+          flex: none;
+        }
+        nav button {
+          flex-basis: 134px;
+          font-size: 13px;
+        }
+        #stage {
+          border-radius: 11px;
+        }
+      }
+      @media (max-height: 530px) and (orientation: landscape) {
+        main {
+          min-height: 300px;
+          padding-inline: 16px;
+        }
+        #summary {
+          display: flex;
+          align-items: end;
+        }
+        #metric {
+          display: grid;
+          grid-template-columns: 1fr;
+          min-width: 76px;
+          gap: 3px;
+          padding: 0 0 10px;
+          font-size: 11px;
+        }
+        #metric i {
+          display: none;
+        }
+        #metric strong {
+          font-size: 17px;
+        }
+        header {
+          position: absolute;
+          top: 4px;
+          right: 16px;
+          border: 0;
+          min-height: auto;
+        }
+        .brand,
+        #number,
+        #flow span {
+          display: none;
+        }
+        #copy {
+          padding: 10px 0;
+          max-height: 30vh;
+          min-height: 72px;
+        }
+        h1 {
+          font-size: 22px;
+          margin: 0 95px 0 0;
+        }
+        p {
+          font-size: 13px;
+          margin-top: 8px;
+        }
+        footer {
+          padding: 10px 0;
+          flex-direction: row;
+          align-items: center;
+        }
+        nav {
+          flex: 1;
+          order: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        nav .playing::after {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#0b6551" />
+            <path d="M8 11h7l4 10h5M8 21h5l5-10h6" fill="none" stroke="#92e2bb" stroke-width="2" />
+            <g fill="white">
+              <circle cx="8" cy="11" r="2.5" />
+              <circle cx="8" cy="21" r="2.5" />
+              <circle cx="24" cy="11" r="2.5" />
+              <circle cx="24" cy="21" r="2.5" />
+            </g>
+          </svg>
+          Sceno <span>Walkthrough</span>
+        </div>
+        <button
+          id="flow"
+          aria-pressed="false"
+          aria-label="Animate flow"
+          title="Animate flow along solid connectors"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12h19m-4-4 4 4-4 4" />
+            <circle cx="9" cy="12" r="3" fill="currentColor" /></svg
+          ><span>Animate flow</span>
+        </button>
+        <button id="zoom" title="Zoom diagram" aria-label="Zoom diagram" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6M7 10h6" />
+            <path id="plus" d="M10 7v6" />
+          </svg>
+        </button>
+        <button id="fullscreen" title="Full screen (F)" aria-label="Full screen" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" /></svg>
+        </button>
+        <button id="exit" hidden title="Back to editor (Esc)">Done</button>
+      </header>
+      <div id="summary" aria-live="polite" aria-atomic="true">
+        <div id="copy">
+          <div id="number"></div>
+          <h1></h1>
+          <p></p>
+        </div>
+        <div id="metric" hidden>
+          <span></span><strong aria-hidden="true"></strong><i aria-hidden="true"></i>
+        </div>
+      </div>
+      <div id="stage" role="group" aria-label="Diagram"></div>
+      <footer>
+        <div class="controls">
+          <button id="prev" title="Previous step (←)" aria-label="Previous step">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
+          </button>
+          <button id="play" aria-label="Play">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5v14l12-7Z" /></svg>
+          </button>
+          <button id="next" title="Next step (→)" aria-label="Next step">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
+          </button>
+        </div>
+        <nav aria-label="Walkthrough steps"></nav>
+      </footer>
+    </main>
+    <!--STEPS-->
+    <noscript>Enable JavaScript to play this walkthrough.</noscript>
+    <script>
+      'use strict'
+      const $ = (id) => document.getElementById(id)
+      const stage = $('stage')
+      const nav = document.querySelector('nav')
+      const motion = matchMedia('(prefers-reduced-motion: reduce)')
+      const embedded = window.parent !== window
+      const peaks = new Map()
+      const deckTitle = document.querySelector('template').dataset.deck
+      if (deckTitle) document.querySelector('.brand span').textContent = deckTitle
+      const pad = (n) => String(n).padStart(2, '0')
+      const steps = [...document.querySelectorAll('template')].map((template, i) => {
+        const title = template.dataset.title || 'Step ' + (i + 1)
+        const button = document.createElement('button')
+        const number = document.createElement('b')
+        number.textContent = pad(i + 1)
+        const name = document.createElement('span')
+        name.textContent = title
+        button.append(number, name)
+        button.title = title
+        button.onclick = () => select(i)
+        nav.append(button)
+        const svg = document.adoptNode(template.content.querySelector('svg'))
+        const content = svg.querySelector('.slide-content') || svg
+        // Use diagram coordinates across the deck, independent of each slide's framing.
+        content.removeAttribute('transform')
+        const canvas = svg.querySelector(':scope > rect')
+        const surface = canvas?.getAttribute('fill')
+        const fill =
+          !surface || ['none', 'transparent'].includes(surface)
+            ? template.dataset.theme === 'dark'
+              ? '#09090b'
+              : '#fff'
+            : surface
+        canvas?.remove()
+        if (svg.dataset.style === 'sketch') content.querySelector(':scope > rect')?.remove()
+        const labels = [...content.querySelectorAll(':scope > text')]
+        const subtitle = labels
+          .map((t) => t.textContent)
+          .filter((t) => t !== template.dataset.title)
+          .join(' ')
+        for (const label of labels) label.remove()
+        const { meter, start, end, durationMs } = template.dataset
+        if (meter) peaks.set(meter, Math.max(1, peaks.get(meter) || 0, +start, +end))
+        const caption = template.dataset.caption || subtitle
+        svg.setAttribute('aria-label', title)
+        return {
+          svg,
+          content,
+          title,
+          caption,
+          button,
+          fill,
+          meter,
+          start: +start,
+          end: +end,
+          duration: +durationMs || 3600,
+        }
+      })
+      let current = -1
+      let timer
+      let flow = !motion.matches
+      let bounds
+      let zoomed = false
+      let counterFrame
+      const formatted = new Intl.NumberFormat('en-US')
+      function meterFor({ meter, start, end, duration }) {
+        cancelAnimationFrame(counterFrame)
+        const metric = $('metric')
+        metric.hidden = !meter
+        if (!meter) return
+        const label = metric.querySelector('span')
+        label.textContent = meter
+        metric.setAttribute('role', 'img')
+        metric.setAttribute(
+          'aria-label',
+          meter + ' · ' + formatted.format(start) + (start === end ? '' : ' → ' + formatted.format(end)),
+        )
+        metric.dataset.trend = end > start ? 'up' : 'down'
+        const value = metric.querySelector('strong')
+        const peak = peaks.get(meter)
+        const then = performance.now()
+        function draw(now) {
+          const t = motion.matches || start === end ? 1 : Math.min(1, Math.max(0, (now - then) / duration))
+          const v = Math.round(start + (end - start) * t)
+          value.textContent = formatted.format(v)
+          metric.style.setProperty('--fraction', String(v / peak))
+          if (t < 1) counterFrame = requestAnimationFrame(draw)
+        }
+        draw(then)
+      }
+
+      function measure() {
+        // Measure each scene once. A common frame keeps stationary nodes still when
+        // another step introduces a replica, removes a service or changes a label.
+        const probe = document.createElement('div')
+        probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none'
+        document.body.append(probe)
+        let left = Infinity,
+          top = Infinity,
+          right = -Infinity,
+          bottom = -Infinity
+        for (const { svg, content } of steps) {
+          probe.replaceChildren(svg)
+          const b = content.getBBox()
+          if (!b.width && !b.height) continue
+          left = Math.min(left, b.x)
+          top = Math.min(top, b.y)
+          right = Math.max(right, b.x + b.width)
+          bottom = Math.max(bottom, b.y + b.height)
+        }
+        probe.remove()
+        bounds = Number.isFinite(left) ? [left, top, right - left, bottom - top] : [0, 0, 800, 600]
+      }
+      function fit() {
+        if (!bounds || current < 0) return
+        const [x, y, w, h] = bounds
+        const padding = Math.max(12, Math.min(42, w * 0.042))
+        const width = w + 2 * padding,
+          height = h + 2 * padding
+        const svg = steps[current].svg
+        svg.setAttribute('viewBox', [x - padding, y - padding, width, height].join(' '))
+        const scale = zoomed
+          ? Math.max(1.2, Math.min(stage.clientWidth / width, stage.clientHeight / height) * 1.8)
+          : 0
+        svg.style.width = Math.max(stage.clientWidth, width * scale) + 'px'
+        svg.style.height = Math.max(stage.clientHeight, height * scale) + 'px'
+        stage.style.overflow = zoomed ? 'auto' : 'hidden'
+      }
+      $('zoom').onclick = () => {
+        zoomed = !zoomed
+        $('zoom').setAttribute('aria-pressed', String(zoomed))
+        $('plus').style.display = zoomed ? 'none' : ''
+        const name = zoomed ? 'Fit diagram' : 'Zoom diagram'
+        $('zoom').setAttribute('aria-label', name)
+        $('zoom').title = name + ' (Z)'
+        stage.tabIndex = zoomed ? 0 : -1
+        fit()
+        stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2
+        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2
+      }
+      function particles() {
+        const { svg } = steps[current]
+        $('flow').setAttribute('aria-pressed', String(flow))
+        svg.querySelectorAll('.packet').forEach((p) => p.remove())
+        const paths = svg.querySelectorAll('path[data-edge]:not([stroke-dasharray])')
+        $('flow').disabled = paths.length === 0
+        if (!flow) return
+        for (const path of paths) {
+          const dot = document.createElementNS(svg.namespaceURI, 'circle')
+          const animation = document.createElementNS(svg.namespaceURI, 'animateMotion')
+          dot.setAttribute('class', 'packet')
+          dot.setAttribute('r', '4')
+          dot.setAttribute('fill', path.getAttribute('stroke'))
+          dot.setAttribute('stroke', steps[current].fill || 'white')
+          dot.setAttribute('stroke-width', '1.2')
+          dot.setAttribute('aria-hidden', 'true')
+          animation.setAttribute('path', path.getAttribute('d'))
+          animation.setAttribute('dur', Math.max(1.3, path.getTotalLength() / 96) + 's')
+          animation.setAttribute('repeatCount', 'indefinite')
+          dot.append(animation)
+          path.after(dot)
+          if (path.getAnimations().length) dot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420 })
+        }
+      }
+      function transition(previous, next) {
+        if (!previous || motion.matches) return
+        // Preserve unchanged shapes. Interpolate only the distance between old and new centers.
+        const old = new Map([...previous.svg.querySelectorAll('[data-node]')].map((g) => [g.dataset.node, g]))
+        const timing = { duration: 420, easing: 'cubic-bezier(.2,.8,.25,1)' }
+        for (const group of next.svg.querySelectorAll('[data-node]')) {
+          const before = old.get(group.dataset.node)
+          if (!before) {
+            group.animate(
+              [
+                { opacity: 0, transform: 'translateY(12px)' },
+                { opacity: 1, transform: 'none' },
+              ],
+              timing,
+            )
+          } else if (!before.isEqualNode(group)) {
+            const a = before.getBBox(),
+              b = group.getBBox()
+            const dx = a.x - b.x + (a.width - b.width) / 2,
+              dy = a.y - b.y + (a.height - b.height) / 2
+            group.animate(
+              [
+                { transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: 0.5 },
+                { transform: 'none', opacity: 1 },
+              ],
+              timing,
+            )
+          }
+        }
+        for (const key of ['data-edge', 'data-edge-arrow', 'data-edge-label']) {
+          const selector = '[' + key + ']'
+          const prior = new Map(
+            [...previous.svg.querySelectorAll(selector)].map((el) => [el.getAttribute(key), el]),
+          )
+          for (const el of next.svg.querySelectorAll(selector)) {
+            if (!el.isEqualNode(prior.get(el.getAttribute(key)) || null))
+              el.animate([{ opacity: 0 }, { opacity: 1 }], timing)
+          }
+        }
+      }
+      function playback(active) {
+        clearTimeout(timer)
+        timer = undefined
+        const play = $('play')
+        const replay = current === steps.length - 1
+        const label = active ? 'Pause' : replay ? 'Replay' : 'Play'
+        play.setAttribute('aria-label', label)
+        play.title = label + ' (Space)'
+        play.querySelector('path').setAttribute('d', active ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 5v14l12-7Z')
+        steps[current].button.classList.toggle('playing', active)
+        if (active) timer = setTimeout(() => show(current + 1, true), 7000)
+      }
+      function show(index, playing = false) {
+        const previous = steps[current]
+        previous?.button.removeAttribute('aria-current')
+        previous?.button.classList.remove('playing')
+        current = index
+        const step = steps[current]
+        $('number').textContent = 'Step ' + pad(index + 1) + ' / ' + pad(steps.length)
+        document.querySelector('h1').textContent = step.title
+        document.querySelector('p').textContent = step.caption
+        document.title = step.title + ' · ' + (deckTitle || 'Sceno walkthrough')
+        $('copy').scrollTop = 0
+        meterFor(step)
+        fit()
+        step.button.setAttribute('aria-current', 'step')
+        step.button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        $('prev').disabled = index === 0
+        $('next').disabled = index === steps.length - 1
+        stage.style.backgroundColor = step.fill
+        if (previous !== step) {
+          for (const effect of step.svg.getAnimations({ subtree: true })) effect.cancel()
+          stage.append(step.svg)
+          transition(previous, step)
+          previous?.svg.remove()
+        }
+        particles()
+        playback(playing && !$('next').disabled)
+      }
+      function select(index) {
+        if (index >= 0 && index < steps.length) show(index)
+      }
+      $('prev').onclick = () => select(current - 1)
+      $('next').onclick = () => select(current + 1)
+      $('play').onclick = () => {
+        if (current === steps.length - 1) show(0)
+        playback(!timer)
+      }
+      $('flow').onclick = () => {
+        flow = !flow
+        particles()
+      }
+      motion.onchange = () => {
+        flow = !motion.matches
+        particles()
+        if (motion.matches) meterFor(steps[current])
+      }
+      window.onpagehide = () => {
+        clearTimeout(timer)
+        cancelAnimationFrame(counterFrame)
+      }
+      $('exit').hidden = !embedded
+      $('exit').onclick = () => parent.postMessage('sceno:close-walkthrough', '*')
+      $('fullscreen').hidden = embedded || !document.fullscreenEnabled
+      $('fullscreen').onclick = async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen()
+          else await document.documentElement.requestFullscreen()
+        } catch {
+          $('fullscreen').hidden = true
+        }
+      }
+      document.onfullscreenchange = () =>
+        $('fullscreen').setAttribute(
+          'aria-label',
+          document.fullscreenElement ? 'Exit full screen' : 'Full screen',
+        )
+      document.onvisibilitychange = () => {
+        if (document.hidden && timer) playback(false)
+      }
+      document.onkeydown = (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return
+        if (e.target === stage && zoomed && e.key.startsWith('Arrow')) return
+        switch (e.key) {
+          case 'ArrowLeft':
+            select(current - 1)
+            break
+          case 'ArrowRight':
+            select(current + 1)
+            break
+          case 'Home':
+            select(0)
+            break
+          case 'End':
+            select(steps.length - 1)
+            break
+          case ' ':
+            if (steps.length === 1 || e.target.closest('button')) return
+            $('play').click()
+            break
+          case 'Escape':
+            if (!embedded) return
+            $('exit').click()
+            break
+          case 'z':
+          case 'Z':
+            $('zoom').click()
+            break
+          case 'F':
+          case 'f':
+            if ($('fullscreen').hidden) return
+            $('fullscreen').click()
+            break
+          default:
+            return
+        }
+        e.preventDefault()
+      }
+      document.querySelector('footer').hidden = steps.length === 1
+      measure()
+      show(0)
+      new ResizeObserver(fit).observe(stage)
+    </script>
+  </body>
+</html>

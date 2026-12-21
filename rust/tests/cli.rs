@@ -419,3 +419,152 @@ fn a_filename_that_looks_like_help_is_still_a_filename() {
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(json["ok"], true);
 }
+
+fn steps(page: &str) -> Vec<&str> {
+    page.split("<template ").skip(1).collect()
+}
+
+#[test]
+fn walkthrough_is_opt_in_and_names_follow_the_output_rules() {
+    let dir = directory("walkthrough");
+    fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("deck.kdl");
+    fs::write(
+        &src,
+        concat!(
+            "diagram title=\"Deck\" {\n",
+            "slide \"\\\"><script>alert(1)</script>\" caption=\"a & 'b' </template><!--STEPS-->/*FONTS*/\" {\nshape a \"A\"\n}\n",
+            "slide \"Second\" {\nshape b \"B\"\n}\n",
+            "}\n",
+        ),
+    )
+    .unwrap();
+    let input = src.to_str().unwrap();
+    let base = dir.join("demo");
+    let path = base.to_str().unwrap();
+    let out = invoke(&["render", "-o", path, "-format", "walkthrough"], input, 0);
+    let file = dir.join("demo.walkthrough.html");
+    assert!(String::from_utf8_lossy(&out.stdout).contains("demo.walkthrough.html"));
+    let page = fs::read_to_string(&file).unwrap();
+    assert!(page.contains("@font-face{font-family:Inter;font-weight:700"));
+    assert!(!page.contains("<script>alert"), "title must be escaped");
+    let s = steps(&page);
+    assert_eq!(s.len(), 2, "one template per slide");
+    assert!(s[0].starts_with(
+        "data-title=\"&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;\" data-caption=\"a &amp; &#39;b&#39; &lt;/template&gt;&lt;!--STEPS--&gt;/*FONTS*/\" data-deck=\"Deck\"><svg "
+    ), "{}", &s[0][..200.min(s[0].len())]);
+    assert!(s[1].starts_with("data-title=\"Second\" data-caption=\"\"><svg "));
+    for step in &s {
+        assert_eq!(
+            step.matches("<svg ").count(),
+            1,
+            "exactly one slide per template"
+        );
+    }
+
+    // The output name alone selects the format, and --slide gives one step.
+    let named = dir.join("one.walkthrough.html");
+    invoke(
+        &["render", "-o", named.to_str().unwrap(), "--slide", "2"],
+        input,
+        0,
+    );
+    let one = fs::read_to_string(&named).unwrap();
+    assert_eq!(steps(&one).len(), 1);
+    assert!(one.contains("data-title=\"Second\""));
+
+    // Explicit lists combine it with other formats under one base name.
+    invoke(
+        &["render", "-o", path, "-format", "svg,walkthrough,html"],
+        input,
+        0,
+    );
+    for name in [
+        "demo-1.svg",
+        "demo-2.svg",
+        "demo.html",
+        "demo.walkthrough.html",
+    ] {
+        assert!(dir.join(name).exists(), "{name}");
+    }
+    let named_base = dir.join("multi.walkthrough.html");
+    invoke(
+        &[
+            "render",
+            "-o",
+            named_base.to_str().unwrap(),
+            "-format",
+            "walkthrough,html",
+        ],
+        input,
+        0,
+    );
+    assert!(dir.join("multi.walkthrough.html").exists());
+    assert!(dir.join("multi.html").exists());
+
+    // --all keeps its released set and never writes a walkthrough.
+    #[cfg(feature = "export")]
+    {
+        let all = dir.join("all");
+        invoke(&["render", "-o", all.to_str().unwrap(), "--all"], input, 0);
+        assert!(dir.join("all.slides.html").exists());
+        assert!(!dir.join("all.walkthrough.html").exists());
+    }
+    assert!(
+        invoke(
+            &["render", "-o", path, "-format", "all,walkthrough"],
+            input,
+            2
+        )
+        .stderr
+        .starts_with(b"sceno: -format all")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_single_diagram_walkthrough_has_one_blank_caption_step() {
+    let dir = directory("walkthrough-single");
+    let file = dir.join("flow.walkthrough.html");
+    invoke(
+        &["render", "-o", file.to_str().unwrap()],
+        "examples/orders.kdl",
+        0,
+    );
+    let page = fs::read_to_string(&file).unwrap();
+    let s = steps(&page);
+    assert_eq!(s.len(), 1);
+    assert!(s[0].contains("data-caption=\"\"><svg "));
+    // Safe writes still protect sources and links.
+    let link = dir.join("link.walkthrough.html");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        invoke(
+            &["render", "-o", link.to_str().unwrap()],
+            "examples/orders.kdl",
+            2,
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), page);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn walkthrough_keeps_full_fonts_and_dark_surface_for_transparent_decks() {
+    let dir = directory("unicode");
+    fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("source.kdl");
+    fs::write(&src,"diagram theme=dark transparent=true {\nslide \"One\" caption=\"Übersicht\" {\nshape a \"A\"\n}\n}").unwrap();
+    let dest = dir.join("out.walkthrough.html");
+    invoke(
+        &["render", "-o", dest.to_str().unwrap()],
+        src.to_str().unwrap(),
+        0,
+    );
+    let html = fs::read_to_string(dest).unwrap();
+    assert!(html.contains("data-theme=\"dark\""));
+    assert!(html.contains("data:font/ttf;base64,"));
+    assert!(!html.contains("data:font/woff2;base64,"));
+    fs::remove_dir_all(dir).unwrap();
+}

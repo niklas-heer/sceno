@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; worker-src blob:; frame-src 'self' blob:">
 <title>Sceno Studio</title>
 <link rel="icon" href="data:image/svg+xml;base64,@ICON@">
 <style>@STYLE@</style>
@@ -22,6 +22,7 @@
     <button data-format="kdl">KDL source<small>Whole file</small></button>
     <button data-format="svg">SVG image<small>Current slide</small></button>
     <button data-format="png">PNG image<small>Current slide · 2×</small></button>
+    <button data-format="walkthrough">Walkthrough<small>Interactive HTML</small></button>
     <button data-format="html">HTML slides<small>All slides</small></button>
   </div>
 </header>
@@ -46,6 +47,7 @@
     <i data-icon="frame"></i><strong>Preview</strong>
     <span id="counts"></span>
     <span class="spacer"></span>
+    <button id="present" title="Play walkthrough" aria-label="Play walkthrough" hidden><i data-icon="play"></i><span>Walkthrough</span></button>
     <div id="nav" hidden>
       <button id="prev" class="square" aria-label="Previous slide"><i data-icon="left"></i></button>
       <span id="index" aria-live="polite"></span>
@@ -75,6 +77,9 @@
   </div>
 </section>
 </main>
+<dialog id="player" aria-label="Walkthrough">
+  <iframe sandbox="allow-scripts" title="Interactive walkthrough"></iframe>
+</dialog>
 <dialog id="repair" aria-labelledby="repairTitle">
   <form method="dialog">
     <div class="bar"><h2 id="repairTitle">Review a repair</h2><span class="spacer"></span><button aria-label="Close" class="square"><i data-icon="close"></i></button></div>
@@ -91,13 +96,20 @@
   <form method="dialog">
     <div class="bar"><i data-icon="blocks"></i><h2 id="modalTitle">Generate with Morrow</h2><span class="spacer"></span><button aria-label="Close" class="square"><i data-icon="close"></i></button></div>
     <div class="fields">
-      <p>Edit the stages below. Change <code>wrap</code> to set the number of stages per row. Generate replaces the editor contents with editable KDL. Undo restores your diagram.</p>
-      <label for="data">Deployment flow</label>
+      <div class="component-picker">
+        <label for="component">Component</label>
+        <select id="component">
+          <option value="deploy-flow">Deployment flow</option>
+          <option value="worker-outage">Worker outage walkthrough</option>
+        </select>
+      </div>
+      <p id="description"></p>
+      <label for="data">Input</label>
       <textarea id="data" spellcheck="false"></textarea>
       <details><summary>Edit component code</summary><textarea id="script" aria-label="Morrow component" spellcheck="false"></textarea></details>
       <div id="failure" role="alert"></div>
     </div>
-    <div class="bottom"><small>Runs on this device</small><span class="spacer"></span><button>Cancel</button><button type="button" class="primary" id="generate">Generate KDL</button></div>
+    <div class="bottom"><small>Undo restores your diagram.</small><span class="spacer"></span><button>Cancel</button><button type="button" class="primary" id="generate">Generate KDL</button></div>
   </form>
 </dialog>
 <div id="notice" role="status" hidden></div>

@@ -202,6 +202,7 @@
   }
   function renderCanvas() {
     const slide = currentSlide();
+    document.querySelector('[data-export="walkthrough"]').hidden = !ui.state?.walkthrough_available;
     const png = document.querySelector('[data-export="png"]');
     png.disabled = Boolean(slide?.png_unavailable);
     png.querySelector("small").textContent = png.disabled ? "Too large · use SVG" : "High resolution";
@@ -623,7 +624,7 @@
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const disposition = response.headers.get("Content-Disposition") || "";
-      const filename = disposition.match(/filename="([^"]+)"/)?.[1] || `${String(ui.state.filename || "diagram").split(/[\\/]/).pop().replace(/\.kdl$/i, "")}.${formatName === "slides" ? "slides.html" : formatName}`;
+      const filename = disposition.match(/filename="([^"]+)"/)?.[1] || `${String(ui.state.filename || "diagram").split(/[\\/]/).pop().replace(/\.kdl$/i, "")}.${["slides", "walkthrough"].includes(formatName) ? formatName + ".html" : formatName}`;
       const link = node("a"); link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       toast("Your download is ready.");

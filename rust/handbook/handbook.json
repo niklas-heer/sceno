@@ -76,7 +76,8 @@
       "sceno preview -i file.kdl": "Local live preview, source editing, geometry inspection, verified repair preview/apply/undo, and exports (--no-open, --port)",
       "sceno expand -i component.mr --data input.txt": "Run a Morrow component and print validated KDL. Add --raw to inspect invalid output.",
       "sceno render -i f -o out -format slides": "HTML presentation (16:9 by default; slide=4x3 supported)",
-      "sceno render -i f -o out": "Export PNG by default; -format svg,pdf for more; --all for every format",
+      "sceno render -i f -o out -format walkthrough": "Write out.walkthrough.html. Each slide can set caption= and a counter such as meter=\"Queued jobs\" start=0 end=1200 durationMs=1500. Counts range from 0 to 1000000000. Timing ranges from 100 to 6000 ms. Request walkthrough separately from --all.",
+      "sceno render -i f -o out": "Export PNG by default. Use -format svg,pdf for both or --all for SVG, PNG, PDF, HTML and slides.",
       "sceno validate -i f --json": "Check spec + layout; returns ok, errors, next_steps",
       "sceno version [--json]": "Tool version and build metadata"
     },
@@ -128,9 +129,10 @@
       "label": "Text on the connector (quoted string or label=\"...\")"
     },
     "spec_minimal": "diagram title=\"My Platform\" layout=auto style=polished gap=32 padding=24 {\n\n  shape actor ops \"Operators\"\n  shape box api \"API Gateway\" icon=api rightOf=ops\n  shape cylinder db \"Database\" icon=database below=api\n\n  edge ops -> api fromSide=right toSide=left label=\"requests\"\n  edge api -> db \"SQL\"\n}",
-    "spec_slides": "diagram title=\"Talk\" slide=16x9 layout=auto gap=36 {\n\n  slide \"Overview\" {\n    shape callout note \"Summary\" icon=info at=0,0\n  }\n\n  slide \"Architecture\" {\n    shape box api \"API\" icon=api layer=1\n    shape box db \"DB\" icon=database layer=2\n    edge api -> db\n  }\n}",
+    "spec_slides": "diagram title=\"Talk\" slide=16x9 layout=auto gap=36 {\n\n  slide \"Overview\" {\n    shape callout note \"Summary\" icon=info at=0,0\n  }\n\n  slide \"Architecture\" caption=\"Requests reach the database through the API\" {\n    shape box api \"API\" icon=api layer=1\n    shape box db \"DB\" icon=database layer=2\n    edge api -> db\n  }\n}",
     "common_mistakes": [
       "Using YAML/JSON — only .kdl is accepted",
+      "Put caption= on the slide header, as in slide \"Title\" caption=\"One sentence\" { ... }",
       "title=My Platform without quotes — use title=\"My Platform\"",
       "edge to missing node — define shape before edge in the same block",
       "layout=free without x= and y= on every shape",
@@ -162,6 +164,7 @@
       "pdf",
       "html",
       "slides",
+      "walkthrough",
       "all",
       "comma-separated: png,svg,pdf"
     ],

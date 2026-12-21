@@ -1,0 +1,282 @@
+// worker-outage: turn a few editable numbers into a four-slide deck about a worker outage.
+//
+// The host calls `expand(input)` and parses the returned KDL like any hand-written file.
+// The script is pure: no externs, no files, no network.
+//
+// Input: one `key value` per line. Blank lines and `#` comments are ignored, and every key
+// is optional (defaults shown).
+//
+//   title     Worker outage                  (deck title, up to 64 characters)
+//   incoming  120                            (jobs arriving per minute, 1-99999)
+//   capacity  150                            (jobs one worker finishes per minute, above incoming)
+//   outage    10                             (minutes the worker is offline, 1-1440)
+//   replicas  2                              (workers added in "Scale out", 1-2)
+//
+// Keep the main row fixed. The player frames the union of all four steps,
+// so adding replicas above and below the worker never shifts that row.
+
+const MAX_TEXT: Int = 64
+const MAX_RATE: Int = 100000
+const MAX_OUTAGE: Int = 1440
+// Three branches make the router stack their vertical runs on one line and cross.
+const MAX_REPLICAS: Int = 2
+
+const W: Int = 244
+const H: Int = 80
+const COL_IN: Int = 0
+const COL_QUEUE: Int = 346
+const COL_WORK: Int = 692
+const ROW_STEP: Int = 124
+
+const INK: String = "#1f2933"
+const TEAL: String = "#dff3ee"
+const TEAL_LINE: String = "#6fbfae"
+const AMBER: String = "#fdefd3"
+const AMBER_LINE: String = "#e2a33c"
+const CORAL: String = "#fde3dd"
+const CORAL_LINE: String = "#e48d7a"
+const INDIGO: String = "#e5e7fb"
+const INDIGO_LINE: String = "#7479d8"
+const NEUTRAL: String = "#f6f7f8"
+const NEUTRAL_LINE: String = "#c9ced4"
+
+pub record Model {
+    title: String,
+    incoming: Int,
+    capacity: Int,
+    outage: Int,
+    replicas: Int,
+}
+
+pub record Card {
+    id: String,
+    label: String,
+    detail: String,
+    icon: String,
+    fill: String,
+    stroke: String,
+    x: Int,
+    y: Int,
+}
+
+fn escape(s: String) -> String {
+    s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", " ")
+}
+
+fn quoted(s: String) -> String {
+    "\"" + escape(s) + "\""
+}
+
+// 12345 -> "12,345"
+fn grouped(n: Int) -> String {
+    let digits = n.to_string()
+    let len = digits.char_len()
+    let mut out = ""
+    let mut i = 0
+    for c in digits.chars() {
+        if i > 0 && (len - i) % 3 == 0 {
+            out = out + ","
+        }
+        out = out + c
+        i += 1
+    }
+    out
+}
+
+fn ceil_div(a: Int, b: Int) -> Int {
+    (a + b - 1) / b
+}
+
+fn split_head(line: String) -> List<String> {
+    let chars = line.trim().chars()
+    let mut at = 0
+    while at < chars.len() && chars[at] != " " && chars[at] != "\t" {
+        at += 1
+    }
+    [chars.slice(0, at).join(""), chars.slice(at, chars.len()).join("").trim()]
+}
+
+fn number(line_no: Int, key: String, rest: String, lo: Int, hi: Int) -> Result<Int, String> {
+    let Some(n) = rest.parse_int() else {
+        return Err(f"line {line_no}: {key} needs a whole number")
+    }
+    if n < lo || n > hi {
+        return Err(f"line {line_no}: {key} must be between {lo} and {hi}")
+    }
+    Ok(n)
+}
+
+fn parse(input: String) -> Result<Model, String> {
+    let mut title = "Worker outage"
+    let mut incoming = 120
+    let mut capacity = 150
+    let mut outage = 10
+    let mut replicas = 2
+    let mut seen: List<String> = []
+    let mut line_no = 0
+    for raw in input.lines() {
+        line_no += 1
+        let line = raw.trim()
+        if line == "" || line.starts_with("#") {
+            continue
+        }
+        let head = split_head(line)
+        let key = head[0].to_ascii_lower()
+        let rest = head[1]
+        if seen.contains(key) {
+            return Err(f"line {line_no}: `{key}` is set twice")
+        }
+        if key == "title" {
+            if rest == "" {
+                return Err(f"line {line_no}: title needs text")
+            }
+            if rest.char_len() > MAX_TEXT {
+                return Err(f"line {line_no}: title is longer than {MAX_TEXT} characters")
+            }
+            title = rest
+        } else if key == "incoming" {
+            incoming = number(line_no, key, rest, 1, MAX_RATE - 1)?
+        } else if key == "capacity" {
+            capacity = number(line_no, key, rest, 1, MAX_RATE)?
+        } else if key == "outage" {
+            outage = number(line_no, key, rest, 1, MAX_OUTAGE)?
+        } else if key == "replicas" {
+            replicas = number(line_no, key, rest, 1, MAX_REPLICAS)?
+        } else {
+            return Err(f"line {line_no}: unknown key `{key}`; use title, incoming, capacity, outage or replicas")
+        }
+        seen.push(key)
+    }
+    if capacity <= incoming {
+        return Err(f"capacity ({capacity}) must be above incoming ({incoming}), or the queue never drains")
+    }
+    Ok(Model(title: title, incoming: incoming, capacity: capacity, outage: outage, replicas: replicas))
+}
+
+fn minutes(n: Int) -> String {
+    if n == 1 { "1 min" } else { grouped(n) + " min" }
+}
+
+fn jobs_per_minute(n: Int) -> String {
+    if n == 1 { "1 job/min" } else { grouped(n) + " jobs/min" }
+}
+
+// The longest interval plays in six seconds. Keep very short comparisons visible.
+fn playback_ms(minutes: Int, longest: Int) -> Int {
+    let ms = minutes * 6000 / longest
+    if ms < 450 { 450 } else { ms }
+}
+
+fn card_line(c: Card) -> String {
+    let mut line = "    shape box " + c.id + " " + quoted(c.label)
+    line = line + " subtitle=" + quoted(c.detail) + " icon=" + c.icon
+    line = line + " fill=\"" + c.fill + "\" stroke=\"" + c.stroke + "\""
+    line + f" x={c.x} y={c.y} w={W} h={H} fontSize=16"
+}
+
+fn worker_y(i: Int) -> Int {
+    if i == 1 { 0 } else { 2 * ROW_STEP }
+}
+
+pub fn expand(input: String) -> Result<String, String> {
+    let m = parse(input)?
+    let rate = m.incoming
+    let cap = m.capacity
+    let n = m.replicas
+    let workers = n + 1
+    let headroom = cap - rate
+    let busy = rate * 100 / cap
+    let backlog = rate * m.outage
+    let drain_one = ceil_div(backlog, headroom)
+    let total = cap * workers
+    let drain_all = ceil_div(backlog, total - rate)
+    let longest = if m.outage > drain_one { m.outage } else { drain_one }
+    let share = rate / workers
+    let extra = rate % workers
+
+    let rate_s = grouped(rate)
+    let cap_s = grouped(cap)
+    let backlog_s = grouped(backlog)
+    let waiting = if backlog == 1 { "1 job is waiting" } else { f"{backlog_s} jobs are waiting" }
+
+    let spares = if n == 1 { "1 spare replica" } else { f"{n} spare replicas" }
+    let mut out: List<String> = []
+    let subtitle = f"{jobs_per_minute(rate)} in · {cap_s} jobs/min per worker · {minutes(m.outage)} outage · {spares}"
+    out.push("diagram title=" + quoted(m.title) + " subtitle=" + quoted(subtitle)
+        + " slide=16x9 theme=light layout=free style=polished padding=32"
+        + " foreground=\"" + INK + "\" card=\"#ffffff\" border=\"#d5d9de\" muted=\"#f1f3f5\" {")
+
+    let incoming = Card(id: "incoming", label: "Incoming jobs", detail: jobs_per_minute(rate),
+        icon: "zap", fill: NEUTRAL, stroke: NEUTRAL_LINE, x: COL_IN, y: ROW_STEP)
+
+    // Slide 1: steady state.
+    let busy_s = if busy == 0 { "<1" } else { busy.to_string() }
+    out.push("")
+    out.push("  slide \"Normal operation\" caption="
+        + quoted(f"The worker uses {busy_s}% of its {cap_s} jobs/min capacity. The queue stays empty.")
+        + f" meter=\"Queued jobs\" start=0 end=0" + " {")
+    out.push(card_line(incoming))
+    out.push(card_line(Card(id: "queue", label: "Job queue", detail: "No jobs waiting",
+        icon: "queue", fill: AMBER, stroke: AMBER_LINE, x: COL_QUEUE, y: ROW_STEP)))
+    out.push(card_line(Card(id: "worker-1", label: "Worker 1", detail: f"{rate_s} of {cap_s} jobs/min",
+        icon: "cpu", fill: TEAL, stroke: TEAL_LINE, x: COL_WORK, y: ROW_STEP)))
+    out.push("    edge incoming -> queue fromSide=right toSide=left")
+    out.push("    edge queue -> worker-1 fromSide=right toSide=left")
+    out.push("  }")
+
+    // Slide 2: the worker is gone, arrivals keep coming.
+    out.push("")
+    out.push("  slide \"Worker offline\" caption="
+        + quoted(f"Jobs keep arriving at {rate_s} per minute. After {minutes(m.outage)}, {waiting}.")
+        + f" meter=\"Queued jobs\" start=0 end={backlog} durationMs={playback_ms(m.outage, longest)}" + " {")
+    out.push(card_line(incoming))
+    out.push(card_line(Card(id: "queue", label: "Job queue", detail: f"{backlog_s} at peak",
+        icon: "queue", fill: AMBER, stroke: AMBER_LINE, x: COL_QUEUE, y: ROW_STEP)))
+    out.push(card_line(Card(id: "worker-1", label: "Worker 1", detail: f"Offline for {minutes(m.outage)}",
+        icon: "cpu", fill: CORAL, stroke: CORAL_LINE, x: COL_WORK, y: ROW_STEP)))
+    out.push("    edge incoming -> queue fromSide=right toSide=left")
+    out.push("    edge queue -> worker-1 fromSide=right toSide=left dashed=true")
+    out.push("  }")
+
+    // Slide 3: the worker returns, but only its headroom drains the queue.
+    out.push("")
+    out.push("  slide \"Recovery\" caption="
+        + quoted(f"The worker comes back with {jobs_per_minute(headroom)} to spare. The backlog takes {minutes(drain_one)} to clear.")
+        + f" meter=\"Queued jobs\" start={backlog} end=0 durationMs={playback_ms(drain_one, longest)}" + " {")
+    out.push(card_line(incoming))
+    out.push(card_line(Card(id: "queue", label: "Job queue", detail: f"Clears in {minutes(drain_one)}",
+        icon: "queue", fill: AMBER, stroke: AMBER_LINE, x: COL_QUEUE, y: ROW_STEP)))
+    out.push(card_line(Card(id: "worker-1", label: "Worker 1", detail: f"Restored · {cap_s} jobs/min",
+        icon: "cpu", fill: TEAL, stroke: TEAL_LINE, x: COL_WORK, y: ROW_STEP)))
+    out.push("    edge incoming -> queue fromSide=right toSide=left")
+    out.push("    edge queue -> worker-1 fromSide=right toSide=left")
+    out.push("  }")
+
+    // Slide 4: replicas share the load and clear the backlog faster.
+    let replica_word = if n == 1 { "replica lifts" } else { "replicas lift" }
+    out.push("")
+    let comparison = if drain_all < drain_one { f"in {minutes(drain_all)} instead of {minutes(drain_one)}" } else { f"within {minutes(drain_all)}" }
+    out.push("  slide \"Scale out\" caption="
+        + quoted(f"{n} {replica_word} capacity to {grouped(total)} jobs/min. The same backlog clears {comparison}.")
+        + f" meter=\"Queued jobs\" start={backlog} end=0 durationMs={playback_ms(drain_all, longest)}" + " {")
+    out.push(card_line(incoming))
+    out.push(card_line(Card(id: "queue", label: "Job queue", detail: f"Clears in {minutes(drain_all)}",
+        icon: "queue", fill: AMBER, stroke: AMBER_LINE, x: COL_QUEUE, y: ROW_STEP)))
+    // Assign remaining jobs one at a time so steady rates always sum to incoming.
+    let first = if extra > 0 { share + 1 } else { share }
+    let steady = f"Then {jobs_per_minute(first)}"
+    out.push(card_line(Card(id: "worker-1", label: "Worker 1", detail: steady,
+        icon: "cpu", fill: TEAL, stroke: TEAL_LINE, x: COL_WORK, y: ROW_STEP)))
+    for i in 1..workers {
+        let load = if i < extra { share + 1 } else { share }
+        out.push(card_line(Card(id: f"worker-{i + 1}", label: f"Replica {i}", detail: f"Then {jobs_per_minute(load)}",
+            icon: "cpu", fill: INDIGO, stroke: INDIGO_LINE, x: COL_WORK, y: worker_y(i))))
+    }
+    out.push("    edge incoming -> queue fromSide=right toSide=left")
+    for i in 0..workers {
+        out.push(f"    edge queue -> worker-{i + 1} fromSide=right toSide=left")
+    }
+    out.push("  }")
+    out.push("}")
+    Ok(out.join("\n") + "\n")
+}

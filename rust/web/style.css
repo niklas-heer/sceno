@@ -591,3 +591,64 @@ summary {
 #repair code {
   font-family: monospace;
 }
+#present {
+  color: var(--green);
+  background: var(--soft);
+  min-height: 30px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+#present:hover {
+  background: #dceee6;
+}
+#present svg {
+  width: 14px;
+  fill: currentColor;
+}
+#library small {
+  color: var(--green);
+  font-weight: 500;
+}
+.component-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.component-picker select {
+  border-color: var(--line);
+  max-width: 74%;
+}
+#player {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+#player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+@media (max-width: 1180px) {
+  .preview .bar:has(#present:not([hidden])) #counts {
+    display: none;
+  }
+}
+@media (max-width: 970px) {
+  #present span {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  #generator .bottom small {
+    font-size: 10px;
+  }
+  #generator .bottom {
+    padding-block: 6px;
+  }
+}

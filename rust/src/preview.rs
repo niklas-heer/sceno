@@ -710,12 +710,13 @@ fn export(app: &App, url: &str) -> Reply {
         "png" => (".png", "image/png"),
         "pdf" => (".pdf", "application/pdf"),
         "html" => (".html", "text/html; charset=utf-8"),
+        "walkthrough" => (".walkthrough.html", "text/html; charset=utf-8"),
         "slides" => (".slides.html", "text/html; charset=utf-8"),
         _ => {
             return error(
                 400,
                 "invalid_format",
-                "Choose svg, png, pdf, html, or slides.",
+                "Choose svg, png, pdf, html, slides, or walkthrough.",
             );
         }
     };
@@ -773,6 +774,9 @@ fn export(app: &App, url: &str) -> Reply {
     let body: Result<Vec<u8>, String> = match format.as_str() {
         "svg" => Ok(crate::standalone(&slide(), fonts_css()).into_bytes()),
         "html" => Ok(crate::html(&slide(), fonts_css(), selected).into_bytes()),
+        "walkthrough" => {
+            crate::publication::walkthrough(&report.svgs(), &report.slides).map(String::into_bytes)
+        }
         "slides" => {
             let svgs = if report.slides.len() == 1 && selected.aspect.is_empty() {
                 let mut d = selected.clone();

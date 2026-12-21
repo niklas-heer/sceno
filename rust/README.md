@@ -25,6 +25,39 @@ While the source is invalid, Studio dims the previous drawing and disables slide
 
 SVG and 2× PNG downloads use the current slide. HTML includes the whole deck. Use the native CLI for a vector PDF.
 
+## Play a walkthrough
+
+In Studio, choose **Examples → worker-outage.kdl**, then **Walkthrough** in the preview toolbar. Click any step, use the arrow keys or press **Play**. **Home** and **End** jump to the first and last steps. Press **Z** to zoom, **Esc** to return to the editor. **Export → Walkthrough** downloads one offline HTML file. The local `sceno preview` also offers this download for the saved deck.
+
+Try **Morrow → Worker outage walkthrough** to change the example. Set `outage` to 30 and choose **Generate KDL**. The peak queue grows from 1,200 to 3,600 jobs. You can compare the two recovery options or undo the replacement. The component uses fixed arrival and processing rates. It rounds clearance times up to whole minutes and splits incoming work evenly across workers once the queue empties.
+
+To build the same file from the command line, edit [the input](examples/worker-outage.input) and run these commands from the repository root.
+
+```sh
+mkdir -p output
+./sceno expand -i rust/examples/worker-outage.mr --data rust/examples/worker-outage.input > output/outage.kdl
+./sceno render -i output/outage.kdl -format walkthrough -o output/outage
+```
+
+To make your own walkthrough, start with any deck. Each slide becomes a step. Keep the same shape IDs and coordinates for services that stay put. The player fits the steps into one shared frame. Solid connectors show motion by default unless the browser requests reduced motion. Use **Animate flow** to toggle it.
+
+```kdl
+diagram slide=16x9 {
+  slide "Worker offline" caption="Jobs accumulate for ten minutes." meter="Queued jobs" start=0 end=1200 durationMs=1500 {
+    shape box q "Queue"
+    shape box w "Offline" rightOf=q
+    edge q -> w dashed=true
+  }
+  slide "Recovery" caption="The worker catches up." meter="Queued jobs" start=1200 end=0 durationMs=6000 {
+    shape box q "Queue"
+    shape box w "Running" rightOf=q
+    edge q -> w
+  }
+}
+```
+
+`caption` and `meter` are optional. A meter needs a label and whole-number `start` and `end` values between 0 and 1,000,000,000. The bar uses the highest value for that label across the deck. `durationMs` sets the animation time from 100 to 6,000 milliseconds and defaults to 3,600. With reduced motion, the counter shows its final value immediately. The player interpolates the numbers you supply. The Morrow example computes them before export, so the HTML needs neither the component nor a running service.
+
 ## Run the native engine
 
 ```sh

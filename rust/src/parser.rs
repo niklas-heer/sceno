@@ -313,10 +313,42 @@ pub(crate) struct EdgeSpec {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SlideSpec {
     pub title: String,
+    pub layout: Option<String>,
+    /// `caption="..."` on the slide header, kept only when authored.
+    pub caption: Option<String>,
+    /// `meter="Label" start=N end=M [durationMs=N]` on the slide header, kept only when authored.
+    pub meter: Option<SlideMeter>,
     pub nodes: Vec<NodeSpec>,
     pub edges: Vec<EdgeSpec>,
     pub line: usize,
 }
+
+/// A declarative counter that a walkthrough animates from `start` to `end`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SlideMeter {
+    pub label: String,
+    pub start: u64,
+    pub end: u64,
+    /// How long the count animates, in milliseconds, when authored.
+    pub duration_ms: Option<u64>,
+}
+
+/// Largest value a slide meter may count to.
+const MAX_METER: u64 = 1_000_000_000;
+
+/// Allowed range for a slide meter's `durationMs=`.
+const METER_DURATION_MS: std::ops::RangeInclusive<u64> = 100..=6000;
+
+/// Properties a slide header accepts.
+const SLIDE_PROPS: [&str; 7] = [
+    "title",
+    "layout",
+    "caption",
+    "meter",
+    "start",
+    "end",
+    "durationMs",
+];
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Spec {
@@ -414,8 +446,32 @@ fn parse_source(source: &str) -> PResult<Spec> {
                         ))
                         .at_line(line_no));
                     }
+                    if let Some(unknown) = toks[1..]
+                        .iter()
+                        .find(|t| t.kind == Kind::Prop && !SLIDE_PROPS.contains(&t.key.as_str()))
+                    {
+                        let mut e = ParseError::new(format!(
+                            "unknown slide property {}; slide headers accept {}",
+                            quote(&unknown.key),
+                            SLIDE_PROPS.join(", ")
+                        ))
+                        .at_line(line_no);
+                        e.fix = format!(
+                            "Remove {}= or use one of: {}.",
+                            unknown.key,
+                            SLIDE_PROPS.join(", ")
+                        );
+                        return Err(e);
+                    }
                     slide = Some(SlideSpec {
                         title: slide_title(&toks),
+                        layout: slide_property(&toks, "layout"),
+                        caption: slide_property(&toks,"caption"),
+                        meter: slide_meter(&toks).map_err(|m| {
+                            let mut e = ParseError::new(m).at_line(line_no);
+                            e.fix = "Write slide \"Title\" meter=\"Label\" start=0 end=1200 { ... } with whole numbers from 0 to 1000000000, and optionally durationMs=1500 from 100 to 6000.".to_string();
+                            e
+                        })?,
                         line: line_no,
                         ..SlideSpec::default()
                     });
@@ -493,6 +549,75 @@ fn slide_title(toks: &[Tok]) -> String {
         }
     }
     "Slide".to_string()
+}
+
+/// Slide properties use the last value in source order.
+fn slide_property(toks: &[Tok], key: &str) -> Option<String> {
+    toks[1..]
+        .iter()
+        .rev()
+        .find(|t| t.kind == Kind::Prop && t.key == key)
+        .map(|t| t.text.clone())
+}
+
+/// The optional `meter=`, `start=`, `end=` and `durationMs=` properties on a slide header.
+fn slide_meter(toks: &[Tok]) -> Result<Option<SlideMeter>, String> {
+    let prop = |key: &str| {
+        toks[1..]
+            .iter()
+            .rev()
+            .find(|t| t.kind == Kind::Prop && t.key == key)
+            .map(|t| t.text.as_str())
+    };
+    let Some(label) = prop("meter") else {
+        if let Some(key) = ["start", "end", "durationMs"]
+            .into_iter()
+            .find(|k| prop(k).is_some())
+        {
+            return Err(format!(
+                "slide {key}= needs meter=\"Label\" on the same slide header"
+            ));
+        }
+        return Ok(None);
+    };
+    if label.trim().is_empty() {
+        return Err("slide meter= needs a nonblank label".to_string());
+    }
+    let count = |key: &str| -> Result<u64, String> {
+        let raw = prop(key).ok_or_else(|| format!("slide meter needs {key}=N"))?;
+        raw.parse::<u64>()
+            .ok()
+            .filter(|n| *n <= MAX_METER && raw.bytes().all(|b| b.is_ascii_digit()))
+            .ok_or_else(|| {
+                format!(
+                    "slide meter {key}={} must be a whole number from 0 to {MAX_METER}",
+                    quote(raw)
+                )
+            })
+    };
+    let duration_ms = prop("durationMs")
+        .map(|raw| {
+            raw.parse::<u64>()
+                .ok()
+                .filter(|n| {
+                    METER_DURATION_MS.contains(n) && raw.bytes().all(|b| b.is_ascii_digit())
+                })
+                .ok_or_else(|| {
+                    format!(
+                        "slide meter durationMs={} must be a whole number from {} to {}",
+                        quote(raw),
+                        METER_DURATION_MS.start(),
+                        METER_DURATION_MS.end()
+                    )
+                })
+        })
+        .transpose()?;
+    Ok(Some(SlideMeter {
+        label: label.to_string(),
+        start: count("start")?,
+        end: count("end")?,
+        duration_ms,
+    }))
 }
 
 fn is_statement_word(w: &str) -> bool {
@@ -1394,15 +1519,38 @@ fn build(spec: Spec) -> Vec<Diagram> {
     }
     spec.slides
         .into_iter()
-        .map(|slide| Diagram {
-            title: if slide.title.is_empty() {
-                base.title.clone()
-            } else {
-                slide.title
-            },
-            nodes: slide.nodes.into_iter().map(to_node).collect(),
-            edges: slide.edges.into_iter().map(to_edge).collect(),
-            ..base.clone()
+        .map(|slide| {
+            let mut props = base.props.clone();
+            let layout = match slide.layout {
+                Some(layout) => {
+                    props.insert("layout".into(), layout.clone());
+                    layout
+                }
+                None => base.layout.clone(),
+            };
+            if let Some(caption) = slide.caption {
+                props.insert("caption".to_string(), caption);
+            }
+            if let Some(meter) = slide.meter {
+                props.insert("meter".to_string(), meter.label);
+                props.insert("start".to_string(), meter.start.to_string());
+                props.insert("end".to_string(), meter.end.to_string());
+                if let Some(ms) = meter.duration_ms {
+                    props.insert("durationMs".to_string(), ms.to_string());
+                }
+            }
+            Diagram {
+                layout,
+                title: if slide.title.is_empty() {
+                    base.title.clone()
+                } else {
+                    slide.title
+                },
+                props,
+                nodes: slide.nodes.into_iter().map(to_node).collect(),
+                edges: slide.edges.into_iter().map(to_edge).collect(),
+                ..base.clone()
+            }
         })
         .collect()
 }

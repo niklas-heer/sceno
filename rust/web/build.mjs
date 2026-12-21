@@ -51,6 +51,7 @@ const style =
   ')}' +
   read('web/style.css')
 const templates = {
+  'worker-outage.kdl': read('examples/worker-outage.kdl'),
   'orders.kdl': read('examples/orders.kdl'),
   'relative-placement.kdl': read('../examples/relative-placement.kdl'),
   'request-flow.kdl': read('../internal/starter/templates/request-flow.kdl'),
@@ -68,8 +69,13 @@ const resources = {
   interLicense: read('../internal/fonts/data/LICENSE.txt'),
   worker,
   templates,
-  input: read('examples/deploy-flow.input'),
-  script: read('examples/deploy-flow.mr'),
+  components: Object.fromEntries(
+    ['deploy-flow', 'worker-outage'].map((name) => [
+      name,
+      { input: read('examples/' + name + '.input'), script: read('examples/' + name + '.mr') },
+    ]),
+  ),
+  walkthrough: read('web/walkthrough.html'),
   deck: read('web/deck.html'),
 }
 const bundle =

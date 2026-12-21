@@ -192,8 +192,9 @@ Core commands and the self-documentation hub:
 | `sceno advise -i f --json` | Stack engine + visual score + recommendations |
 | `sceno advise -i f --ai` | Optional AI review via `SCENO_AI_CMD` |
 | `sceno describe -i f --json` | **Visual feedback without images** — narrative, ASCII map, scene, engine, problems |
-| `sceno render -i f -o out` | Export PNG by default. Use `-o out.pdf` for PDF or `--all` for every format. |
+| `sceno render -i f -o out` | Export PNG by default. Use `-o out.pdf` for PDF or `--all` for the five standard formats. |
 | `sceno render -i f -o out -format slides` | HTML presentation in 16:9 by default, or `slide=4x3` |
+| `sceno render -i f -o out -format walkthrough` | Interactive offline HTML with captions, traffic and counters |
 | `sceno expand -i component.mr --data input.txt` | Generate and validate editable KDL with Morrow |
 | `sceno docs [TOPIC] [--json]` | **Self-doc hub** — guide, spec, goals, shapes, icons, stack, errors, … |
 | `sceno version [--json]` | Version, engine, commit and build date |
@@ -343,6 +344,18 @@ sceno render -i examples/slides-demo.kdl -o output/talk.slides.html -format slid
 
 Open `.slides.html` in a browser — **← / → / Space** to navigate. Use `--all` to also get `sceno.slides.html` alongside svg/png/pdf when `-o output/sceno`.
 
+## Interactive walkthroughs
+
+Show what happens when a worker goes offline. The [example deck](rust/examples/worker-outage.kdl) starts with 120 jobs arriving per minute. A ten-minute outage leaves 1,200 jobs waiting. Compare how one worker and three workers clear the same queue.
+
+```sh
+./sceno render -i rust/examples/worker-outage.kdl -o output/outage.walkthrough.html
+```
+
+Open the file offline. Click **Worker offline**, **Recovery** or **Scale out** to compare the outcomes. **Play** advances through the steps automatically. The file includes the diagrams, fonts and controls.
+
+To change the workload, open [Studio](rust/README.md#play-a-walkthrough) and choose **Morrow → Worker outage walkthrough**. You can also use any KDL deck directly. The player follows shapes by ID, animates solid connectors and leaves dashed connectors still.
+
 ## Shapes & icons
 
 Run `sceno docs shapes` and `sceno docs icons` (categories, suggested pairings, `iconPos` options), or see `examples/shapes-demo.kdl` and the README diagram in `examples/how-it-works.kdl`.
@@ -353,7 +366,7 @@ Shape text is fitted automatically: Sceno derives writable space from the visibl
 
 ## Export formats
 
-The CLI reads the format from `.svg`, `.png`, `.pdf`, `.html` or `.slides.html`, ignoring case. Other names default to PNG. An explicit `-format` takes precedence. Use `-format svg,pdf` to write both files.
+The CLI reads the format from `.svg`, `.png`, `.pdf`, `.html`, `.slides.html` or `.walkthrough.html`, ignoring case. Other names default to PNG. An explicit `-format` takes precedence. Use `-format svg,pdf` to write both files.
 
 | Format | Use |
 |--------|-----|
@@ -362,6 +375,9 @@ The CLI reads the format from `.svg`, `.png`, `.pdf`, `.html` or `.slides.html`,
 | PDF | Vector + Inter |
 | HTML | Self-contained page with embedded Inter fonts |
 | slides | 16:9 or 4:3 HTML deck for presentations |
+| walkthrough | Interactive HTML. Request it explicitly with `-format walkthrough` or `.walkthrough.html`. |
+
+For compatibility, `--all` still writes SVG, PNG, PDF, HTML and slides. Use `-format svg,png,pdf,html,slides,walkthrough` for all six.
 
 ## Examples
 

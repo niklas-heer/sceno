@@ -1,6 +1,7 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const icons = {
+  play: 'M6 4v16l13-8Z',
   folder: 'M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8Z',
   layers: 'M2 7l10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
   down: 'M6 9l6 6 6-6',
@@ -132,7 +133,7 @@ function jump(line, focus = true) {
 function setReady(value) {
   ready = value
   paper.inert = !value
-  for (const b of document.querySelectorAll('[data-format]:not([data-format=kdl]),#nav button'))
+  for (const b of document.querySelectorAll('[data-format]:not([data-format=kdl]),#nav button,#present'))
     b.disabled = !value
   if (!value) deselect()
 }
@@ -314,7 +315,7 @@ source.onblur = () => {
   typing = null
 }
 document.addEventListener('keydown', (e) => {
-  if ($('generator').open || $('repair').open) return
+  if ($('generator').open || $('repair').open || $('player').open) return
   if (e.key === 'Escape') {
     deselect()
     main.classList.remove('full')
@@ -361,6 +362,7 @@ function showSlide(n, keepID) {
   $('counts').textContent =
     d.nodes.length + ' shapes · ' + d.edges.length + ' connectors · Score ' + report.slide_scores[n] + '/100'
   $('nav').hidden = svgs.length < 2
+  $('present').hidden = svgs.length < 2
   $('index').textContent = n + 1 + ' / ' + svgs.length
   $('prev').disabled = n === 0
   $('next').disabled = n + 1 === svgs.length
@@ -595,6 +597,11 @@ $('file').onchange = async () => {
 for (const [name, text] of Object.entries(resources.templates)) {
   const button = document.createElement('button')
   button.textContent = name
+  if (name === 'worker-outage.kdl') {
+    const tag = document.createElement('small')
+    tag.textContent = 'Walkthrough'
+    button.append(tag)
+  }
   button.onclick = () => {
     $('library').hidePopover()
     replace(text, name)
@@ -612,9 +619,30 @@ for (const [id, target] of [
     menu.style.left = Math.max(6, rect.right - 232) + 'px'
   })
 }
-$('data').value = resources.input
-$('script').value = resources.script
+let component
+function loadComponent() {
+  if (component) {
+    component.input = $('data').value
+    component.script = $('script').value
+  }
+  const key = $('component').value
+  component = resources.components[key]
+  $('data').value = component.input
+  $('script').value = component.script
+  $('description').textContent =
+    key === 'worker-outage'
+      ? 'Change the workload or the outage duration. Generate four editable slides, then choose Walkthrough to play them.'
+      : 'Edit the stages below. Change wrap to set the number of stages per row. Generate replaces your diagram with editable KDL.'
+  $('failure').textContent = ''
+}
+$('component').onchange = loadComponent
+loadComponent()
 $('morrow').onclick = () => {
+  const example = $('filename').textContent.replace(/\.kdl$/i, '')
+  if (Object.hasOwn(resources.components, example) && $('component').value !== example) {
+    $('component').value = example
+    loadComponent()
+  }
   $('failure').textContent = ''
   $('generator').showModal()
 }
@@ -622,20 +650,22 @@ let expansion = 0
 $('generator').onclose = () => {
   expansion++
   $('generate').disabled = false
+  $('component').disabled = false
 }
 $('generate').onclick = async () => {
   const id = ++expansion
   $('generate').disabled = true
+  $('component').disabled = true
   $('failure').textContent = ''
   try {
     const { generated } = await run({ script: $('script').value, input: $('data').value })
     if (id !== expansion || !$('generator').open) return
     $('generator').close()
-    replace(generated, 'generated.kdl')
+    replace(generated, $('component').value === 'worker-outage' ? 'worker-outage.kdl' : 'generated.kdl')
   } catch (e) {
     if (id === expansion) $('failure').textContent = e.message
   } finally {
-    if (id === expansion) $('generate').disabled = false
+    if (id === expansion) $('generate').disabled = $('component').disabled = false
   }
 }
 function fontStyles() {
@@ -670,6 +700,46 @@ async function png(svg) {
     URL.revokeObjectURL(url)
   }
 }
+// Native export and Studio share the exact same player. Only the rendered
+// drawing and plain step copy go into the file, never source or component code.
+function walkthrough() {
+  const steps = svgs.map((text, i) => {
+    const slide = report.slides[i]
+    const template = document.createElement('template')
+    if (slide.theme === 'dark') template.dataset.theme = 'dark'
+    if (i === 0 && slide.props.deckTitle) template.dataset.deck = slide.props.deckTitle
+    template.dataset.title = slide.title
+    template.dataset.caption = slide.props.caption || ''
+    if (slide.props.meter) {
+      for (const key of ['meter', 'start', 'end', 'durationMs']) {
+        if (slide.props[key] !== undefined) template.dataset[key] = slide.props[key]
+      }
+    }
+    template.content.append(drawing(text))
+    return template.outerHTML
+  })
+  return resources.walkthrough.replace('/*FONTS*/', fontStyles).replace('<!--STEPS-->', () => steps.join(''))
+}
+const player = $('player')
+const frame = player.querySelector('iframe')
+$('present').onclick = () => {
+  if (!ready) return
+  try {
+    frame.srcdoc = walkthrough()
+    player.showModal()
+  } catch (e) {
+    notify(e.message)
+  }
+}
+window.addEventListener('message', (e) => {
+  if (player.open && e.source === frame.contentWindow && e.data === 'sceno:close-walkthrough') player.close()
+})
+frame.onload = () => {
+  if (player.open) frame.contentWindow.focus()
+}
+player.onclose = () => {
+  frame.srcdoc = ''
+}
 async function download(format) {
   if (format !== 'kdl' && !ready) return
   $('downloads').hidePopover()
@@ -680,6 +750,10 @@ async function download(format) {
     if (format === 'kdl') blob = new Blob([source.value], { type: 'text/plain' })
     if (format === 'svg') blob = new Blob([standalone(svgs[index])], { type: 'image/svg+xml' })
     if (format === 'png') blob = await png(standalone(svgs[index]))
+    if (format === 'walkthrough') {
+      blob = new Blob([walkthrough()], { type: 'text/html' })
+      format = 'walkthrough.html'
+    }
     if (format === 'html') {
       const slides = svgs.map((svg, i) => {
         const root = drawing(svg)

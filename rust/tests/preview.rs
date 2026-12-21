@@ -422,3 +422,22 @@ fn events_stream() {
         }
     }
 }
+
+#[test]
+fn walkthrough_download_contains_every_step_and_embeds_subset_fonts() {
+    let p = Preview::start("walkthrough", include_str!("../examples/worker-outage.kdl"));
+    assert_eq!(p.state()["walkthrough_available"], true);
+    let response = p.call("GET", "/api/export?format=walkthrough&slide=3", None);
+    assert_eq!(response.status, 200);
+    assert!(
+        response
+            .header("Content-Disposition")
+            .contains("diagram.walkthrough.html")
+    );
+    assert_eq!(response.text().matches("<template data-title=").count(), 4);
+    assert_eq!(
+        response.text().matches("data:font/woff2;base64,").count(),
+        4
+    );
+    assert!(response.text().contains("data-meter=\"Queued jobs\""));
+}

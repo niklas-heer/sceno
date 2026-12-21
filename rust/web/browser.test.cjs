@@ -306,3 +306,145 @@ test('repair two independent collisions one at a time', async () => {
   await ready()
   assert.equal(await source(), text.replace('x=20', 'x=104').replace('x=410', 'x=494'))
 })
+
+test('walkthrough plays offline in Studio and exports reusable interactive HTML', async () => {
+  await p.setViewportSize({ width: 1280, height: 760 })
+  await p.click('#examples')
+  await p.locator('#library').getByText('worker-outage.kdl').click()
+  await ready()
+  const original = await source()
+  await p.click('#present')
+  const player = p.frameLocator('#player iframe')
+  await player.locator('#stage svg').waitFor()
+  assert.equal(await player.locator('h1').innerText(), 'Normal operation')
+  const incoming = player.locator('[data-node="incoming"]')
+  const first = await incoming.boundingBox()
+  assert.equal(await player.locator('.packet').count(), 2)
+  await p.keyboard.press('ArrowRight')
+  await player.locator('h1', { hasText: 'Worker offline' }).waitFor()
+  assert.equal(await player.locator('[data-edge="0"]').evaluate((el) => el.getAnimations().length), 0)
+  assert.equal(await player.locator('.packet').count(), 1)
+  assert.equal(await player.locator('h1').innerText(), 'Worker offline')
+  assert.equal(await player.locator('#metric').getAttribute('aria-label'), 'Queued jobs · 0 → 1,200')
+  assert.deepEqual(await incoming.boundingBox(), first)
+  await player.locator('#flow').click()
+  assert.equal(await player.locator('.packet').count(), 0)
+  await player.locator('#flow').press('End')
+  assert.equal(await player.locator('h1').innerText(), 'Scale out')
+  assert.equal(await player.locator('[data-node="worker-3"]').count(), 1)
+  await player.locator('#play').click()
+  await player.locator('#play').press('Escape')
+  await p.waitForSelector('#player', { state: 'hidden' })
+  await player.locator('#stage').waitFor({ state: 'detached' })
+  assert.equal(await source(), original)
+  await p.click('#export')
+  const wait = p.waitForEvent('download')
+  await p.click('[data-format=walkthrough]')
+  const download = await wait
+  assert.equal(download.suggestedFilename(), 'worker-outage.walkthrough.html')
+  const targetFile = path.join(tmp, 'studio.walkthrough.html')
+  await download.saveAs(targetFile)
+  const html = fs.readFileSync(targetFile, 'utf8')
+  assert.equal(html.match(/<template /g)?.length, 4)
+  assert.doesNotMatch(html, /wasm_bindgen|pub fn expand|<script src=/)
+  const native = path.join(tmp, 'cli.walkthrough.html')
+  execFileSync(engine, ['render', '-i', path.join(root, 'rust/examples/worker-outage.kdl'), '-o', native])
+  for (const file of [targetFile, native]) {
+    const page = await browser.newPage({ offline: process.env.SCENO_WEBKIT !== '1' })
+    page.setDefaultTimeout(4500)
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.route(/^https?:/, (route) => {
+      errors.push(route.request().url())
+      return route.abort()
+    })
+    try {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto(pathToFileURL(file).href)
+      await page.waitForSelector('#stage svg')
+      assert.deepEqual(
+        await page.locator('template').evaluateAll((nodes) => nodes.map((el) => el.dataset.durationMs || '')),
+        ['', '1500', '6000', '600'],
+      )
+      assert.equal(await page.locator('.packet').count(), 0)
+      assert.ok((await page.title()).includes('Worker outage'))
+      await page.keyboard.press('ArrowRight')
+      assert.equal(await page.innerText('h1'), 'Worker offline')
+      assert.equal(await page.innerText('#metric strong'), '1,200')
+      assert.ok((await page.innerText('#copy p')).includes('1,200'))
+      assert.equal(await page.getAttribute('#next', 'disabled'), null)
+      await page.keyboard.press('End')
+      assert.equal(await page.innerText('h1'), 'Scale out')
+      assert.ok(await page.isDisabled('#next'))
+      await page.click('#play')
+      assert.equal(await page.innerText('h1'), 'Normal operation')
+      assert.equal(await page.getAttribute('#play', 'aria-label'), 'Pause')
+      await page.click('#play')
+      assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play')
+      await page.evaluate(axe.source)
+      assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations.map((v) => v.id)), [])
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.waitForFunction(
+        () =>
+          document.querySelector('#stage').scrollWidth <= document.querySelector('#stage').clientWidth + 1,
+      )
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+      await page.click('#zoom')
+      assert.equal(await page.getAttribute('#zoom', 'aria-pressed'), 'true')
+      assert.ok(await page.evaluate(() => document.querySelector('#stage').scrollWidth > 390))
+    } finally {
+      await page.close()
+    }
+  }
+})
+
+test('walkthrough generation uses editable inputs and preserves drafts and source on undo', async () => {
+  const initial = await source()
+  await p.click('#morrow')
+  assert.equal(await p.inputValue('#component'), 'worker-outage')
+  await p.selectOption('#component', 'deploy-flow')
+  const deploy = await p.inputValue('#data')
+  await p.selectOption('#component', 'worker-outage')
+  await p.fill('#data', 'incoming 100\ncapacity 250\noutage 7\nreplicas 1')
+  await p.selectOption('#component', 'deploy-flow')
+  assert.equal(await p.inputValue('#data'), deploy)
+  await p.selectOption('#component', 'worker-outage')
+  await p.click('#generate')
+  await p.waitForSelector('#generator', { state: 'hidden' })
+  await ready()
+  assert.match(await source(), /700/)
+  assert.equal(await p.innerText('#index'), '1 / 4')
+  await p.click('#present')
+  const player = p.frameLocator('#player iframe')
+  await player.locator('#next').click()
+  assert.match(await player.locator('p').innerText(), /700/)
+  assert.equal(await player.locator('#metric').getAttribute('aria-label'), 'Queued jobs · 0 → 700')
+  await player.locator('#exit').click()
+  await p.click('#undo')
+  await ready()
+  assert.equal(await source(), initial)
+})
+
+test('walkthrough autoplay and dark transparent diagrams work without a mouse', async () => {
+  await fill(`diagram theme=dark transparent=true {
+    slide "One" {
+      shape box a "A" at=0,0
+    }
+    slide "Two" caption="Waiting" meter="Count" start=2 end=8 durationMs=100 {
+      shape box a "A" at=0,0
+    }
+  }`)
+  await p.click('#present')
+  const player = p.frameLocator('#player iframe')
+  await player.locator('#stage svg').waitFor()
+  assert.equal(
+    await player.locator('#stage').evaluate((el) => getComputedStyle(el).backgroundColor),
+    'rgb(9, 9, 11)',
+  )
+  await p.keyboard.press('Space')
+  assert.equal(await player.locator('#play').getAttribute('aria-label'), 'Pause')
+  await player.locator('h1', { hasText: 'Two' }).waitFor({ timeout: 9500 })
+  await player.locator('#metric strong', { hasText: '8' }).waitFor()
+  assert.equal(await player.locator('#play').getAttribute('aria-label'), 'Replay')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#player', { state: 'hidden' })
+})

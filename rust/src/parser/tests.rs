@@ -682,6 +682,137 @@ fn theme_aliases_resolve_in_source_order() {
 }
 
 #[test]
+fn slide_captions_are_optional_and_decoded_by_the_lexer() {
+    let d = ok(concat!(
+        "diagram title=\"Deck\" {\n",
+        "slide \"A \\\"one\\\" <b>\" caption=\"Line \\\"1\\\"\\n& <i>'two'</i>\" {\nshape a \"A\"\n}\n",
+        "slide \"B\" {\nshape b \"B\"\n}\n",
+        "slide caption=\"Untitled\" {\nshape c \"C\"\n}\n",
+        "}",
+    ));
+    assert_eq!(d[0].title, "A \"one\" <b>");
+    assert_eq!(d[0].props["caption"], "Line \"1\"\n& <i>'two'</i>");
+    assert!(
+        !d[1].props.contains_key("caption"),
+        "omitted unless authored"
+    );
+    assert_eq!(
+        (d[2].title.as_str(), d[2].props["caption"].as_str()),
+        ("Slide", "Untitled")
+    );
+    let plain = ok("diagram {\nslide \"Only\" {\nshape a \"A\"\n}\n}");
+    assert!(!plain[0].props.contains_key("caption"));
+}
+
+#[test]
+fn slide_captions_leave_layout_and_svg_unchanged() {
+    let with = ok(
+        "diagram {\nslide \"S\" caption=\"Why it matters\" {\nshape a \"A\"\nshape b \"B\" rightOf=a\nedge a -> b\n}\n}",
+    );
+    let without =
+        ok("diagram {\nslide \"S\" {\nshape a \"A\"\nshape b \"B\" rightOf=a\nedge a -> b\n}\n}");
+    let mut stripped = with[0].clone();
+    stripped.props.remove("caption");
+    assert_eq!(stripped, without[0]);
+    let svgs = |src: &str| crate::engine::evaluate(src).svgs();
+    let src = "diagram {\nslide \"S\" caption=\"Why\" {\nshape a \"A\"\n}\nslide \"T\" {\nshape b \"B\"\n}\n}";
+    assert_eq!(svgs(src), svgs(&src.replace(" caption=\"Why\"", "")));
+}
+
+#[test]
+fn slide_meters_store_label_and_bounds_as_strings() {
+    let d = ok(concat!(
+        "diagram {\n",
+        "slide \"Worker offline\" caption=\"c\" meter=\"Queued jobs\" start=0 end=1000000000 {\nshape a \"A\"\n}\n",
+        "slide \"Plain\" {\nshape b \"B\"\n}\n",
+        "}",
+    ));
+    assert_eq!(d[0].props["meter"], "Queued jobs");
+    assert_eq!(d[0].props["start"], "0");
+    assert_eq!(d[0].props["end"], "1000000000");
+    assert_eq!(d[0].props["caption"], "c");
+    for key in ["meter", "start", "end", "durationMs"] {
+        assert!(
+            !d[1].props.contains_key(key),
+            "{key} omitted unless authored"
+        );
+    }
+}
+
+#[test]
+fn slide_meter_duration_is_optional_and_bounded() {
+    let d = ok(concat!(
+        "diagram {\n",
+        "slide \"Fast\" meter=\"Jobs\" start=0 end=1200 durationMs=100 {\nshape a \"A\"\n}\n",
+        "slide \"Slow\" meter=\"Jobs\" start=0 end=1200 durationMs=6000 {\nshape b \"B\"\n}\n",
+        "slide \"Default\" meter=\"Jobs\" start=0 end=1200 {\nshape c \"C\"\n}\n",
+        "}",
+    ));
+    assert_eq!(d[0].props["durationMs"], "100");
+    assert_eq!(d[1].props["durationMs"], "6000");
+    assert!(!d[2].props.contains_key("durationMs"));
+    assert_eq!(d[2].props["end"], "1200");
+}
+
+#[test]
+fn unknown_slide_header_properties_are_rejected() {
+    let issues = err("diagram {\nslide \"S\" capton=\"typo\" {\nshape a \"A\"\n}\n}");
+    let message = &issues[0].message;
+    assert!(
+        message.contains("unknown slide property \"capton\""),
+        "{issues:#?}"
+    );
+    for key in ["title", "caption", "meter", "start", "end", "durationMs"] {
+        assert!(message.contains(key), "{key} listed: {message}");
+    }
+    assert_eq!(issues[0].line, 2);
+    let d = ok("diagram {\nslide title=\"Named\" caption=\"c\" {\nshape a \"A\"\n}\n}");
+    assert_eq!(d[0].title, "Named");
+    assert_eq!(d[0].props["caption"], "c");
+}
+
+#[test]
+fn invalid_slide_meters_are_syntax_errors() {
+    let cases = [
+        ("meter=\"\" start=0 end=1", "nonblank label"),
+        ("meter=\"  \" start=0 end=1", "nonblank label"),
+        ("meter=\"Jobs\" end=1", "needs start=N"),
+        ("meter=\"Jobs\" start=0", "needs end=N"),
+        ("meter=\"Jobs\" start=-1 end=1", "start="),
+        ("meter=\"Jobs\" start=0 end=1.5", "end="),
+        ("meter=\"Jobs\" start=0 end=1000000001", "end="),
+        ("meter=\"Jobs\" start=\"ten\" end=1", "start="),
+        ("start=0 end=1", "needs meter="),
+        ("durationMs=1500", "durationMs= needs meter="),
+        ("meter=\"Jobs\" start=0 end=1 durationMs=99", "durationMs="),
+        (
+            "meter=\"Jobs\" start=0 end=1 durationMs=6001",
+            "durationMs=",
+        ),
+        ("meter=\"Jobs\" start=0 end=1 durationMs=1.5", "durationMs="),
+        (
+            "meter=\"Jobs\" start=0 end=1 durationMs=\"fast\"",
+            "durationMs=",
+        ),
+    ];
+    for (header, needle) in cases {
+        let src = format!("diagram {{\nslide \"S\" {header} {{\nshape a \"A\"\n}}\n}}");
+        let issues = err(&src);
+        assert!(issues[0].message.contains(needle), "{header}: {issues:#?}");
+        assert_eq!(issues[0].line, 2, "{header}");
+    }
+}
+
+#[test]
+fn diagram_level_caption_is_still_rejected() {
+    let issues = err("diagram caption=\"x\" {\nshape a \"A\"\n}");
+    assert!(
+        issues[0].message.contains("unknown diagram property"),
+        "{issues:#?}"
+    );
+}
+
+#[test]
 fn named_decks_keep_their_title_on_every_slide() {
     let d = ok(
         "diagram title=\"Tour\" {\nslide \"One\" {\nshape a \"A\"\n}\nslide \"Two\" {\nshape b \"B\"\n}\n}",
@@ -697,4 +828,19 @@ fn named_decks_keep_their_title_on_every_slide() {
         !plain[0].props.contains_key("deckTitle"),
         "only decks with slides"
     );
+}
+
+#[test]
+fn slide_layout_is_scoped_and_checked() {
+    let source = "diagram layout=free {\nslide \"Auto\" layout=auto {\nshape a \"A\"\n}\nslide \"Free\" {\nshape b \"B\" x=10 y=10\n}\n}";
+    let slides = ok(source);
+    assert_eq!(slides[0].layout, "auto");
+    assert_eq!(slides[1].layout, "free");
+    assert_eq!(
+        err(&source.replace("layout=auto", "layout=free"))[0].slide_index,
+        1
+    );
+    let issue = &err(&source.replace("layout=auto", "layout=oops"))[0];
+    assert_eq!(issue.slide_index, 1);
+    assert!(issue.message.contains("unknown slide layout"));
 }

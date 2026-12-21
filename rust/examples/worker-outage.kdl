@@ -1,0 +1,38 @@
+diagram title="Worker outage" subtitle="120 jobs/min in · 150 jobs/min per worker · 10 min outage · 2 spare replicas" slide=16x9 theme=light layout=free style=polished padding=32 foreground="#1f2933" card="#ffffff" border="#d5d9de" muted="#f1f3f5" {
+
+  slide "Normal operation" caption="The worker uses 80% of its 150 jobs/min capacity. The queue stays empty." meter="Queued jobs" start=0 end=0 {
+    shape box incoming "Incoming jobs" subtitle="120 jobs/min" icon=zap fill="#f6f7f8" stroke="#c9ced4" x=0 y=124 w=244 h=80 fontSize=16
+    shape box queue "Job queue" subtitle="No jobs waiting" icon=queue fill="#fdefd3" stroke="#e2a33c" x=346 y=124 w=244 h=80 fontSize=16
+    shape box worker-1 "Worker 1" subtitle="120 of 150 jobs/min" icon=cpu fill="#dff3ee" stroke="#6fbfae" x=692 y=124 w=244 h=80 fontSize=16
+    edge incoming -> queue fromSide=right toSide=left
+    edge queue -> worker-1 fromSide=right toSide=left
+  }
+
+  slide "Worker offline" caption="Jobs keep arriving at 120 per minute. After 10 min, 1,200 jobs are waiting." meter="Queued jobs" start=0 end=1200 durationMs=1500 {
+    shape box incoming "Incoming jobs" subtitle="120 jobs/min" icon=zap fill="#f6f7f8" stroke="#c9ced4" x=0 y=124 w=244 h=80 fontSize=16
+    shape box queue "Job queue" subtitle="1,200 at peak" icon=queue fill="#fdefd3" stroke="#e2a33c" x=346 y=124 w=244 h=80 fontSize=16
+    shape box worker-1 "Worker 1" subtitle="Offline for 10 min" icon=cpu fill="#fde3dd" stroke="#e48d7a" x=692 y=124 w=244 h=80 fontSize=16
+    edge incoming -> queue fromSide=right toSide=left
+    edge queue -> worker-1 fromSide=right toSide=left dashed=true
+  }
+
+  slide "Recovery" caption="The worker comes back with 30 jobs/min to spare. The backlog takes 40 min to clear." meter="Queued jobs" start=1200 end=0 durationMs=6000 {
+    shape box incoming "Incoming jobs" subtitle="120 jobs/min" icon=zap fill="#f6f7f8" stroke="#c9ced4" x=0 y=124 w=244 h=80 fontSize=16
+    shape box queue "Job queue" subtitle="Clears in 40 min" icon=queue fill="#fdefd3" stroke="#e2a33c" x=346 y=124 w=244 h=80 fontSize=16
+    shape box worker-1 "Worker 1" subtitle="Restored · 150 jobs/min" icon=cpu fill="#dff3ee" stroke="#6fbfae" x=692 y=124 w=244 h=80 fontSize=16
+    edge incoming -> queue fromSide=right toSide=left
+    edge queue -> worker-1 fromSide=right toSide=left
+  }
+
+  slide "Scale out" caption="2 replicas lift capacity to 450 jobs/min. The same backlog clears in 4 min instead of 40 min." meter="Queued jobs" start=1200 end=0 durationMs=600 {
+    shape box incoming "Incoming jobs" subtitle="120 jobs/min" icon=zap fill="#f6f7f8" stroke="#c9ced4" x=0 y=124 w=244 h=80 fontSize=16
+    shape box queue "Job queue" subtitle="Clears in 4 min" icon=queue fill="#fdefd3" stroke="#e2a33c" x=346 y=124 w=244 h=80 fontSize=16
+    shape box worker-1 "Worker 1" subtitle="Then 40 jobs/min" icon=cpu fill="#dff3ee" stroke="#6fbfae" x=692 y=124 w=244 h=80 fontSize=16
+    shape box worker-2 "Replica 1" subtitle="Then 40 jobs/min" icon=cpu fill="#e5e7fb" stroke="#7479d8" x=692 y=0 w=244 h=80 fontSize=16
+    shape box worker-3 "Replica 2" subtitle="Then 40 jobs/min" icon=cpu fill="#e5e7fb" stroke="#7479d8" x=692 y=248 w=244 h=80 fontSize=16
+    edge incoming -> queue fromSide=right toSide=left
+    edge queue -> worker-1 fromSide=right toSide=left
+    edge queue -> worker-2 fromSide=right toSide=left
+    edge queue -> worker-3 fromSide=right toSide=left
+  }
+}

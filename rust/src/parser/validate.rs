@@ -90,7 +90,19 @@ pub(super) fn validate(spec: &Spec) -> Vec<Issue> {
             missing.slide_index = i + 1;
             issues.push(missing);
         }
-        for mut found in validate_body(&slide.nodes, &slide.edges, &spec.layout) {
+        let layout = slide.layout.as_deref().unwrap_or(&spec.layout);
+        if !matches!(layout, "auto" | "hybrid" | "free") {
+            let mut invalid = issue(
+                CODE_PARSE,
+                format!("unknown slide layout {}", quote(layout)),
+                "Use layout=auto, layout=hybrid, or layout=free.",
+            );
+            invalid.line = slide.line;
+            invalid.slide_index = i + 1;
+            issues.push(invalid);
+            continue;
+        }
+        for mut found in validate_body(&slide.nodes, &slide.edges, layout) {
             found.slide_index = i + 1;
             issues.push(found);
         }

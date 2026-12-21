@@ -18,7 +18,7 @@ const HELP: &str = "Sceno · diagrams and slides from KDL
   sceno validate -i FILE [--json] [-fix=false]
   sceno advise -i FILE [--json] [--no-fix] [--ai [--ai-cmd CMD]]
   sceno describe -i FILE [--json] [--no-fix]
-  sceno render -i FILE -o BASE [-format svg,png,pdf,html,slides | --all]
+  sceno render -i FILE -o BASE [-format svg,png,pdf,html,slides,walkthrough | --all]
                [--style polished|sketch] [--slide N] [--no-fix] [--json-errors]
   sceno expand -i COMPONENT.mr --data INPUT [--raw]
   sceno docs [TOPIC] [--json]
@@ -50,11 +50,19 @@ struct Options {
     raw: bool,
 }
 
+/// Formats that `--all` and `-format all` select.
 const FORMATS: [&str; 5] = ["svg", "png", "pdf", "html", "slides"];
+/// Opt-in formats that only an explicit `-format` list or the output name selects.
+const OPT_IN: [&str; 1] = ["walkthrough"];
+
+fn known(format: &str) -> bool {
+    FORMATS.contains(&format) || OPT_IN.contains(&format)
+}
 
 fn suffix(format: &str) -> &'static str {
     match format {
         "slides" => ".slides.html",
+        "walkthrough" => ".walkthrough.html",
         "png" => ".png",
         "pdf" => ".pdf",
         "html" => ".html",
@@ -65,9 +73,10 @@ fn suffix(format: &str) -> &'static str {
 
 fn output_format(path: &str) -> Option<&'static str> {
     let lower = path.to_ascii_lowercase();
-    FORMATS
+    // Compound suffixes first, so `.slides.html` is not read as `.html`.
+    OPT_IN
         .into_iter()
-        .rev()
+        .chain(FORMATS.into_iter().rev())
         .find(|f| lower.ends_with(suffix(f)))
 }
 
@@ -163,10 +172,11 @@ fn options(
             if f == "all" {
                 return Err("-format all cannot be combined with other formats; use --all".into());
             }
-            if !FORMATS.contains(&f) {
+            if !known(f) {
                 return Err(format!(
-                    "unknown format {f:?} (allowed: {}, all)",
-                    FORMATS.join(", ")
+                    "unknown format {f:?} (allowed: {}, {}, all)",
+                    FORMATS.join(", "),
+                    OPT_IN.join(", ")
                 ));
             }
             if !opt.formats.iter().any(|x| x == f) {
@@ -177,7 +187,10 @@ fn options(
     if opt.ai && opt.compact {
         return Err("--ai needs the full report".into());
     }
-    if opt.output.is_empty() && opt.formats.len() == FORMATS.len() {
+    if opt.output.is_empty()
+        && opt.formats.len() == FORMATS.len()
+        && opt.formats.iter().all(|f| FORMATS.contains(&f.as_str()))
+    {
         opt.output = "sceno".into()
     }
     if opt.input.is_empty() {

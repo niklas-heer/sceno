@@ -1,5 +1,5 @@
 //! Prepare every requested export before replacing any existing files.
-use super::publication::deck;
+use super::publication::{deck, walkthrough};
 use super::{Options, Report, fonts, html, output, output_format, standalone, suffix};
 use sceno_rs::render::{sketch_svg, svg};
 use std::{
@@ -85,7 +85,11 @@ pub(super) fn replace_source(path: &str, data: &[u8]) -> Result<(), String> {
 
 fn filename(opt: &Options, format: &str, number: Option<usize>) -> String {
     let path = &opt.output;
-    let inferred = output_format(path);
+    let inferred = match output_format(path) {
+        // Explicit traditional exports preserve the pre-walkthrough dotted base.
+        Some("walkthrough") if !opt.formats.iter().any(|f| f == "walkthrough") => Some("html"),
+        other => other,
+    };
     let ext = Path::new(path).extension().and_then(|s| s.to_str());
     if opt.formats.len() == 1 && number.is_none() && ext.is_some() {
         return path.clone();
@@ -156,6 +160,7 @@ pub(super) fn render(report: &Report, opt: &Options) -> Result<(), String> {
                 }
                 "slides" => deck(&svgs, &css, &slides[0]).into_bytes(),
                 "html" => html(&svgs[0], &css, &slides[0]).into_bytes(),
+                "walkthrough" => walkthrough(&svgs, slides)?.into_bytes(),
                 "svg" => standalone(svg, &css).into_bytes(),
                 #[cfg(feature = "export")]
                 "pdf" => sceno_rs::export::pdf(&svgs)?,

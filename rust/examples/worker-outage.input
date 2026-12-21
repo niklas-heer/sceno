@@ -1,0 +1,10 @@
+# Input for worker-outage.mr: one `key value` per line; every key is optional.
+title     Worker outage
+
+# Jobs arriving per minute, and jobs one worker finishes per minute (must be higher).
+incoming  120
+capacity  150
+
+# Minutes the worker is offline, and workers added in "Scale out" (1-2).
+outage    10
+replicas  2

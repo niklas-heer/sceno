@@ -37,6 +37,7 @@ const NON_STRUCTURAL_STYLE: [&str; 4] = [
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct State {
+    pub walkthrough_available: bool,
     pub revision: String,
     pub filename: String,
     pub source: String,
@@ -339,6 +340,7 @@ fn summary(report: &Report) -> String {
 /// visible structural finding instead of ending the long-lived session.
 pub fn build_state(source: &[u8], path: &Path) -> (State, Option<Arc<Report>>) {
     let base = State {
+        walkthrough_available: true,
         revision: revision(source),
         filename: path
             .file_name()

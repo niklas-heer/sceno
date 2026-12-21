@@ -68,6 +68,13 @@ test("preview a deck, edit, verify alternative repairs, undo and recover a draft
   assert.ok(html.includes("Self-service flow") && !html.includes("Who uses it") && html.includes("data:font/ttf;base64,"));
 
   await page.click("#export-toggle");
+  if (await page.locator('[data-export="walkthrough"]').isVisible()) {
+    const walkthrough = page.waitForEvent("download");
+    await page.click('[data-export="walkthrough"]');
+    const player = await fs.readFile(await (await walkthrough).path(), "utf8");
+    assert.equal(player.match(/<template data-title=/g)?.length, 3);
+    await page.click("#export-toggle");
+  }
   const presentation = page.waitForEvent("download");
   await page.click('[data-export="slides"]');
   const deck = await browser.newPage({ viewport: { width: 1440, height: 600 }, reducedMotion: "reduce" });
