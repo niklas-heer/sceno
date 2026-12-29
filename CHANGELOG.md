@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 Release notes are generated from conventional commits by `mask release` and published to GitHub Releases from `CHANGELOG.md`.
 
+## [0.6.3](https://github.com/niklas-heer/sceno/releases/tag/v0.6.3) (2026-12-29)
+
+This release fixes two medium-severity vulnerabilities in the local web server behind `sceno preview`. Diagrams, exports and all other commands work as in v0.6.2.
+
+### Security
+* `sceno preview` now rejects malformed HTTP requests with `400 Bad Request`. Sceno v0.6.2 accepted requests with an ambiguous body length ([GHSA-5hc2-r3jq-vc45](https://github.com/advisories/GHSA-5hc2-r3jq-vc45)) and line breaks inside header values ([GHSA-5wm6-g4fr-88x8](https://github.com/advisories/GHSA-5wm6-g4fr-88x8)). The fix comes from version 0.12.2 of the `tiny_http` library ([dfb0204](https://github.com/niklas-heer/sceno/commit/dfb02042093dc880d03f6b7e74259cb6f44eab06)).
+
+[View all changes since v0.6.2](https://github.com/niklas-heer/sceno/compare/v0.6.2...v0.6.3)
+
 ## [0.6.2](https://github.com/niklas-heer/sceno/releases/tag/v0.6.2) (2026-12-21)
 
 Studio now shows each edit as you type and adds Traffic lab, a simulation of a request queue feeding a pool of workers. The `sceno` command line works as in v0.6.1.
