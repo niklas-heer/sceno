@@ -24,7 +24,7 @@ pdf-writer = { version = "0.12", optional = true }
 morrow-lang = { version = "=1.5.1", optional = true, default-features = false, features = ["compiler", "std-core"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tiny_http = "0.12"
+tiny_http = "0.12.2"
 shlex = "2.0.1"
 sha2 = "0.10"
 ttf-parser = "0.25"
